@@ -10,8 +10,8 @@ from ddgclib.mean_flow_integrators._integrators_mean_flow import AdamsBashforth
 from ddgclib.geometry._volume import spherical_cap_init, spherical_cap_contact_angle
 
 #Parameters
-Bo=0.4 #Bond number
-RadTop = 1 # m, radius of curvature of bubble top
+Bo=0 #Bond number
+RadTop = 10 # m, radius of curvature of bubble top
 prm = {} # dictionary of parameters
 prm['contactAng'] = -1 #radians, angle inside the spherical cap. Set negative for pinned contact line
 prm['gamma'] = 1 # N/m, surface tension
@@ -27,6 +27,8 @@ prm['targetPressure'] = 2*prm['gamma']/RadTop #101.325e3 # Pa, Ambient pressure 
 print('targetPressure',prm['targetPressure'])
 minEdge = RadTop/8
 maxEdge = 2*minEdge
+
+RadFoot = 4
 
 
 d = 0.0001
@@ -45,7 +47,8 @@ with open(fname, "w") as adams_txt:
         if i * d * 100 % 1 == 0:
             print(r * RadTop, -z * RadTop, file=adams_txt)
         psi += d * (2 - Bo * z - np.sin(psi) / r)
-        if psi > np.pi / 2:
+        #if psi > np.pi / 2:
+        if r > RadFoot:
             break
         if psi > np.pi:
             break
@@ -53,11 +56,14 @@ with open(fname, "w") as adams_txt:
             break
 
 
+print(RadFoot, prm['targetVol'])
 t=0
 if t==0: 
+  #HC,bV = spherical_cap_init(*spherical_cap_contact_angle(RadFoot, prm['targetVol']), maxEdge=maxEdge)
   HC,bV = spherical_cap_init(*spherical_cap_contact_angle(RadFoot, prm['targetVol']), maxEdge=maxEdge)
 else: 
   HC, bV = load_complex(t)
+plot_polyscope(HC)
 t = AdamsBashforth(HC, bV, prm, t, 500, .1, maxMove=.5*minEdge, minEdge=minEdge, maxEdge=maxEdge)
 plot_profile(t)
 plot_centroid_vs_iteration(centroid)
