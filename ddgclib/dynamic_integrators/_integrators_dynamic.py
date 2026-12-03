@@ -90,7 +90,8 @@ def _retopologize(HC, bV, dim, boundary_filter=None, merge_cdist=None,
                   pressure_model=None, redistribute_mass=False,
                   remesh_mode='delaunay', remesh_kwargs=None,
                   retopo_remap=None, frozen_set='hull',
-                  edge_area_source=None, merge_method='merge_all'):
+                  edge_area_source=None, merge_method='merge_all',
+                  remap_unchanged='keep'):
     """Retriangulate, recompute boundaries, and rebuild duals.
 
     Called at the start of every integrator time step to ensure that:
@@ -187,6 +188,15 @@ def _retopologize(HC, bV, dim, boundary_filter=None, merge_cdist=None,
         True; not available on the periodic path.  The multiphase
         counterpart is ``_retopologize_multiphase(retopo_remap=...)``.
         See docs_temp/debug_session/laneK-single-phase-eos-instability.md.
+    remap_unchanged : {'keep', 'reconstruct'}
+        What the conservative remap does when the rebuild returns the
+        edge set it started from (method axis ``remap_unchanged``; read
+        only with ``retopo_remap='conservative'``).  ``'keep'`` (default)
+        leaves every mass untouched, so the remap is the exact identity
+        on an unchanged connectivity.  ``'reconstruct'`` is the behaviour
+        before lane V-review (2026-12): step 3 runs anyway and returns
+        ``scale * rho(p_snapshot) * Vol``, the same masses up to one ulp
+        (29 of 41 vertices of the box of test_single_phase_remap.py).
     frozen_set : {'hull', 'membership'}
         Which vertices end up in *bV*, the set the integrators do not
         move (method axis ``frozen_set``).
@@ -273,6 +283,8 @@ def _retopologize(HC, bV, dim, boundary_filter=None, merge_cdist=None,
         )
     if merge_method not in ('merge_all', 'mass_conserving'):
         raise ValueError(f"unknown merge_method {merge_method!r}")
+    if remap_unchanged not in ('keep', 'reconstruct'):
+        raise ValueError(f"unknown remap_unchanged {remap_unchanged!r}")
     if merge_method != 'merge_all' and periodic_axes:
         # laneV review 2026-10-10: the periodic dispatch below runs before
         # step 0, so a non-default merge would be dropped silently.
@@ -331,14 +343,17 @@ def _retopologize(HC, bV, dim, boundary_filter=None, merge_cdist=None,
 
     # Snapshot pressure field before topology change (for mass redistribution)
     _p_snap = None
+    _edges_old = None
     if remap_active:
         # NOTE(laneR): fresh snapshot on the OLD connectivity at the
         # current positions, not the stale v.p of the last force
         # evaluation (which would erase this step's compression).
         from ddgclib.operators.mass_redistribution import (
-            snapshot_pressure_fresh,
+            connectivity_edges, snapshot_pressure_fresh,
         )
         _p_snap = snapshot_pressure_fresh(HC, dim, pressure_model)
+        if remap_unchanged == 'keep':
+            _edges_old = connectivity_edges(HC)
     elif redistribute_mass and pressure_model is not None:
         from ddgclib.operators.mass_redistribution import snapshot_pressure
         _p_snap = snapshot_pressure(HC)
@@ -538,7 +553,12 @@ def _retopologize(HC, bV, dim, boundary_filter=None, merge_cdist=None,
         from ddgclib.operators.mass_redistribution import (
             redistribute_mass_single_phase,
         )
-        if remap_active:
+        if remap_active and _edges_old is not None and (
+                connectivity_edges(HC) == _edges_old):
+            # NOTE(laneV-review): the rebuild reconnected nothing, so no
+            # dual volume changed: the masses stay (exact identity).
+            pass
+        elif remap_active:
             # NOTE(laneR): frozen (bV) vertices are re-targeted too; the
             # interior-only remap leaves the wall-cell flip jumps in.
             redistribute_mass_single_phase(

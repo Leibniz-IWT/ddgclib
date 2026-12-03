@@ -91,6 +91,7 @@ class SolverMethods:
     integrator: str = 'symplectic_euler'
     connectivity: str = 'delaunay'
     remap: str | None = None
+    remap_unchanged: str = 'keep'
     frozen_set: str = 'hull'
     wall_clamp: str | None = None
     projection_every: int = 1
@@ -126,6 +127,7 @@ class SolverMethods:
         self._check_choice('integrator', self.integrator)
         self._check_choice('connectivity', self.connectivity)
         self._check_choice('remap', self.remap)
+        self._check_choice('remap_unchanged', self.remap_unchanged)
         self._check_choice('frozen_set', self.frozen_set)
         self._check_choice('wall_clamp', self.wall_clamp)
         self._check_choice('merge_method', self.merge_method)
@@ -239,6 +241,13 @@ class SolverMethods:
                     f"merge_method={self.merge_method!r} is applied by "
                     "_retopologize before a Delaunay / adaptive rebuild "
                     f"only, not under connectivity={self.connectivity!r}")
+        if self.remap_unchanged != AXES['remap_unchanged'].default and (
+                self.phases != 'single' or self.remap != 'conservative'):
+            # laneV-review: read by the single-phase conservative remap only.
+            raise ValueError(
+                f"remap_unchanged={self.remap_unchanged!r} is read by the "
+                "single-phase conservative remap only (phases='single', "
+                "remap='conservative')")
         if self.simplex_vote != AXES['simplex_vote'].default and (
                 self.connectivity in ('frozen', 'custom', 'dual_only_bare',
                                       'delaunay_material')):
@@ -527,8 +536,10 @@ class SolverMethods:
             from ddgclib.methods._retopo import retopologize_material_delaunay
             if self.remap is None:
                 return retopologize_material_delaunay
-            return partial(retopologize_material_delaunay,
-                           retopo_remap=self.remap)
+            kw_m: dict[str, Any] = dict(retopo_remap=self.remap)
+            if self.remap_unchanged != AXES['remap_unchanged'].default:
+                kw_m['remap_unchanged'] = self.remap_unchanged
+            return partial(retopologize_material_delaunay, **kw_m)
         membership = self.frozen_set != AXES['frozen_set'].default
         ledger = self.phase_ledger != AXES['phase_ledger'].default
         vote = self.simplex_vote != AXES['simplex_vote'].default
@@ -542,6 +553,8 @@ class SolverMethods:
             kw_s: dict[str, Any] = {}
             if self.remap is not None:
                 kw_s['retopo_remap'] = self.remap
+            if self.remap_unchanged != AXES['remap_unchanged'].default:
+                kw_s['remap_unchanged'] = self.remap_unchanged
             if membership:
                 kw_s['frozen_set'] = self.frozen_set
             if merge:

@@ -171,6 +171,78 @@ class TestRemapAcrossOneRebuild:
         assert masses[0] == masses[1]
 
 
+class TestRemapOnAnUnchangedEdgeSet:
+    """A rebuild that reconnects nothing must leave every mass untouched
+    (axis ``remap_unchanged``, lane V-review 2026-12).  Before, the masses
+    were re-targeted anyway and came back one ulp off."""
+
+    @staticmethod
+    def _compressed_box():
+        HC, bV, _, _ = _box()
+        rng = np.random.default_rng(1)
+        for v in HC.V:
+            v.m *= 1.0 + 0.01 * rng.standard_normal()
+        return HC, bV
+
+    @staticmethod
+    def _count_redistributions(monkeypatch) -> list:
+        import ddgclib.operators.mass_redistribution as mr
+        calls: list = []
+        orig = mr.redistribute_mass_single_phase
+
+        def counted(*args, **kwargs):
+            calls.append(1)
+            return orig(*args, **kwargs)
+        monkeypatch.setattr(mr, 'redistribute_mass_single_phase', counted)
+        return calls
+
+    @pytest.mark.parametrize('material', [False, True])
+    def test_keep_is_the_exact_identity(self, monkeypatch, material):
+        from ddgclib.methods._retopo import retopologize_material_delaunay
+        fn = retopologize_material_delaunay if material else _retopologize
+        calls = self._count_redistributions(monkeypatch)
+        for mode, n_calls in (('keep', 0), ('reconstruct', 1)):
+            HC, bV = self._compressed_box()
+            edges = TestRemapAcrossOneRebuild._edges(HC)
+            before = {id(v): v.m for v in HC.V}
+            del calls[:]
+            fn(HC, bV, 2, pressure_model=_eos(), redistribute_mass=True,
+               retopo_remap='conservative', remap_unchanged=mode)
+            assert TestRemapAcrossOneRebuild._edges(HC) == edges, (
+                "probe must not reconnect")
+            assert len(calls) == n_calls
+            after = {id(v): v.m for v in HC.V}
+            if mode == 'keep':
+                assert after == before
+            else:
+                assert all(after[k] == pytest.approx(before[k], rel=1e-14)
+                           for k in before)
+
+    def test_a_reconnecting_rebuild_is_still_remapped(self, monkeypatch):
+        calls = self._count_redistributions(monkeypatch)
+        HC, bV = TestRemapAcrossOneRebuild()._moved_box()
+        _retopologize(HC, bV, 2, pressure_model=_eos(),
+                      redistribute_mass=True, retopo_remap='conservative')
+        assert len(calls) == 1
+
+    def test_axis_binding_and_refusals(self):
+        assert 'remap_unchanged' not in REMAP.retopologize_fn().keywords
+        old = REMAP.replace(remap_unchanged='reconstruct')
+        assert old.retopologize_fn().keywords['remap_unchanged'] == 'reconstruct'
+        mat = SolverMethods(dim=2, connectivity='delaunay_material',
+                            remap='conservative', redistribute_mass=True,
+                            remap_unchanged='reconstruct')
+        assert mat.retopologize_fn().keywords['remap_unchanged'] == 'reconstruct'
+        with pytest.raises(ValueError, match='remap_unchanged'):
+            SolverMethods(dim=2, remap_unchanged='reconstruct')
+        with pytest.raises(ValueError, match='remap_unchanged'):
+            SolverMethods(dim=2, phases='multi', remap='conservative',
+                          redistribute_mass=True,
+                          remap_unchanged='reconstruct')
+        with pytest.raises(ValueError, match='remap_unchanged'):
+            _retopologize(*_box()[:2], 2, remap_unchanged='bogus')
+
+
 class TestBoxDecayWithEOS:
     """Weakly-compressible viscous decay in a closed box (CFL 0.25,
     Mach 0.01, 200 steps): the lane K arms F5 / F9 / P10 through the

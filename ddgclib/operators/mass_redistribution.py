@@ -93,6 +93,16 @@ def snapshot_pressure_fresh(HC, dim: int, eos) -> dict[int, float]:
     return snap
 
 
+def connectivity_edges(HC) -> set[tuple[int, int]]:
+    """Undirected edge set of the current connectivity, by vertex identity.
+
+    The single-phase conservative remap compares it across the rebuild
+    (``remap_unchanged='keep'``): a rebuild that returns the same edges
+    has changed no dual volume, so the masses are left untouched.
+    """
+    return {(id(v), id(nb)) for v in HC.V for nb in v.nn if id(v) < id(nb)}
+
+
 def snapshot_pressure_multiphase(HC, n_phases: int) -> dict[int, np.ndarray]:
     """Capture ``{id(v): v.p_phase.copy()}`` before retriangulation."""
     snap = {}

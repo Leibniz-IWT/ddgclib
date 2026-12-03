@@ -312,6 +312,7 @@ def retopologize_material_delaunay(HC, bV, dim, boundary_filter=None,
                                    redistribute_mass=False,
                                    retopo_remap=None, domain_tol=1e-3,
                                    edge_area_source=None,
+                                   remap_unchanged='keep',
                                    **_kw) -> float:
     """Delaunay rebuild that keeps the fluid domain (single phase).
 
@@ -362,6 +363,9 @@ def retopologize_material_delaunay(HC, bV, dim, boundary_filter=None,
     rescale); it needs ``redistribute_mass=True`` and an EOS
     *pressure_model*.  Without it the masses are held, which is the
     measured-unstable combination of laneK when an EOS is in the loop.
+    *remap_unchanged* as in ``_retopologize``: ``'keep'`` (default)
+    leaves the masses untouched when the rebuild returns the edge set
+    it started from, ``'reconstruct'`` re-targets them anyway.
 
     *edge_area_source* (3D, forwarded by the integrator): the dual face
     source of the rebuilt connectivity, see :func:`_set_edge_area_source`
@@ -392,6 +396,8 @@ def retopologize_material_delaunay(HC, bV, dim, boundary_filter=None,
     if remap and not hasattr(pressure_model, 'density'):
         raise ValueError("retopo_remap='conservative' requires an "
                          "EquationOfState pressure_model")
+    if remap_unchanged not in ('keep', 'reconstruct'):
+        raise ValueError(f"unknown remap_unchanged {remap_unchanged!r}")
     if getattr(HC, '_simplices', None) is None:
         raise ValueError(
             "retopologize_material_delaunay needs HC._simplices (the "
@@ -399,11 +405,14 @@ def retopologize_material_delaunay(HC, bV, dim, boundary_filter=None,
             "to keep); domain builders populate it")
 
     snap = None
+    edges_old = None
     if remap:
         from ddgclib.operators.mass_redistribution import (
-            snapshot_pressure_fresh,
+            connectivity_edges, snapshot_pressure_fresh,
         )
         snap = snapshot_pressure_fresh(HC, dim, pressure_model)
+        if remap_unchanged == 'keep':
+            edges_old = connectivity_edges(HC)
     # The boundary to keep, oriented when its simplices were built: by the
     # previous call (cached), else from the cache as it stands now.
     cached = getattr(HC, '_material_boundary', None)
@@ -444,7 +453,7 @@ def retopologize_material_delaunay(HC, bV, dim, boundary_filter=None,
     bV.clear()
     bV.update(dV)
 
-    if remap:
+    if remap and (edges_old is None or connectivity_edges(HC) != edges_old):
         from ddgclib.operators.mass_redistribution import (
             redistribute_mass_single_phase,
         )

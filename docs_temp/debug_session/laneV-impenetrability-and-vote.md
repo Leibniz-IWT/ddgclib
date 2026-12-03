@@ -54,7 +54,10 @@ the analytical value, gas mass drift); adoption by the flip rule.
   (633 N on 2e-6 kg at refinement 4, |a| 3e8 m/s^2 absorbed by the clamp
   every step); the default gap of 0.1 wall vertex spacing keeps it
   strictly inside with a closed cell (section 2.1).
-- NOT adopted, registered with their evidence: `simplex_vote=
+- NOT adopted, registered with their evidence (every simplex / vote /
+  merge number of this log that is not marked "preset" was measured
+  with `.replace(wall_clamp=None)`, before the preset flip; section 12
+  has the preset arms): `simplex_vote=
   'mass_fraction'` keeps the one-cell liquid tongue of the dam break
   (with the simplex split and the merge at alpha 0.2: front 0.0772
   instead of the preset's 0.0654, the toe kick gone, KE_liq peak 4.2e-3
@@ -67,9 +70,13 @@ the analytical value, gas mass drift); adoption by the flip rule.
   density tips, section 3); on the electrolysis bubble the vote alone is
   bit-identical and simplex + vote collapses the bubble.
   `merge_method='mass_conserving'` (`merge_cdist` 0.1 h) removes the
-  refinement 4 small-cell spike (|u|max 2.59 to 0.51 m/s, |a|max 6.8e4 to
+  refinement 4 small-cell spike on the unclamped run
+  (`.replace(wall_clamp=None)`: |u|max 2.59 to 0.50 m/s, |a|max 6.8e4 to
   8.4e3 m/s^2) but does not carry the run alone (the floor crossing
-  remains); with the clamp it completes the horizon. It is opt-in: it
+  remains); with the clamp it completes the horizon, but on the shipped
+  preset gap the merge makes |u|max WORSE (3.66 against 2.53 without the
+  merge; the 0.51 of the gap-0 arm is the DO-NOT gap; corrected by the
+  review of 2026-12, section 12). It is opt-in: it
   never fires at refinement 3 alpha 0.3 / 0.2 and changes the alpha 0.1
   run by one merge, and the preset cannot carry a mesh-dependent
   `merge_cdist`.
@@ -135,12 +142,26 @@ Dam break, refinement 4, alpha 0.3, 3170 steps, KE_liq on the detector's
 | arm | steps | outside | KE_liq peak | KE_liq at 0.1 s | front at 0.1 s / end | |u|max | |a|max | vertices |
 |---|---|---|---|---|---|---|---|---|
 | `wall_clamp=None` (before the lane) | 2893 (ends, 1 outside) | 1 at step 2892 | 7.91e-3 at 0.141 s | 3.6465e-3 | 0.06595 / 0.07206 | 2.592 (step 1725) | 6.8e4 | 545 |
-| clamp, gap 0 (on the wall line) | 3170 | 0 | 1.03e-2 at 0.198 s | 3.6465e-3 | 0.06595 / 0.06918 | 2.592 | 3.0e8 (section 2.1, below) | 545 |
+| clamp, gap 0 (on the wall line) [G0] | 3170 | 0 | 1.03e-2 at 0.198 s | 3.6465e-3 | 0.06595 / 0.06918 | 2.592 | 3.0e8 (section 2.1, below) | 545 |
 | clamp, gap 1.25e-3 (= 0.1 x 0.0125, the setup default) | 3170 | 0 | 9.31e-3 at 0.200 s | 3.5892e-3 | 0.06593 / 0.06923 | 2.530 | 7.5e4 (an interior 3.3e-6 m^2 cell at (0.0737, 0.0025), step 3079) | 545 |
-| merge only (section 2.3) | 2764 (ends, 1 outside) | 1 at step 2763 | 8.10e-3 at 0.143 s | 3.9371e-3 | 0.06713 / 0.07088 | 0.504 | 8.4e3 | 544 |
-| clamp gap 0 + merge | 3170 | 0 | 9.37e-3 at 0.200 s (still rising) | 3.9371e-3 | 0.06713 / 0.06872 | 0.510 | 4.2e7 | 541 |
+| merge only, `wall_clamp=None` (section 2.3) | 2764 (ends, 1 outside) | 1 at step 2763 | 8.10e-3 at 0.143 s | 3.9371e-3 | 0.06713 / 0.07088 | 0.504 | 8.4e3 | 544 |
+| clamp gap 0 + merge [G0] | 3170 | 0 | 9.37e-3 at 0.200 s (still rising) | 3.9371e-3 | 0.06713 / 0.06872 | 0.510 | 4.2e7 | 541 |
 | clamp gap 1.25e-3 + merge | 3170 | 0 | 1.06e-2 at 0.200 s (still rising) | 3.9371e-3 | 0.06713 / 0.06904 | 3.663 | 1.05e5 (interior 2.3e-6 m^2 cell at (0.0740, 0.0025), step 3059) | 544 |
-| simplex + mass_fraction + merge + clamp (section 3) | 3170 | 0 | 7.15e-3 at 0.047 s | 1.7402e-3 | 0.06931 / 0.08146 | 0.430 | 8.6e2 | 541 |
+| simplex + mass_fraction + merge + clamp gap 1.25e-3 (the preset arm; workstation 2026-12-03, section 12.1) | 3170 | 0 | 7.15e-3 at 0.047 s | 2.3353e-3 | 0.06960 / 0.08225 | 0.430 | 1.39e3 (step 1263) | 542 |
+| the same as logged by the cloud (not reproduced; probably a gap-0 arm) [G0?] | 3170 | 0 | 7.15e-3 at 0.047 s | 1.7402e-3 | 0.06931 / 0.08146 | 0.430 | 8.6e2 | 541 |
+
+[G0]: the gap-0 arms are one cloud measurement of 2026-10-07. Since the
+review of 2026-10-10 (`e1631e1`) `wall_clamp_bc` refuses `min_gap <= 0`,
+so they can no longer be run through the library (`--gap 0` raises
+`ValueError: min_gap=0.0: the put-down gap must be > 0`); the numbers
+stand as measured then and are not re-measured (section 12.2).
+
+[G0?]: the cloud row of the simplex + vote + merge arm is not reproduced
+by its section 10 command on the workstation (section 12.1). Its 541
+vertices equal the gap-0 + merge row (the preset-gap merge row has
+544) and its KE_liq peak, reached at 0.047 s before the first put-back
+(step 1249, 0.079 s), equals the preset arm's, so it is probably a
+gap-0 arm; that cannot be checked since `e1631e1`.
 
 Until the first event the arms are the base run (KE and front equal at
 0.1 s). The gap: with the vertex put down ON the wall line (gap 0) the
@@ -174,7 +195,7 @@ by the setup; `--replace wall_clamp=None` = before the lane):
 | arm | outside (max / end) | first outside | put-backs | KE_max / KE_end | |u|max | profile l2 on [L/2, L] | u_max (analytical 0.2) | transverse |
 |---|---|---|---|---|---|---|---|---|
 | `wall_clamp=None` | 54 / 15 | step 1248 | 0 | 0.1532 / 0.1440 | 0.708 | 0.5537 | 0.2737 | 0.556 |
-| `--gap 0` | 1 / 0 (one vertex past the outlet buffer end, not a wall) | 1796 | 40056 on 1749 steps | 0.0870 / 0.0828 | 0.293 | 0.4096 | 0.2584 | 0.0577 |
+| `--gap 0` (cloud measurement before `e1631e1`, not reproducible, see [G0] above) | 1 / 0 (one vertex past the outlet buffer end, not a wall) | 1796 | 40056 on 1749 steps | 0.0870 / 0.0828 | 0.293 | 0.4096 | 0.2584 | 0.0577 |
 | gap 0.05 (= 0.1 x 0.5, the setup default) | 0 / 0 | never | 109591 on 1849 steps | 0.1123 / 0.1123 | 0.253 | 0.3990 | 0.2438 | 8.4e-4 |
 
 The profile error does not grow, it falls (0.554 to 0.399); the
@@ -210,15 +231,18 @@ refreshes and in `multiphase_rebuild_with_ledger` (both multiphase
 retopology paths); bound into the partial only when not the default.
 
 Dam break, refinement 3, 1585 steps, one axis at a time
-(`diagnose_sliver_ejection.py --alpha ... --replace ...`):
+(`diagnose_sliver_ejection.py --alpha ... --replace ...`). The rows with
+the simplex split were measured with `--replace wall_clamp=None` (before
+the preset flip); on the preset the exclusion band fires in each of
+them and the numbers differ (section 12.1):
 
 | arm | alpha | result |
 |---|---|---|
 | preset + `simplex_vote='mass_fraction'` | 0.2 and 0.1 | EJECTED at step 0 (|u| 250 m/s at the column corner (0.05, 0.05)): the setup's final refresh re-votes the preloaded state; under `neighbour_count` the interface vertices carry exact half fractions, every (liquid, air, interface) triangle of the column face is a tie between the two votes, and the preloaded liquid density (rho(P) > rho0) tips it to liquid, so the interface vertex (0.05, 0.0375) keeps its liquid mass on a sub-volume one third as large: p_liq at the EOS clip 120945 Pa. DO-NOT combine with `neighbour_count` |
-| `split_method='simplex'` + vote | 0.2 | the tongue is kept (front 0.0760 at the end against 0.0657 for simplex alone, KE_liq peak 6.5e-3 against 3.75e-2 J: no toe kick, 0 whole-mass releases), but EJECTED at step 1407: a 9.1e-6 m^2 air cell next to the floor at (0.0737, 0.0010) takes 0.75 N of viscous force (|a| 6.7e4, |u| 6.5 m/s): the small-cell F/m spike |
+| `split_method='simplex'` + vote | 0.2 | the tongue is kept (front 0.0760 at the end against 0.0657 for simplex alone, KE_liq peak 6.5e-3 against 3.75e-2 J: no toe kick, 1 whole-mass event of 0.0159 kg of liquid at (0.0412, 0.0433), step 1040, against 2 / 0.160 kg; the log said 0 until the review of 2026-12), but EJECTED at step 1407: a 9.1e-6 m^2 air cell next to the floor at (0.0737, 0.0010) takes 0.75 N of viscous force (|a| 6.7e4, |u| 6.5 m/s): the small-cell F/m spike |
 | simplex + vote + merge (cdist 2.5e-3) | 0.2 | completes: front 0.0772, KE_liq peak 4.19e-3 at 0.087 s, end 1.4e-4, |u|max 0.491, |a|max 693, 14 flip steps, 2 whole-mass events (0.0159 kg of liquid at a free-surface vertex (0.041, 0.043) at step 1040, 6.4e-5 kg of air at the floor corner), 143 vertices (2 merges), digest `73082212bde3fd2f` |
 | the same | 0.1 | completes: front 0.0854, KE_liq peak 3.43e-2 at 0.127 s (preset 2.32e-2 at 0.102), end 6.7e-4 (5.7e-3), |u|max 2.85 (1.40), |a|max 3406 (2729), 180 flip steps (37), 7 whole-mass events / 0.134 kg of liquid (preset: 3 / 0.110), 143 vertices, digest `e91ed94b8f0c1dd6` |
-| the same + clamp | refinement 4, alpha 0.3 | completes (table of 2.1): front 0.0815 at the end, |u|max 0.43, but 110 whole-mass events moving 1.213 kg of liquid through the pool (the column holds 2.5 kg): the ledger reshuffles the toe continuously |
+| the same on the preset (clamp gap 1.25e-3, merge cdist 1.25e-3) | refinement 4, alpha 0.3 | completes (table of 2.1; workstation 2026-12-03): front 0.0823 at the end, |u|max 0.43, |a|max 1.39e3, 220 flip steps, 1796 put-backs from step 1249, but 173 whole-mass events moving 1.632 kg of liquid through the pool (the column holds 2.5 kg): the ledger reshuffles the toe continuously; digest `238d56797f9fd4f5`. The cloud logged front 0.0815, 110 events / 1.213 kg for this row, which its command does not reproduce (probably a gap-0 arm, section 12.1) |
 
 Electrolysis static bubble (3D, refinement 1/1, 2000 steps, g = 0, no
 injection; `diagnose_static_bubble.py --dim 3 --ro 1 --rd 1 --steps
@@ -255,7 +279,7 @@ vertex's mass).
 |---|---|---|
 | refinement 3, alpha 0.3 / 0.2 | 2.5e-3 | never fires: bit-identical (`b69bcb3d7fce85df`, `cc2a87e93c46209b`) |
 | refinement 3, alpha 0.1 | 2.5e-3 | one merge late in the run (145 -> 144 vertices): KE_liq peak equal (2.3158e-2 at 0.1024 s), end 5.15e-3 against 5.72e-3, front 0.06743 against 0.06750, |u|max equal, digest `0ee49ba2a4550aa7` against `1f7e46cb66f4fadb` |
-| refinement 4, alpha 0.3 | 1.25e-3 | the step-1725 spike is gone (|a|max 6.8e4 -> 8.4e3, |u|max 2.59 -> 0.50 m/s, 545 -> 544 vertices) but the run still ends with an air vertex under the floor at step 2763 (0.18 m/s): impenetrability is the clamp's job; with the clamp (gap 0): completes, 541 vertices (4 merges), |u|max 0.51 |
+| refinement 4, alpha 0.3, `wall_clamp=None` | 1.25e-3 | the step-1725 spike is gone (|a|max 6.8e4 -> 8.4e3, |u|max 2.59 -> 0.50 m/s, 545 -> 544 vertices) but the run still ends with an air vertex under the floor at step 2763 (0.18 m/s): impenetrability is the clamp's job; with the clamp at gap 0 [G0]: completes, 541 vertices (4 merges), |u|max 0.51; on the preset (gap 1.25e-3): completes, 544 vertices, |u|max 3.66, worse than the preset without the merge (2.53) |
 
 Opt-in (status `opt-in`): the gain is real at refinement 4 and the
 ledger is exact, but a preset cannot carry a mesh-dependent
@@ -317,7 +341,8 @@ is left to the outlet BC.
 4. `simplex_vote='mass_fraction'` is fragile under `neighbour_count`
    (exact half fractions) and needs the simplex split, the merge and a
    setup whose preload is made on its own labels; it reshuffles the
-   ledger at refinement 4 (1.2 kg through the pool).
+   ledger at refinement 4 (1.63 kg of the 2.5 kg of liquid through the
+   pool on the preset, section 12.1).
 5. `merge_method` is applied on the Delaunay / adaptive path only (the
    periodic rebuild keeps `HC.V.merge_all`), and `merge_cdist` is a
    fixed length: a preset cannot scale it with the mesh.
@@ -378,7 +403,9 @@ moves the dynCA numbers: the capillary-rise setups do not take
 ## 8. DO-NOTs (measured)
 
 - Do not put a clamped vertex ON the wall line (gap 0): hull vertex, open
-  half cell, 633 N at atmospheric pressure (section 2.1).
+  half cell, 633 N at atmospheric pressure (section 2.1; the library
+  refuses it since `e1631e1`, so the evidence is the one cloud
+  measurement).
 - Do not use `simplex_vote='mass_fraction'` with `split_method=
   'neighbour_count'` (step-0 ejection) or without the merge (the
   simplex + vote arm ejects at step 1407 on a 9e-6 m^2 cell), or on the
@@ -387,7 +414,7 @@ moves the dynCA numbers: the capillary-rise setups do not take
   gap 0 is the clamp absorbing 3e8 m/s^2 every step.
 - Do not compare digests across machines: the alpha 0.2 defaults run is
   `e98a3ce60a279df9` on the owner's machine (laneF) and
-  `cc2a87e93c46209b` here with KE_liq peak 3.0123940492238016e-02 on the
+  `cc2a87e93c46209b` here (and on the workstation, section 12) with KE_liq peak 3.0123940492238016e-02 on the
   every-step sample of `run_pinned` (the slow pin passes here) and
   2.765e-2 on the detector's 15-step sample.
 
@@ -441,23 +468,24 @@ Run from the ddgclib root with the interpreter of the `ddg` environment
     $PY cases_dynamic/Hagen_Poiseuile/diagnose_frozen_set.py hp2d --L 15 --dt 0.01 --steps 3000 --arm membership --replace wall_clamp=None --out $OUT
     $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.3 --refine 4 --replace wall_clamp=None --out $OUT     # 16 min
     $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.3 --refine 4 --replace split_method=simplex --replace wall_clamp=None --out $OUT
-    $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.2 --replace split_method=simplex --out $OUT
-    # section 2.1 (the preset = the clamp with the default gap)
+    $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.2 --replace split_method=simplex --replace wall_clamp=None --out $OUT
+    # section 2.1 (the preset = the clamp with the default gap). The gap-0
+    # rows ([G0]) have no command: --gap 0 raises since e1631e1.
     $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.3 --refine 4 --out $OUT
-    $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.3 --refine 4 --gap 0 --out $OUT
+    # "merge only" (wall_clamp=None), then the same on the preset (clamp gap 1.25e-3 + merge)
+    $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.3 --refine 4 --replace merge_cdist=1.25e-3 --replace merge_method=mass_conserving --replace wall_clamp=None --out $OUT
     $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.3 --refine 4 --replace merge_cdist=1.25e-3 --replace merge_method=mass_conserving --out $OUT
-    # the three rows of table 2.1 the registry quotes (added 2026-10-10)
-    $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.3 --refine 4 --gap 0 --replace merge_cdist=1.25e-3 --replace merge_method=mass_conserving --out $OUT
     $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.3 --refine 4 --gap 1.25e-3 --replace merge_cdist=1.25e-3 --replace merge_method=mass_conserving --out $OUT
     $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.3 --refine 4 --replace split_method=simplex --replace simplex_vote=mass_fraction --replace merge_cdist=1.25e-3 --replace merge_method=mass_conserving --out $OUT
     for a in 0.3 0.2 0.1; do $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha $a --out $OUT; $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha $a --replace wall_clamp=None --out $OUT; done
     $PY cases_dynamic/Hagen_Poiseuile/diagnose_frozen_set.py hp2d --L 15 --dt 0.01 --steps 3000 --arm membership --out $OUT
-    $PY cases_dynamic/Hagen_Poiseuile/diagnose_frozen_set.py hp2d --L 15 --dt 0.01 --steps 3000 --arm membership --gap 0 --out $OUT
-    # section 2.2
+    # section 2.2 (the step-0 ejection is the same with and without the clamp;
+    # the simplex arms carry --replace wall_clamp=None = the numbers of the
+    # table; without it they are the preset arms of section 12.1)
     $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.2 --replace simplex_vote=mass_fraction --out $OUT
-    $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.2 --replace split_method=simplex --replace simplex_vote=mass_fraction --out $OUT
-    $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.2 --replace split_method=simplex --replace simplex_vote=mass_fraction --replace merge_cdist=2.5e-3 --replace merge_method=mass_conserving --out $OUT
-    $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.1 --replace split_method=simplex --replace simplex_vote=mass_fraction --replace merge_cdist=2.5e-3 --replace merge_method=mass_conserving --out $OUT
+    $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.2 --replace split_method=simplex --replace simplex_vote=mass_fraction --replace wall_clamp=None --out $OUT
+    $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.2 --replace split_method=simplex --replace simplex_vote=mass_fraction --replace merge_cdist=2.5e-3 --replace merge_method=mass_conserving --replace wall_clamp=None --out $OUT
+    $PY cases_dynamic/dam_break/diagnose_sliver_ejection.py --alpha 0.1 --replace split_method=simplex --replace simplex_vote=mass_fraction --replace merge_cdist=2.5e-3 --replace merge_method=mass_conserving --replace wall_clamp=None --out $OUT
     $PY cases_dynamic/electrolysis_bubble/diagnose_static_bubble.py --dim 3 --ro 1 --rd 1 --steps 2000 --out $OUT
     $PY cases_dynamic/electrolysis_bubble/diagnose_static_bubble.py --dim 3 --ro 1 --rd 1 --steps 2000 --replace simplex_vote=mass_fraction --out $OUT
     $PY cases_dynamic/electrolysis_bubble/diagnose_static_bubble.py --dim 3 --ro 1 --rd 1 --steps 2000 --replace split_method=simplex --replace simplex_vote=mass_fraction --out $OUT
@@ -542,3 +570,217 @@ declared here); the exception `VertexCollisionError` when two vertices
 are clamped onto one key is the failure mode of a lost run (known limit
 8); the fritz runner does not record its gap (0.02 R_top, fixed in the
 setup).
+
+## 12. Review 2026-10 (workstation)
+
+Lane V-review, run on the owner's workstation on 2026-12-03 (the lane
+named in the hand-off of 2026-10-10; Python 3.13, the `ddg` conda
+environment, editable ddgclib and hyperct). An independent reviewer
+re-ran every headline command of section 10 (one fresh process per arm,
+outputs under `<scratch>/review_V-review/`), then a fix round repaired
+what did not hold. Verdict of the review: the ADOPTED method
+(`wall_clamp='project'`) and its accuracy claims hold to the digit; the
+configuration behind the non-adopted vote / merge numbers was wrong
+(12.1), three reproduce commands raised (12.2), and the remap identity
+of the hand-off was open (12.4). All three are repaired here. No pin
+moved, no tolerance changed, no assertion deleted.
+
+### 12.0 Re-measured, confirmed
+
+| claim | this machine |
+|---|---|
+| (1) refinement 3 dam break, preset against `.replace(wall_clamp=None)`, 1585 steps | digests equal pairwise, 0 put-backs in all six runs: alpha 0.3 `b69bcb3d7fce85df`, 0.2 `cc2a87e93c46209b`, 0.1 `1f7e46cb66f4fadb` (alpha 0.2: KE_liq peak 0.027652977538340805, end 0.0023920630569393654, front 0.06543644759233777 in both arms). The digests EQUAL the cloud digests of section 2.1 (the sentence of the header that they would differ does not hold for these runs) |
+| (2) refinement 4, alpha 0.3, preset | 3170 / 3170 steps, 0 outside, 2457 put-backs on 1790 steps from step 1327, KE_liq peak 9.3064e-3 at 0.1996 s, end 8.351556832385141e-3, front 0.069233, \|u\|max 2.5303, \|a\|max 7.49e4 at step 3079, 40 whole-mass events / 0.0918 kg, digest `81cd39f4c5a203bd` (= known limit 7). About 7 min |
+| (2) the same, `wall_clamp=None` | ends at step 2892 with 1 vertex outside, \|u\|max 2.5921 and \|a\|max 6.82e4 at step 1725, KE_liq peak 7.9077e-3, front 0.072062, digest `bc02fa4feb18e015` |
+| (3) HP2D laneL configuration, `wall_clamp=None` | outside max 54, first at step 1248; profile l2 against the analytical Poiseuille profile 0.5537134, u_max 0.273670 (analytical 0.2), transverse 0.5562, KE_max 0.153156 |
+| (3) the same on the preset (gap 0.05) | outside max 0; l2 0.3989999, u_max 0.243829, transverse 8.372e-4, KE_max 0.1122656; 109591 put-backs on 1849 steps from step 1151, i.e. BEFORE the first crossing of the unclamped run (1248), about 59 of roughly 100 non-wall vertices held in the band per step: an exclusion-band effect, not a validation of the channel |
+| (4) HP2D developing pin (L 3, mu 0.1, refinement 1, dt 0.02, 500 steps) | l2 0.013084885355719682, u_max 0.1495783625570828 on the preset and on `.replace(wall_clamp=None)`, both equal to the pin; 0 outside. Electrolysis, dam break and HP pin files untouched by `08979e1` / `e1631e1` and passing |
+| (5a) preset + `simplex_vote='mass_fraction'`, alpha 0.2 and 0.1 | ejected at step 0, \|u\| 249.86 m/s at (0.05, 0.05), p_liq at the EOS clip 120945 Pa; no `VertexCollisionError` |
+| (6a) merge at refinement 3 (cdist 2.5e-3) | alpha 0.3 `b69bcb3d7fce85df`, 0.2 `cc2a87e93c46209b` (= preset, never fires); alpha 0.1 `0ee49ba2a4550aa7`, KE_liq peak 0.023158233263739378 (= preset), end 5.1547e-3 against 5.7168e-3, front 0.067428 against 0.067501; the same digest with and without the clamp (0 put-backs) |
+| (7) electrolysis static bubble, 3D 1/1, 2000 steps, Laplace jump against 2 gamma / R0 = 144 Pa | preset 224.0641 Pa (+0.5560), V / V_exact 1.130514 -> 1.129630, 35 gas cells / 26 interface, gas mass drift 2.79e-15, `7f61e7da0348ecf0`; `simplex_vote='mass_fraction'`: the same digest and every printed number; `split_method='simplex'`: 289.0914 Pa (+1.0076), 0.779697 -> 0.778585, `f99c65e872210b2f`; simplex + vote: setup jump 186.249 Pa at V / V_exact 0.575549, end 101172.55 Pa (+701.59), 0.066438, 15 / 14, `16e6e6631729d306` |
+| simplex split alone, alpha 0.2 | front 0.065748, KE_liq peak 3.7507e-2, 2 whole-mass events / 0.16000 kg, `a38f94324f62b789`, 0 put-backs (the same with and without the clamp) |
+
+### 12.1 The vote and merge arms: which `wall_clamp` is behind which number
+
+The numbers of sections 2.2 and 2.3 (and of the "merge only" row of
+table 2.1) were measured before the preset flip, i.e. with
+`wall_clamp=None`; section 10 and the registry presented them as
+`preset --replace ...` arms. On the preset the exclusion band fires in
+every one of them. Both sets, this machine (refinement 3 gap 2.5e-3,
+refinement 4 gap 1.25e-3; merge cdist 2.5e-3 / 1.25e-3):
+
+| arm | `--replace wall_clamp=None` (= sections 2.2 / 2.3) | preset (`wall_clamp='project'`) |
+|---|---|---|
+| simplex + vote, alpha 0.2 | ejected at step 1407, cell 9.118e-6 m^2 at (0.07366, 0.00098), \|a\| 6.65e4, \|u\| 6.469, front 0.07603, KE_liq peak 6.487e-3; 1 whole-mass event (0.01588 kg of liquid at (0.0412, 0.0433), step 1040), not 0 | 122 put-backs; ejected at step 1365, \|u\| 6.571, \|a\| 7.7e4, on a 6.4e-6 m^2 air cell held at the gap line (y = 0.0025, x 0.0729 to 0.0737); front 0.07530, KE_liq peak 7.25e-3; the same 1 event |
+| simplex + vote + merge, alpha 0.2 | completes; front 0.077208, KE_liq peak 4.19e-3, end 1.4047e-4, \|a\|max 692.7, 14 flip steps, 2 events / 0.0159 kg, `73082212bde3fd2f` | 148 put-backs from step 1209; completes; front 0.075809, KE_liq peak 4.1864e-3 at 0.0872 s, end 1.018e-3, \|u\|max 0.4904, \|a\|max 846, 15 flip steps, 4 events / 0.0525 kg, `b69fd3c0d2df82f6` |
+| the same, alpha 0.1 | completes; front 0.085418, end 6.653e-4, 180 flip steps, `e91ed94b8f0c1dd6` | 438 put-backs from step 757; completes; front 0.085234, KE_liq peak 3.4252e-2, end 4.135e-3, \|u\|max 2.8485, \|a\|max 3406, 166 flip steps, 7 events / 0.134 kg, `702e031de83a80f1` |
+| simplex + vote + merge, refinement 4, alpha 0.3 | not run | 1796 put-backs from step 1249; completes 3170 steps; front 0.069602 at 0.1 s, 0.082254 at the end, KE_liq peak 7.151457090294191e-3 at 0.0470 s, 2.3353e-3 at 0.1 s, end 5.802e-4, \|u\|max 0.43009, \|a\|max 1.3937e3 at step 1263, 220 flip steps, 173 whole-mass events / 1.6319 kg of liquid, 545 -> 542 vertices, `238d56797f9fd4f5` (two fresh processes, identical). The cloud row (front 0.08146, KE_liq at 0.1 s 1.7402e-3, \|a\|max 8.6e2, 110 events / 1.213 kg, 541 vertices) is NOT reproduced by its command |
+| merge only, refinement 4, alpha 0.3 | \|u\|max 0.50355, \|a\|max 8.427e3, 544 vertices, still ends at step 2763 with 1 outside, `15e22bcec5bfc59c` | 1580 put-backs from step 1891; completes 3170 steps; \|u\|max 3.6625 (worse than the preset without the merge, 2.5303, and than the unclamped base, 2.5921), \|a\|max 1.05e5 at step 3059, 544 vertices, `3ea90b2a9bab492c` (the "clamp gap 1.25e-3 + merge" row of table 2.1) |
+
+The verdicts are the same in both columns (preset reference at alpha
+0.1: \|u\|max 1.3973, KE_liq peak 2.3158e-2, 37 flip steps, 0.110 kg
+released): the vote needs the simplex split and the merge, is worse at
+alpha 0.1, and stays experimental; the merge stays opt-in. Repaired:
+the section 10 commands of these arms carry `--replace wall_clamp=None`,
+tables 2.1 / 2.2 / 2.3 say which arm they are, the "0 whole-mass
+releases" of 2.2 is corrected to 1 event, the summary sentence of
+section 0 no longer mixes the 0.50 of the unclamped merge arm with the
+0.51 of the gap-0 arm, and the registry evidence of `simplex_vote`,
+`merge_method` and `wall_clamp` quotes both configurations. For lane D:
+the band is inert only on the pinned configurations, so an A/B of
+another axis on a clamped preset reports the put-backs or runs both
+arms with `wall_clamp=None`.
+
+Fix round 2: the refinement 4 simplex + vote + merge row of table 2.1
+was the one arm round 1 left with the cloud numbers and a preset
+command. Its command gives the numbers of the table above on this
+machine, not the cloud's: the two agree up to the KE_liq peak at
+0.047 s and differ after the first put-back (step 1249, 0.079 s), and
+the cloud's 541 vertices equal the gap-0 + merge row, so the cloud row
+is probably a gap-0 arm (not checkable since `e1631e1`, section 12.2).
+Tables 2.1 / 2.2, known limit 4 and the `simplex_vote` registry
+evidence carry the workstation numbers and mark the cloud ones as not
+reproduced. The verdict on the vote is unchanged and stronger: 1.63 kg
+of the 2.5 kg of liquid is reshuffled through the ledger, not 1.21 kg.
+
+### 12.2 The gap-0 arms
+
+`wall_clamp_bc` refuses `min_gap <= 0` since `e1631e1`, so `--gap 0`
+raises in both detectors (checked on the dam break and the HP2D one).
+The gap-0 rows (table 2.1 rows 2 and 5, the HP2D row, the 633 N /
+3e8 m/s^2 DO-NOT, the "541 of 545 vertices, |u|max 0.51" sentence of
+the registry) are the cloud implementer's single measurement of
+2026-10-07 and are NOT re-measured; they are marked [G0] and their
+commands are removed from section 10. No back door was added to run
+the DO-NOT arm: the refusal is the repair of the DO-NOT, and the adopted
+default does not rest on these rows.
+
+### 12.3 Accuracy against the analytical references
+
+| case | reference | `wall_clamp=None` | preset |
+|---|---|---|---|
+| HP2D developing pin | Poiseuille profile, l2 | 0.013084885355719682 | 0.013084885355719682 (= pin) |
+| HP2D laneL configuration | Poiseuille profile, l2 (u_max 0.2) | 0.5537134 (u_max 0.27367) | 0.3989999 (u_max 0.24383) |
+| electrolysis static bubble 3D | Laplace jump 2 gamma / R0 = 144 Pa | 224.0641 Pa is the preset (the clamp was always on there); the lane does not change it | 224.0641 Pa (+0.556), bit-identical with the vote |
+| dam break | none (no analytical reference) | refinement 3 arms bit-identical to the preset | |
+
+No accuracy against an analytical solution got worse and no pin moved.
+
+### 12.4 The remap identity (hand-off 2026-10-10, section 2): fixed at the cause
+
+Reproduced with the hand-off probe: at the first callback the vertex
+order and the 208 directed edges are identical in the REMAP and the
+DUAL_ONLY arm of `test_single_phase_remap.py`, the mass ratio lies in
+[1.0, 1.0000000000000004], 29 of 41 vertices differ, total mass
+1000.0000000000006 against 1000.0000000000005. The single-phase
+conservative remap re-targeted every mass to `scale * rho(p_snapshot) *
+Vol` on every rebuild, also when the rebuild reconnected nothing.
+
+Fix: `_retopologize` and `retopologize_material_delaunay` (the two
+callers of the single-phase remap) compare the edge set across the
+rebuild (`mass_redistribution.connectivity_edges`) and leave the masses
+untouched when it is unchanged. New axis `remap_unchanged`: `'keep'`
+(default, validated) / `'reconstruct'` (the old behaviour, status
+`broken`, kept so earlier numbers stay reproducible); `SolverMethods`
+refuses a non-default value outside `phases='single'` +
+`remap='conservative'`. The multiphase remap
+(`multiphase_rebuild_with_ledger`) is a different closure and is not
+touched, so no multiphase preset or pin can move. No shipped preset is
+single-phase with the remap (the remap arms of the hydrostatic and
+static capillary-rise cases and the test configurations are); the
+dynCA runners do not use the remap, their numbers cannot move.
+
+A/B, `SolverMethods(...)` against `.replace(remap_unchanged=
+'reconstruct')`, one process each:
+
+| run (methods) | reconnecting rebuilds / steps | `keep` (new default) | `reconstruct` (before) | pin, tolerance |
+|---|---|---|---|---|
+| box decay, `SolverMethods(dim=2, connectivity='delaunay', remap='conservative', redistribute_mass=True)`, 200 steps | 3 / 200 | KE(t = dt) 0.43990437705748414 (= the `dual_only` arm, to the bit), KE end 0.008987112540608529 | 0.4399043770574842, 0.00898711254060852 | `PIN_KE0` 0.43990437705748403 rel 1e-9, `PIN_KE_END` 0.008987112540608227 rel 1e-7: hold, not re-pinned |
+| 2D column, `SolverMethods(dim=2, connectivity='delaunay_material', remap='conservative', redistribute_mass=True)` (`test_material_delaunay.py`) | 10 / 136 | umax 0.20282519399577323, volume 0.9951477300454616 | 0.2028251939957982, 0.9951477300454594 | `PIN_UMAX` 0.20282519399577198 rel 1e-6, `PIN_VOLUME` 0.995147730045464 rel 1e-9: hold |
+| `remap_arm(PRESETS['hydrostatic_2D'])`, refinement 2, 40 acoustic times | 28 / 905 | KE end 2.721558596040624e-06; integrated pressure l2 against the hydrostatic solution 177.88786719302598 Pa (rho g H 9810); mass drift 7.96e-16 | 2.7215585961848294e-06; 177.887867194523 Pa; 4.55e-15 | `PIN_2D_REMAP_KE_40` 2.721558596123262e-06 rel 1e-6: holds |
+| `remap_arm(PRESETS['hydrostatic_3D'])`, refinement 2, 2 acoustic times | 37 / 37 | umax peak 0.15269571220608844, KE end 0.5287639953025952 | the same to the bit | baseline failure (b), unchanged: see below |
+
+`test_remap_matches_fixed_connectivity` (baseline failure (a)) passes
+with its equality untouched. New tests:
+`test_single_phase_remap.py::TestRemapOnAnUnchangedEdgeSet` (4: the
+identity to the bit through both callers with 0 redistribution calls
+under `keep` and 1 under `reconstruct`, a reconnecting rebuild is still
+remapped, the binding and the refusals).
+
+Limits of the `keep` default. (i) It rests on "the same edge set
+implies the same dual volumes". Measured in 2D only (reviewer,
+instrumented `reconstruct` runs): on a rebuild with an unchanged edge
+set the reconstruction moves a mass by at most 9.99e-16 relative (box,
+197 of 200 rebuilds), 1.55e-15 (2D material column, 126 of 136) and
+1.55e-15 (hydrostatic 2D, 877 of 905). In 3D an edge set does not
+strictly determine the tetrahedra, and the only 3D remap run has no
+unchanged-edge rebuild (37 of 37 reconnect), so the 3D branch of the
+skip is exercised by no test and no measurement: UNVERIFIED in 3D.
+(ii) Cost: `connectivity_edges` is built twice per rebuild under
+`keep` (an O(E) set of id pairs, 18 microseconds at 104 edges). The
+skipped reconstruction costs more: box decay 0.83 s under `keep`
+against 0.88 to 0.95 s under `reconstruct` (3 runs each, one process),
+hydrostatic 2D remap arm 4.32 / 4.33 s against 4.54 / 4.55 s. Not
+measured on a large mesh or in 3D.
+
+Baseline failure (b) is NOT this: every rebuild of the 3D remap arm
+reconnects, both `remap_unchanged` values give the identical
+0.15269571220608844 against the pin 0.15305813130485327. Its cause (the
+tie of the cospherical mesh) was not looked for in this lane; it stays
+a follow-up.
+
+Reproduce (from the ddgclib root):
+
+    $PY -m pytest ddgclib/tests/test_single_phase_remap.py -q -p no:cacheprovider
+    $PY - <<'PYEOF'
+    import warnings; warnings.simplefilter('ignore')
+    from ddgclib.tests import test_single_phase_remap as T
+    for m in (T.REMAP, T.REMAP.replace(remap_unchanged='reconstruct'), T.DUAL_ONLY):
+        HC, ke, umax = T._run(m)
+        print(m.remap, m.remap_unchanged, repr(ke[0]), repr(ke[-1]))
+    from cases_dynamic.Hydrostatic_column.src._column import CASES, build_column, column_errors, remap_arm, run_column
+    from ddgclib.methods import PRESETS
+    for mode in ('keep', 'reconstruct'):
+        kw = CASES['hydrostatic_2D']
+        col = build_column(kw['dim'], 2, H=kw['H'], side_walls=kw['side_walls'], ic='drop')
+        res = run_column(col, remap_arm(PRESETS['hydrostatic_2D']).replace(remap_unchanged=mode), n_tac=40.0)
+        print(mode, repr(float(res['ke'][-1])), column_errors(col))
+    PYEOF
+
+### 12.5 Rules, suites, carried items
+
+Rules checked by the reviewer and held: no tolerance loosened, no
+assertion deleted, the three lane V axes registered with `SolverMethods`
+fields and recorded in `methods.json` (`clamp_gap` in extra), the dynCA
+files without a lane diff, no em dash in new prose (the dashes of the
+METHODS.md axis headings are the generator's format for every axis).
+
+Suites after the fix round (this machine): see the status entry of
+2026-12-03 in `debugging_plan.md` (fast: 0 failed; slow: the one
+baseline failure (b), unchanged; hyperct untouched).
+
+Files of the fix round: `ddgclib/operators/mass_redistribution.py`
+(`connectivity_edges`), `ddgclib/dynamic_integrators/
+_integrators_dynamic.py` (`_retopologize(remap_unchanged=)`),
+`ddgclib/methods/_retopo.py` (`retopologize_material_delaunay(
+remap_unchanged=)`), `ddgclib/methods/_config.py` (field, validation,
+bindings), `ddgclib/methods/_axes.py` (the axis; evidence text of
+`wall_clamp`, `simplex_vote`, `merge_method`), `METHODS.md`,
+`ddgclib/tests/test_single_phase_remap.py`, `debugging_plan.md`, this
+log.
+
+Carried, unchanged and not re-examined (section 11): the vertex-major
+loop order of `WallClampBC`; `mass_fraction` weighing by `rho0`;
+`mass_conserving_merge` summing `m_phase` for every caller;
+`VertexCollisionError` as the failure mode of two vertices clamped onto
+one key; the fritz runner not recording its gap. New from this review:
+`simplex_vote='mass_fraction'` is forwarded at the setup refresh only by
+the dam break, electrolysis, droplet and shearing-plate setups (the
+cube2droplet and fritz setups would vote `bulk_majority` at setup and
+`mass_fraction` at run time without an error; experimental option, on
+no preset); the `wall_clamp` / `bc_set` mismatch check sits in
+`SolverMethods.integrate` only (a caller that uses `integrator_kwargs`
+directly is not checked); with the remap identity a single-phase run
+whose density sits outside the EOS `rho_clip` keeps its mass on a
+non-reconnecting rebuild where `reconstruct` would have re-targeted it
+to the clipped density (not seen in any measured run).
