@@ -17,10 +17,10 @@ export const meta = {
 // processes a lane may run at once (3D droplet arms are about 8 min each on a
 // fast core; the 2D full run about 4 min).
 // ---------------------------------------------------------------------------
-const ROOT = '/REPLACE/ME/projects/ddgclib'
-const HYP = '/REPLACE/ME/projects/hyperct'
-const SCRATCH = '/REPLACE/ME/scratch/ddgclib-lanes-5'
-const PY = '/REPLACE/ME/.anaconda3/envs/ddg/bin/python'
+const ROOT = '/home/stefan_endres/projects/ddgclib'
+const HYP = '/home/stefan_endres/projects/hyperct'
+const SCRATCH = '/home/stefan_endres/scratch/ddgclib-lanes-5'
+const PY = '/home/stefan_endres/.anaconda3/envs/ddg/bin/python'
 const BRANCH = 'master'
 const CORES = 32
 const MAX_PROCS = 8
@@ -199,7 +199,7 @@ Steps.
 2. First run git diff --cached --stat in both repos: the index must be empty. If it is not (a stale staged snapshot from an interrupted step), do NOT commit it: run git reset -q (index only, the working tree is untouched) and check that git diff --cached is now empty. Then stage with explicit paths only: git add <path> <path> ... (this stages the working-tree content). Never use git add -A, -u, . or a directory that contains anything outside the lane. After staging, git diff --cached --stat must list exactly the lane's files and no deletion you did not intend. Baselines under cases_dynamic/oscillating_droplet/baselines are tracked: include them when they changed. The workflow script docs_temp/workflows/ddgclib-lanes-5.js is committed by the session owner, not by you.
    NEVER stage: .gitignore; anything under cases_mean_flow/, benchmarks/, tutorials/, test_cases/, cases_dynamic/capillary_rise_energy_grad/; the dynCA runners, src/_setup_dynca.py and README_dynCA.md under cases_dynamic/capillary_rise/; ddgclib/tests/test_integrated_validation.py; generated outputs (results/, fig/, *.log, *.pkl, *.mp4, *.png, pytest-of-*, *.run.xml); anything untracked that is not a source, test or documentation file of this lane.
 3. Commit hyperct first (if it changed; branch must be master), then ddgclib (branch must be ${BRANCH}; check git branch --show-current; if it is anything else, stop and report). Message: first line with the repo's prefix convention ENH: / BUG: / MAINT:, a plain one-line summary, ending with (lane ${lane.id}); a body of 5 to 15 lines saying what changed, the headline measured numbers, and every pin that moved as old -> new; no em dashes; then a blank line and exactly this last line:
-Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 4. No push, no amend, no rebase, no branch, no tag, no checkout/restore/stash, no other git command that changes history or the working tree (git reset -q without paths or arguments, to clear a stale index, is the one allowed exception).
 5. Run git status --short in both repos and report the two commit hashes and any lane file you left unstaged with the reason.`
 }
