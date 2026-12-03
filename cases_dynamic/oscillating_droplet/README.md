@@ -26,6 +26,21 @@ python cases_dynamic/oscillating_droplet/mesh_convergence_2D.py
 python cases_dynamic/oscillating_droplet/oscillating_droplet_2D.py --box-shift evict
 python cases_dynamic/oscillating_droplet/oscillating_droplet_3D.py --box-shift evict
 python cases_dynamic/oscillating_droplet/static_droplet_2D.py --box-shift evict
+
+# 3D initial shape (lane D, 2026-12).  The pinned shape R0 (1 + eps cos(2 theta))
+# is not the l = 2 mode in 3D: cos(2 theta) = (4 P_2 - 1) / 3 carries an l = 0
+# part that shrinks the droplet volume by 4.7 %.  --perturbation legendre
+# deforms to R0 (1 + eps P_2(cos theta)), the mode of the Rayleigh-Lamb
+# reference (same preset: l2 0.10103 against 0.24811, tail 0.150 against
+# 0.084); suffixed artifacts (score_legendre.json, ...), recorded in
+# methods.json (extra.perturbation).  The default is unchanged.
+python cases_dynamic/oscillating_droplet/oscillating_droplet_3D.py --perturbation legendre
+
+# Every method axis as an A/B arm of the presets (lane D): the arm list,
+# one scored arm (the shipped runner with redirected outputs), the table.
+python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py list
+python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 2 --arm p2_dual_only --out <dir>
+python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py table --out <dir>
 ```
 
 ## Outputs

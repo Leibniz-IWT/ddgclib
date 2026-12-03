@@ -61,6 +61,52 @@ class TestStaticDroplet(unittest.TestCase):
             self.assertAlmostEqual(u_mag, 0.0, places=12)
 
 
+class TestPerturbationShape3D(unittest.TestCase):
+    """laneD (2026-12): the setup choice ``perturbation``.  In 3D the
+    pinned shape ``R0 (1 + eps cos(2 theta))`` is ``(4 P_2 - 1) / 3``: it
+    carries an l = 0 part that shrinks the droplet by about ``eps`` while
+    the masses are those of the sphere; ``'legendre'`` is the mode itself
+    and keeps the volume to first order.  Measured on the labelled
+    simplices of the refinement 2/2 mesh."""
+
+    @staticmethod
+    def _droplet_volume(perturbation, epsilon):
+        from ddgclib.multiphase import _simplex_key
+        HC, _bV, mps, *_ = setup_oscillating_droplet(
+            dim=3, R0=0.01, epsilon=epsilon, l=2, L_domain=0.05,
+            refinement_outer=2, refinement_droplet=2,
+            perturbation=perturbation)
+        vol = 0.0
+        for s in HC._simplices:
+            if mps.simplex_phase.get(_simplex_key(s)) == 1:
+                pts = np.array([v.x_a[:3] for v in s])
+                vol += abs(np.linalg.det(pts[1:] - pts[0])) / 6.0
+        apex = max(float(v.x_a[2]) for v in HC.V
+                   if getattr(v, 'is_interface', False))
+        return vol, apex
+
+    def test_legendre_keeps_the_volume_cos_does_not(self):
+        v0, _ = self._droplet_volume('cos', 0.0)
+        v_cos, apex_cos = self._droplet_volume('cos', 0.05)
+        v_leg, apex_leg = self._droplet_volume('legendre', 0.05)
+        # measured: -4.7264 % (cos) and +0.1089 % (legendre)
+        self.assertAlmostEqual(v_cos / v0 - 1.0, -0.047264, places=5)
+        self.assertAlmostEqual(v_leg / v0 - 1.0, 0.001089, places=5)
+        # the apex the score reads is the same in both
+        self.assertAlmostEqual(apex_cos, 0.0105, places=12)
+        self.assertAlmostEqual(apex_leg, 0.0105, places=12)
+
+    def test_refused_values(self):
+        with self.assertRaisesRegex(ValueError, '3D axisymmetric'):
+            setup_oscillating_droplet(dim=2, refinement_outer=1,
+                                      refinement_droplet=1,
+                                      perturbation='legendre')
+        with self.assertRaisesRegex(ValueError, "'cos' or 'legendre'"):
+            setup_oscillating_droplet(dim=3, refinement_outer=1,
+                                      refinement_droplet=1,
+                                      perturbation='p2')
+
+
 class TestPerturbedDroplet(unittest.TestCase):
     """Perturbed droplet with a few time steps."""
 

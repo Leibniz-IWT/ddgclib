@@ -63,11 +63,16 @@ _POLICY_PRESETS = {
     'dual_only': 'oscillating_droplet_2D_dual_only',
     'delaunay': 'oscillating_droplet_2D_bare_delaunay',
     'delaunay_remap_p2': 'oscillating_droplet_2D_projection2',
+    'dual_only_p2': 'oscillating_droplet_2D_dual_only_projection2',
 }
 
 
-def main(box_shift: str = 'move_all'):
+def main(box_shift: str = 'move_all', methods=None):
+    """*methods*: an A/B arm (``preset.replace(...)``, laneD
+    ``diagnose_lane_d_arms.py``); ``None`` = the preset of
+    ``retopo_policy_2d``.  An arm is recorded as policy ``'arm'``."""
     dim = 2
+    policy = retopo_policy_2d if methods is None else 'arm'
     print("=" * 60)
     print("2D Oscillating Droplet — Overdamped Case")
     print("=" * 60)
@@ -79,7 +84,8 @@ def main(box_shift: str = 'move_all'):
     snapshots_dir = _SNAPSHOTS + suffix
 
     # -- Solver methods (single source of truth for every method switch) --
-    methods = PRESETS[_POLICY_PRESETS[retopo_policy_2d]]
+    if methods is None:
+        methods = PRESETS[_POLICY_PRESETS[retopo_policy_2d]]
     print(methods.describe())
 
     omega = rayleigh_frequency(l, gamma, rho_d, R0, dim=dim, rho_outer=rho_o)
@@ -114,8 +120,8 @@ def main(box_shift: str = 'move_all'):
     # The preset builds the same partial(_retopologize_multiphase, ...)
     # the policy dispatch used to build by hand (bit-identical, see
     # ddgclib/tests/test_methods.py).
-    print(f"Retopo policy: {retopo_policy_2d} -> preset "
-          f"{_POLICY_PRESETS[retopo_policy_2d]}")
+    print(f"Retopo policy: {policy} -> preset "
+          f"{_POLICY_PRESETS.get(policy, methods.label)}")
 
     # -- CFL timestep --
     c_s = np.sqrt(K_d / rho_d)
@@ -208,7 +214,7 @@ def main(box_shift: str = 'move_all'):
     # non-numeric keys).
     score['refinement_outer'] = n_refine_outer
     score['refinement_droplet'] = n_refine_droplet
-    score['retopo_policy'] = retopo_policy_2d
+    score['retopo_policy'] = policy
     score['box_shift'] = params['box_shift']
     score_path = os.path.join(_RESULTS, f'score{suffix}.json')
     save_score(score_path, score, methods=methods)   # self-describing score
@@ -216,11 +222,12 @@ def main(box_shift: str = 'move_all'):
     # on the final mesh + git state), next to the score.
     record_methods(
         os.path.join(_RESULTS, f'methods{suffix}.json'), methods, HC,
-        extra={'retopo_policy': retopo_policy_2d, 'dt': dt,
+        extra={'retopo_policy': policy, 'dt': dt,
                'n_steps': n_steps, 't_end': t_end,
                'refinement_outer': n_refine_outer,
                'refinement_droplet': n_refine_droplet,
                'box_shift': params['box_shift'],
+               'clamp_gap': params['clamp_gap'],
                'K_d': K_d, 'K_o': K_o},
     )
     # Raw diagnostic series alongside (scalar fields only — 'com' is an

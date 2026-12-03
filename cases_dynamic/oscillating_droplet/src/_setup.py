@@ -13,7 +13,9 @@ import numpy as np
 from ddgclib.eos import TaitMurnaghan, MultiphaseEOS
 from ddgclib.multiphase import MultiphaseSystem, PhaseProperties, mass_conserving_merge
 from ddgclib.initial_conditions import ZeroVelocity
-from ddgclib._boundary_conditions import BoundaryConditionSet, NoSlipWallBC
+from ddgclib._boundary_conditions import (
+    BoundaryConditionSet, NoSlipWallBC, wall_vertex_spacing,
+)
 from ddgclib.geometry.domains import droplet_in_box_2d, droplet_in_box_3d
 from ddgclib.methods import SolverMethods
 
@@ -39,6 +41,8 @@ def setup_oscillating_droplet(
     redistribute_mass: bool = True,
     box_shift: str = 'move_all',
     methods=None,
+    clamp_gap: float | None = None,
+    perturbation: str = 'cos',
 ):
     """Set up oscillating droplet problem (2D or 3D).
 
@@ -109,6 +113,29 @@ def setup_oscillating_droplet(
         no remap, the default force axes), whose partials are the ones
         this function used to build by hand (same callables, same
         keywords; ``ddgclib/tests/test_methods.py``).
+    clamp_gap : float or None
+        Put-down distance of the ``WallClampBC`` the setup builds when
+        ``methods.wall_clamp`` is set (laneD, 2026-12; geometry, recorded
+        in ``params['clamp_gap']``).  ``None`` = 0.1 of the wall vertex
+        spacing, as in the dam break.  The clamp covers the six (four)
+        faces of the closed box ``[-L_domain, L_domain]^dim`` and
+        excludes the frozen walls ``bV``; on this case no vertex comes
+        within the gap of a wall, so it is the identity (0 put-backs and
+        a bit-identical score in 2D and 3D, laneD log).
+    perturbation : {'cos', 'legendre'}
+        Shape of the initial deformation (laneD, 2026-12; a setup choice
+        like ``box_shift``, recorded in ``params['perturbation']``, not a
+        solver method axis).  ``'cos'`` (default, every pin):
+        ``R = R0 (1 + epsilon cos(l theta))`` in 2D and 3D.  In 2D that
+        is the mode ``l``.  In 3D (theta the polar angle) it is NOT:
+        ``cos(2 theta) = (4 P_2(cos theta) - 1) / 3``, i.e. the l = 2
+        mode at 4/3 of the amplitude plus an l = 0 (breathing) part of
+        ``-epsilon / 3`` that shrinks the droplet volume by ``epsilon``
+        while its mass is that of the sphere ``R0``.  ``'legendre'``
+        (3D only): ``R = R0 (1 + epsilon P_l(cos theta))``, the
+        axisymmetric mode ``l`` the Rayleigh-Lamb reference describes,
+        volume-preserving to first order; the apex value at theta = 0 is
+        ``R0 (1 + epsilon)`` in both.
 
     Returns
     -------
@@ -202,7 +229,7 @@ def setup_oscillating_droplet(
     #    Interface vertices (phase 1 on the circle) are moved to the
     #    perturbed radius R(theta) = R0*(1 + epsilon*cos(l*theta)).
     #    They keep phase=1 — they represent the deformed droplet boundary.
-    _apply_perturbation(HC, R0, epsilon, l, dim)
+    _apply_perturbation(HC, R0, epsilon, l, dim, shape=perturbation)
 
     # 3b. Merge near-duplicate vertices created by perturbation
     mass_conserving_merge(HC, cdist=1e-10)
@@ -244,6 +271,14 @@ def setup_oscillating_droplet(
     # -- Boundary conditions --
     bc_set = BoundaryConditionSet()
     bc_set.add(NoSlipWallBC(dim=dim), result.boundary_groups['walls'])
+    # laneD: impenetrability of the box walls (axis wall_clamp)
+    if clamp_gap is None and methods.wall_clamp is not None:
+        clamp_gap = 0.1 * wall_vertex_spacing(bV, axis=0, level=-L_domain,
+                                              along=1)
+    clamp = methods.wall_clamp_bc(box=[(-L_domain, L_domain)] * dim,
+                                  min_gap=clamp_gap, exclude=bV)
+    if clamp is not None:
+        bc_set.add(clamp, None)
 
     # -- Acceleration and retopology functions: from the configuration --
     # (connectivity='adaptive' is exercised by
@@ -263,6 +298,8 @@ def setup_oscillating_droplet(
         'refinement_outer': refinement_outer,
         'refinement_droplet': refinement_droplet,
         'box_shift': box_shift,
+        'clamp_gap': clamp.min_gap if clamp is not None else None,
+        'perturbation': perturbation,
         'remesh_mode': 'delaunay',
         'remesh_kwargs': None,
     }
@@ -270,14 +307,23 @@ def setup_oscillating_droplet(
     return HC, bV, mps, bc_set, dudt_fn, retopo_fn, params
 
 
-def _apply_perturbation(HC, R0: float, epsilon: float, l: int, dim: int):
+def _apply_perturbation(HC, R0: float, epsilon: float, l: int, dim: int,
+                        shape: str = 'cos'):
     """Move interface vertices to perturbed ellipsoidal shape.
 
     For mode l=2, the perturbation is:
         R(theta) = R0 * (1 + epsilon * cos(l * theta))
 
     where theta is the polar angle from the x-axis (2D) or z-axis (3D).
+    ``shape='legendre'`` (3D): ``cos(l * theta)`` is replaced by
+    ``P_l(cos(theta))`` (see ``setup_oscillating_droplet``).
     """
+    if shape not in ('cos', 'legendre'):
+        raise ValueError(f"perturbation must be 'cos' or 'legendre', got "
+                         f"{shape!r}")
+    if shape == 'legendre' and dim != 3:
+        raise ValueError("perturbation='legendre' is the 3D axisymmetric "
+                         "mode; in 2D cos(l theta) is the mode already")
     for v in HC.V:
         if not getattr(v, 'is_interface', False):
             continue
@@ -294,7 +340,12 @@ def _apply_perturbation(HC, R0: float, epsilon: float, l: int, dim: int):
             theta = np.arctan2(np.sqrt(x[0]**2 + x[1]**2), x[2])
 
         # Perturbed radius
-        R_perturbed = R0 * (1.0 + epsilon * np.cos(l * theta))
+        if shape == 'legendre':
+            ang = float(np.polynomial.legendre.legval(
+                np.cos(theta), [0.0] * l + [1.0]))
+        else:
+            ang = np.cos(l * theta)
+        R_perturbed = R0 * (1.0 + epsilon * ang)
 
         # Scale position to perturbed radius
         scale = R_perturbed / r

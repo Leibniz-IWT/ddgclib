@@ -130,7 +130,25 @@ _AXES: list[MethodAxis] = [
               'pinned before laneB was produced on the "evict" mesh and is '
               'reproduced by that value (static_droplet_2D 1.1847162859108737e-03, '
               '3D plateau 7.274172e-05, 2D baseline l2 0.17479361640597058 and '
-              '3D 0.24811340819647862 to the bit).',
+              '3D 0.24811340819647862 to the bit). '
+              'SECOND SETUP CHOICE (laneD 2026-12): '
+              'setup_oscillating_droplet(perturbation=) and '
+              'oscillating_droplet_3D.py --perturbation. "cos" (default, '
+              'every pin) deforms to R0 (1 + eps cos(l theta)); in 3D '
+              'that is (4 P_2 - 1) / 3, the l = 2 mode at 4/3 of the '
+              'amplitude plus an l = 0 part that shrinks the droplet '
+              'volume by 4.73 % (labelled simplices, refinement 2/2) '
+              'while the masses are those of the sphere: p_d reads 33.7 '
+              'Pa instead of 10 after the first step. "legendre" deforms '
+              'to R0 (1 + eps P_l(cos theta)), the mode the Rayleigh-Lamb '
+              'reference describes (volume +0.11 %, p_d 9.69 Pa): same '
+              'preset, l2 0.10102577175913009 against '
+              '0.24811443122046267, linf 0.185 against 0.599, R_max_peak '
+              '0.010552 against 0.010790, KE max 7.29e-8 against 1.74e-6 '
+              'J, tail (a ratio to the head KE) 0.15008 against 0.08417 '
+              '(absolute tail KE 1.09e-8 against 1.47e-7 J). Default NOT '
+              'changed (the tail ratio is worse, flip rule); recorded in '
+              'params["perturbation"], score.json and methods.json',
         options=(
             _opt('complex', 'hyperct.Complex vertex-vertex flag complex '
                  '(v.nn sets) + raw top-simplex list HC._simplices', 'validated',
@@ -548,7 +566,17 @@ _AXES: list[MethodAxis] = [
                  'circularity 0.9079; remap=None (the historic setup, runner '
                  'arm bare) erodes the droplet to no bulk vertex by t = 0.4 s '
                  '(circularity 0); dual_only -2.2761 Pa (-357 %). 3D (cube, '
-                 'refinement 2, 2000 steps of 5e-5 s): see the laneX log',
+                 'refinement 2, 2000 steps of 5e-5 s): see the laneX log. '
+                 'laneD 2026-12, 3D droplet re-tried after lanes O, Q and B '
+                 '(full outer mesh): delaunay + remap l2 1.8733135900241624 '
+                 '/ tail 0.25332 (July 1.87348 / 0.25327 on the lossy mesh); '
+                 'with edge_area_source=p_ij_simplex 1.739068711463642 / '
+                 '0.26980; with projection_every 2 / 5: 1.21276 / 0.82873 '
+                 'and 1.21219 / 0.95710 (with p_ij_simplex and 2: 1.32416 / '
+                 '0.81190); every arm inflates one-signed (quarter means '
+                 '+0.26 to +2.5) and stays measured worse than dual_only '
+                 '0.24811 / 0.08417: the rejection did not depend on the '
+                 'lossy mesh or on the fan cache',
                  dims=(2, 3)),
         ),
     ),
@@ -631,7 +659,26 @@ _AXES: list[MethodAxis] = [
                  'ddgclib/operators/mass_redistribution.py:evolve_snapshot_local_strain',
                  'laneH: delaunay+remap N=2 gives l2 0.03796 (-78%) and matches '
                  'the two-fluid reference to ~2%; tail gate uncalibrated; '
-                 '3D untested; forbidden under bare delaunay (ValueError)',
+                 '3D untested; forbidden under bare delaunay (ValueError). '
+                 'laneD 2026-12 (full outer mesh, workstation): 2D delaunay '
+                 '+ remap N=2 l2 0.03884136316899254 / tail 1.39367 / '
+                 'l2_two_fluid 0.02306, N=5 0.04221 / 1.37662 / 0.02658; 2D '
+                 'dual_only N=2 (preset '
+                 'oscillating_droplet_2D_dual_only_projection2) l2 '
+                 '0.028752043369977175 / tail 1.35594 / l2_two_fluid '
+                 '0.01226, N=5 0.03048 / 1.37263 / 0.01402: the best '
+                 'agreement with the two-fluid reference measured so far. '
+                 'The KE shape of that reference has tail 1.6783 on this '
+                 'horizon (peak at 0.1234 s, t_end 0.1143 s) and the N>1 '
+                 'arms correlate with it at 0.985 to 0.990 (N=1: 0.597, tail '
+                 '0.99989), so the tail gate rejects the faithful run: NOT '
+                 'adopted (flip rule), gate recalibration is the open '
+                 'decision. 3D (no longer untested): dual_only N=2 l2 '
+                 '0.28898 / tail 0.21087, N=5 0.42309 / 0.42216 (late '
+                 'inflation, quarter means +0.24 / +0.26 and +0.46 / +0.49 '
+                 'in the second half); on the volume-preserving IC '
+                 '(perturbation=legendre) N=2 0.10171 / 0.45274 against N=1 '
+                 '0.10103 / 0.15008: no gain in 3D',
                  phases='multi'),
         ),
     ),
@@ -719,7 +766,12 @@ _AXES: list[MethodAxis] = [
                  'length a preset cannot scale with the mesh, and the alpha '
                  '0.1 pin would move for one merge. Applied on the Delaunay '
                  '/ adaptive rebuild only (the periodic rebuild keeps '
-                 'merge_all)'),
+                 'merge_all). '
+                 'laneD 2026-12: 2D droplet preset with merge_cdist = 0.1 '
+                 'dx_min (2.4867e-5 m): no pair comes that close in 1839 '
+                 'steps, the full run is bit-identical under merge_all and '
+                 'mass_conserving and to the preset; not applicable to the '
+                 '3D dual_only preset (construction raises)'),
         ),
     ),
     MethodAxis(
@@ -802,7 +854,12 @@ _AXES: list[MethodAxis] = [
                  'test_frozen_set.py (32). laneV 2026-10-07: impenetrability '
                  'is the axis wall_clamp (HP2D 54 -> 0 outside, dam break '
                  'refinement 4 completes); merge_method=mass_conserving '
-                 'prefers a member as the merge survivor',
+                 'prefers a member as the merge survivor. '
+                 'laneD 2026-12, oscillating droplet full horizons: the 2D '
+                 'preset and the 3D delaunay + remap arm are bit-identical '
+                 'under hull and membership (l2 0.17439096487275688 / '
+                 '1.8733135900241624): no wall vertex leaves the hull of the '
+                 'closed box',
                  dims=(2, 3)),
         ),
     ),
@@ -885,7 +942,13 @@ _AXES: list[MethodAxis] = [
                  'refuse min_gap <= 0). Curved walls '
                  '(the 3D pipe) have no clamp; the setup raises on a request '
                  '(test_wall_clamp.py, 8; pin PIN_PUSHED_DIGEST '
-                 '39710661593753f5)',
+                 '39710661593753f5). '
+                 'laneD 2026-12: setup_oscillating_droplet builds the clamp '
+                 'on the closed box [-L, L]^dim (gap 0.1 of the wall '
+                 'spacing: 1.25e-3 in 2D, 2.5e-3 in 3D); full horizons 0 '
+                 'put-backs in 1839 (2D) / 872 (3D) calls and scores '
+                 'bit-identical to the presets, which stay wall_clamp=None '
+                 '(test_wall_clamp.py::TestOscillatingDroplet)',
                  dims=(2, 3)),
         ),
     ),
@@ -901,7 +964,17 @@ _AXES: list[MethodAxis] = [
             _opt(False, 'Lagrangian masses held against the new duals', 'opt-in',
                  'ddgclib/dynamic_integrators/_integrators_dynamic.py',
                  'multiphase noredist rings acoustically: 2D l2 0.495 (laneH); '
-                 '3D l2 0.266 vs 0.248 but cleaner channels (laneG)'),
+                 '3D l2 0.266 vs 0.248 but cleaner channels (laneG). '
+                 'laneD 2026-12: 2D dual_only without it l2 0.62645 / tail '
+                 '0.00576 (one-signed over-decay, quarter means -0.70 to '
+                 '-0.48); 2D bare Delaunay without it loses the interface '
+                 '(l2 13.47, flags 32 -> 0); 3D dual_only 0.2665845896380123 '
+                 '/ 0.01013 (quarter means -0.371, -0.213, -0.208, -0.121; '
+                 'mass drift 1e-16), with p_ij_simplex 0.32625367445775016 / '
+                 '0.00955; on the volume-preserving IC '
+                 '(perturbation=legendre) 0.37542 / 0.01511: '
+                 'switching the redistribution off does not improve the l2 '
+                 'on either initial shape'),
             _opt(True, 'After each rebuild rescale masses so the pre-rebuild '
                  'pressure field is reproduced, exact total per phase',
                  'validated',
@@ -965,7 +1038,20 @@ _AXES: list[MethodAxis] = [
                  '0.62 N of viscous force on 4.8e-6 kg); the lone-vertex '
                  'erasure is two whole-mass releases (0.110 kg at step 1182, '
                  '0.050 kg at 1206, interface -> bulk air); the vote arm is '
-                 'simplex_vote=mass_fraction',
+                 'simplex_vote=mass_fraction. '
+                 'laneD 2026-12: NOT usable on the oscillating droplet as '
+                 'set up. setup_oscillating_droplet assigns the per-phase '
+                 'masses from the sub-volumes of the unperturbed mesh and '
+                 'its final refresh re-splits at the perturbed positions; '
+                 'neighbour_count is topological and does not see that, this '
+                 'split reads the positions: p_phase at the 2D interface '
+                 'vertices in [-86, 300] Pa (the clip limits) before the '
+                 'first step against a jump of 5 Pa. Full runs: 2D l2 11.44 '
+                 'with the interface lost (flags 32 -> 0), 3D NaN after t = '
+                 '0.088 s. Unperturbed (epsilon = 0) the 2D droplet holds as '
+                 'under neighbour_count (max|u| 2.10e-3 against 2.15e-3 m/s '
+                 'at step 49). A setup follow-up (two repairs tried and '
+                 'reverted, laneD log section 5), not a defect of the split',
                  dims=(2, 3), phases='multi'),
         ),
     ),
@@ -1043,7 +1129,17 @@ _AXES: list[MethodAxis] = [
                  'bit-identical to the preset (7f61e7da0348ecf0); with the '
                  'simplex split the setup relabels 8 of 35 gas cells and the '
                  'bubble collapses (jump 101173 Pa against 144). '
-                 'test_simplex_vote.py (8)',
+                 'test_simplex_vote.py (8). '
+                 'laneD 2026-12, oscillating droplet (with '
+                 'split_method=simplex, the laneV DO-NOT): not usable. 3D: '
+                 'the relabel at the setup refresh moves the interface of '
+                 'the unperturbed droplet (98 -> 122 flags, 91 -> 59 bulk '
+                 'droplet vertices, p_phase up to 300 Pa against 10) and the '
+                 'run diverges (l2 59.8, R_max 9.3 R0). 2D: the labels are '
+                 'unchanged for the first 12 rebuilds, but the run inherits '
+                 'the setup inconsistency of the simplex split (l2 66.9, '
+                 'flags 6 to 92; with merge_method=mass_conserving at 0.1 '
+                 'dx_min 31.1 and 66 of 317 vertices merged)',
                  dims=(2, 3), phases='multi'),
         ),
     ),
@@ -1089,7 +1185,9 @@ _AXES: list[MethodAxis] = [
                  'electrolysis and shearing preset): the hole is then the '
                  'gauge reference. The shipped alpha_art 0.3 run has 0 holes '
                  'and 0 strandings over its 1585 steps (digest '
-                 '952d4544676ca366), which is why it survives',
+                 '952d4544676ca366), which is why it survives. '
+                 'laneD 2026-12: bit-identical to volume on the oscillating '
+                 'droplet (2D and 3D full horizons)',
                  phases='multi'),
             _opt('volume', 'The per-phase mass follows the per-phase '
                  'sub-volume: a phase that appeared at a vertex is targeted '
@@ -1145,7 +1243,10 @@ _AXES: list[MethodAxis] = [
                  'the pressure field see less liquid than exists), and a '
                  'stranded vertex is a heavy air particle that nothing holds '
                  'up (the simplex-split arm showed one falling through the '
-                 'floor at 0.33 m/s)',
+                 'floor at 0.33 m/s). '
+                 'laneD 2026-12: the oscillating droplet (P0 = 0, constant '
+                 'interface set) is bit-identical under snapshot, volume and '
+                 'adopt over the full 2D and 3D horizons',
                  phases='multi'),
         ),
     ),
@@ -1221,7 +1322,11 @@ _AXES: list[MethodAxis] = [
                  '0.2784903890745515 / tail 0.08567541803104081 against '
                  '0.24811443136179492 / 0.0841737962816189 (+12 % / +1.8 %); '
                  '6x (2D) to 41x (3D) the cost per '
-                 'vertex. Moving-mesh guard in test_curvature_path.py',
+                 'vertex. Moving-mesh guard in test_curvature_path.py. '
+                 'laneD 2026-12 re-measure (workstation, full outer mesh): '
+                 '2D l2 0.2041112129331864 / tail 1.02520 against 0.17439 / '
+                 '0.99989, 3D 0.2784903890507905 / 0.08568 against 0.24811 / '
+                 '0.08417: worse on all four',
                  dims=(2, 3), phases='multi'),
         ),
     ),
@@ -1434,7 +1539,11 @@ _AXES: list[MethodAxis] = [
                  '1 already (the laneK instability does not come from it). '
                  'Reproduces every pre-laneO pin through '
                  'preset.replace(area_orientation="dual_midpoint") (tested in '
-                 'test_area_orientation.py)',
+                 'test_area_orientation.py). '
+                 'laneD 2026-12: the 2D droplet preset (delaunay + remap) '
+                 'full run is bit-identical under both rules (l2 '
+                 '0.17439096487275688): it reads no flipped vector; only its '
+                 'bare-Delaunay arm does',
                  dims=(2,)),
         ),
     ),
@@ -1474,7 +1583,10 @@ _AXES: list[MethodAxis] = [
                  'kg (|a| 3.1e6 m/s^2, |u| 394 m/s in one step). With the '
                  'snapshot ledger the same two cells carried their stranded '
                  '0.04 kg of liquid, so the air hole ejected first and this '
-                 'face was the second mechanism of the same flip',
+                 'face was the second mechanism of the same flip. '
+                 'laneD 2026-12: bit-identical to renormalise on the '
+                 'oscillating droplet (2D and 3D full horizons; P0 = 0 and '
+                 'no vertex with a missing phase)',
                  phases='multi'),
             _opt('renormalise', 'The share of a sub-face whose phase is '
                  'present at neither end goes to the listed phases that are '
@@ -1801,7 +1913,15 @@ _AXES: list[MethodAxis] = [
                  'full 793-step horizon: |u|max 0.062 m/s, |a|max 96 m/s^2 at '
                  'step 0 decaying to 0.03, KE_liq peak 4.079e-6 J, mass drift '
                  '-2.6e-15, digest 639c87c7700c2c71 (test_case_dam_break.py '
-                 'smoke and full-horizon pins)', dims=(3,)),
+                 'smoke and full-horizon pins). '
+                 'laneD 2026-12 (workstation): 3D droplet 0.2865308761198315 '
+                 '/ 0.08825446497184469 against the fan cache '
+                 '0.24811443122046267 / 0.08417379610321848; on the '
+                 'volume-preserving IC (perturbation=legendre) 0.18995 / '
+                 '0.21532 against 0.10103 / 0.15008: the exact faces score '
+                 'worse on both initial shapes (they remove the early '
+                 'outward error and keep the late over-decay: quarter means '
+                 '+0.058, -0.032, -0.232, -0.280)', dims=(3,)),
             _opt('p_ij', '3D: no cache; every edge built on demand from the '
                  'tetrahedra around it (stress._dual_area_vector_3d_simplex: '
                  'the DEC p_ij polygon with ring order and face vertices read '

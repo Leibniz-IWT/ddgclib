@@ -46,7 +46,12 @@ PRESETS: dict[str, SolverMethods] = {
               '0.17479361640597058 / tail 0.9998967874595965 on the lossy '
               '311-vertex mesh to the bit). Fast mirror refine 2/2: l2 '
               '0.054618 < 0.0600 (TestOscillationEnvelopeRegression2D; '
-              '0.054514 before laneB).',
+              '0.054514 before laneB). laneD 2026-12: every axis added or '
+              'changed since 2026-09-25 tried on it, none passes the flip '
+              'rule, preset unchanged; the workstation (Ryzen 9 7950X) '
+              'reproduces the baseline to 13 digits, not to the bit (l2 '
+              '0.17439096487275688 / tail 0.9998871416222583, the same in '
+              'every process there and from the pre-lane tree).',
     ),
     'oscillating_droplet_2D_dual_only': SolverMethods(
         dim=2, phases='multi', integrator='symplectic_euler',
@@ -82,6 +87,21 @@ PRESETS: dict[str, SolverMethods] = {
               '(-78 % against the default 0.17439), l2_two_fluid 0.02306, '
               'tail 1.3936743069461104: the missing box corner was not the '
               'over-decay.',
+    ),
+    'oscillating_droplet_2D_dual_only_projection2': SolverMethods(
+        dim=2, phases='multi', integrator='symplectic_euler',
+        connectivity='dual_only', projection_every=2,
+        redistribute_mass=True,
+        label=_OD + "oscillating_droplet_2D.py (retopo_policy_2d='dual_only_p2')",
+        notes='laneD 2026-12 opt-in, NOT the default: the closest run to '
+              'the two-fluid reference measured so far, l2 '
+              '0.028752043369977175 (-84 % against the default 0.17439), '
+              'l2_two_fluid 0.012257, linf 0.04397, mass drift 9.7e-15, '
+              'KE-shape correlation with the reference 0.985; tail '
+              '1.3559437225617894 against the pin 0.99989 (the reference '
+              'KE shape itself has tail 1.6783 on this horizon), so it '
+              'fails the flip rule on the tail. Fixed connectivity: it '
+              'cannot follow large deformation.',
     ),
     'static_droplet_floor_2D': SolverMethods(
         dim=2, phases='multi', integrator='euler',
@@ -134,7 +154,21 @@ PRESETS: dict[str, SolverMethods] = {
               '(one-signed over-decay, no overshoot, mass drift 1e-16); with '
               'projection_every=2 l2 0.34581 / tail 0.14696 (inflates). No '
               'arm passes the flip rule; measured through '
-              'diagnose_3d_edge_area_source.py dynamic.',
+              'diagnose_3d_edge_area_source.py dynamic. laneD 2026-12: '
+              'every axis added or changed since 2026-09-25 tried on it, '
+              'none passes the flip rule, preset unchanged; the '
+              'workstation (Ryzen 9 7950X) gives l2 0.24811443122046267 / '
+              'tail 0.08417379610321848 / R_max_peak 0.010790237633926624 '
+              '(5.7e-10 relative from the baseline of the dev PC; the same '
+              'in every process there and from the pre-lane tree). The '
+              'early outward error (first-quarter mean +0.325 eps R0) is '
+              'mostly the INITIAL SHAPE, not the solver: cos(2 theta) in '
+              '3D carries an l = 0 part of -eps / 3; with the setup choice '
+              'perturbation="legendre" (--perturbation legendre) this '
+              'preset scores l2 0.10102577175913009 / tail '
+              '0.1500827821684199 / R_max_peak 0.010552 (quarter means '
+              '+0.102, +0.117, -0.044, -0.081). Default shape unchanged '
+              '(the tail ratio is worse; flip rule).',
     ),
     'oscillating_droplet_3D_delaunay': SolverMethods(
         dim=3, phases='multi', integrator='symplectic_euler',

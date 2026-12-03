@@ -1,0 +1,404 @@
+#!/usr/bin/env python3
+"""laneD (2026-12): every method axis that was added or changed since
+2026-09-25, tried on the oscillating droplet in 2D and 3D.
+
+MEASUREMENT ONLY.  Every arm is ``PRESETS[BASE[dim]]`` or
+``preset.replace(...)``; the arm names map to ``replace`` keywords in
+:data:`ARMS` (the pattern of ``diagnose_3d_edge_area_source.py``).  An
+arm is scored by the SHIPPED runner (``oscillating_droplet_2D.py`` /
+``_3D.py`` ``main(methods=...)``, output directories redirected like
+``diagnose_box_shift.py fullrun``), so the score is the case's own and
+no time loop is written here.  Next to the runner's ``score.json`` /
+``methods.json`` each arm gets a ``laneD.json`` with the channels the
+score does not carry: quarter-horizon mean errors (laneG of July),
+KE max, R_max peak and end, the interface flag counts, the number of
+``WallClampBC`` put-backs and the vertex count.
+
+Sub-commands (repo root, ddg env python)::
+
+    python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py list
+    python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 2 --arm NAME --out DIR
+    python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py iface --dim 3 --arm NAME --out DIR [--n-steps 10]
+    python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py table --out DIR
+
+``run`` writes ``DIR/<dim>d_<arm>/results/``; ``iface`` traces the
+interface flag count over the first rebuilds (the laneX observation on
+the square droplet); ``table`` prints the markdown table of every arm
+found under ``DIR``.  ``--out`` is required: probe runs go to scratch,
+the kept table is the lane log
+(``docs_temp/debug_session/laneD-droplet-all-methods.md``).
+
+``merge_cdist`` cannot be carried by a preset (it is a length): the
+merge arms set it to :data:`MERGE_FRAC` of the smallest edge of the
+setup mesh (:func:`merge_cdist_for`).
+"""
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import os
+import sys
+import time
+
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
+
+from cases_dynamic.oscillating_droplet.diagnose_box_shift import (  # noqa: E402
+    _cfl_dt,
+)
+from cases_dynamic.oscillating_droplet.src._params import (  # noqa: E402
+    R0, epsilon as EPS_CASE, l, rho_d, rho_o, mu_d, mu_o, gamma, K_d, K_o,
+    L_domain, n_refine_outer, n_refine_droplet,
+)
+from cases_dynamic.oscillating_droplet.src._setup import (  # noqa: E402
+    setup_oscillating_droplet,
+)
+from ddgclib.methods import PRESETS  # noqa: E402
+
+BASE = {2: 'oscillating_droplet_2D', 3: 'oscillating_droplet_3D'}
+RUNNER = {2: 'oscillating_droplet_2D', 3: 'oscillating_droplet_3D'}
+REFINE = {2: (n_refine_outer, n_refine_droplet), 3: (2, 2)}
+MERGE_FRAC = 0.1
+_MERGE = 'MERGE_FRAC * dx_min'      # placeholder resolved by arm_methods
+
+_REMAP3 = dict(connectivity='delaunay', remap='conservative')
+_VOTE = dict(simplex_vote='mass_fraction', split_method='simplex')
+
+# dim -> arm name -> SolverMethods.replace(...) keywords
+ARMS: dict[int, dict[str, dict]] = {
+    2: {
+        'base': {},
+        # the other shipped presets, as replace keywords (controls)
+        'dual_only': dict(connectivity='dual_only', remap=None),
+        'bare': dict(remap=None),
+        'p2': dict(projection_every=2),
+        'p5': dict(projection_every=5),
+        # single axes
+        'membership': dict(frozen_set='membership'),
+        'orient_legacy': dict(area_orientation='dual_midpoint'),
+        'noredis': dict(remap=None, redistribute_mass=False),
+        'dual_only_noredis': dict(connectivity='dual_only', remap=None,
+                                  redistribute_mass=False),
+        'ledger_adopt': dict(phase_ledger='adopt'),
+        'ledger_snapshot': dict(phase_ledger='snapshot'),
+        'closure_skip': dict(face_closure='skip'),
+        'split_simplex': dict(split_method='simplex'),
+        'csf_dual': dict(curvature_path='csf_dual'),
+        'wall_clamp': dict(wall_clamp='project'),
+        'vote': dict(_VOTE),
+        'vote_merge': dict(_VOTE, merge_method='mass_conserving',
+                           merge_cdist=_MERGE),
+        'merge_mc': dict(merge_method='mass_conserving', merge_cdist=_MERGE),
+        'merge_all': dict(merge_cdist=_MERGE),
+        # combinations (chosen from the single-axis results)
+        'p2_dual_only': dict(connectivity='dual_only', remap=None,
+                             projection_every=2),
+        'p5_dual_only': dict(connectivity='dual_only', remap=None,
+                             projection_every=5),
+    },
+    3: {
+        'base': {},
+        'delaunay': dict(connectivity='delaunay'),
+        # single axes on the dual_only preset
+        'pij_simplex': dict(edge_area_source='p_ij_simplex'),
+        'p2': dict(projection_every=2),
+        'p5': dict(projection_every=5),
+        'noredis': dict(redistribute_mass=False),
+        'ledger_adopt': dict(phase_ledger='adopt'),
+        'ledger_snapshot': dict(phase_ledger='snapshot'),
+        'closure_skip': dict(face_closure='skip'),
+        'split_simplex': dict(split_method='simplex'),
+        'csf_dual': dict(curvature_path='csf_dual'),
+        'wall_clamp': dict(wall_clamp='project'),
+        'vote': dict(_VOTE),
+        # the conservative remap, re-tried after lanes O, Q and B
+        'remap': dict(_REMAP3),
+        'remap_pij_simplex': dict(_REMAP3, edge_area_source='p_ij_simplex'),
+        'remap_membership': dict(_REMAP3, frozen_set='membership'),
+        'remap_p2': dict(_REMAP3, projection_every=2),
+        'remap_p5': dict(_REMAP3, projection_every=5),
+        # combinations (chosen from the single-axis results)
+        'remap_pij_simplex_p2': dict(_REMAP3, edge_area_source='p_ij_simplex',
+                                     projection_every=2),
+        'pij_simplex_noredis': dict(edge_area_source='p_ij_simplex',
+                                    redistribute_mass=False),
+        'pij_simplex_p2': dict(edge_area_source='p_ij_simplex',
+                               projection_every=2),
+        # setup choice (not a method axis): the volume-preserving l mode
+        'legendre': dict(_setup=dict(perturbation='legendre')),
+        'legendre_pij_simplex': dict(_setup=dict(perturbation='legendre'),
+                                     edge_area_source='p_ij_simplex'),
+        'legendre_noredis': dict(_setup=dict(perturbation='legendre'),
+                                 redistribute_mass=False),
+        'legendre_pij_simplex_noredis': dict(
+            _setup=dict(perturbation='legendre'),
+            edge_area_source='p_ij_simplex', redistribute_mass=False),
+        'legendre_p2': dict(_setup=dict(perturbation='legendre'),
+                            projection_every=2),
+    },
+}
+
+
+def _setup(methods, dim: int, eps: float = EPS_CASE, **setup_kw):
+    ro, rd = REFINE[dim]
+    return setup_oscillating_droplet(
+        dim=dim, R0=R0, epsilon=eps, l=l, rho_d=rho_d, rho_o=rho_o,
+        mu_d=mu_d, mu_o=mu_o, gamma=gamma, K_d=K_d, K_o=K_o,
+        L_domain=L_domain, refinement_outer=ro, refinement_droplet=rd,
+        methods=methods, **setup_kw,
+    )
+
+
+def merge_cdist_for(dim: int) -> float:
+    """``MERGE_FRAC`` of the smallest edge of the setup mesh of the base
+    preset (the length the merge arms pass as ``merge_cdist``)."""
+    HC = _setup(PRESETS[BASE[dim]], dim)[0]
+    return MERGE_FRAC * min(
+        float(np.linalg.norm(v.x_a[:dim] - nb.x_a[:dim]))
+        for v in HC.V for nb in v.nn
+        if np.linalg.norm(v.x_a[:dim] - nb.x_a[:dim]) > 1e-15)
+
+
+def arm_setup(dim: int, arm: str) -> dict:
+    """Setup choices of the arm (the ``_setup`` entry: not method axes)."""
+    return dict(ARMS[dim][arm].get('_setup', {}))
+
+
+def arm_methods(dim: int, arm: str):
+    preset = BASE[dim]
+    methods = PRESETS[preset]
+    kw = {k: v for k, v in ARMS[dim][arm].items() if k != '_setup'}
+    if not kw:
+        return methods
+    if kw.get('merge_cdist') == _MERGE:
+        kw['merge_cdist'] = merge_cdist_for(dim)
+    return methods.replace(label=f"{methods.label} [laneD arm {arm}]",
+                           notes=f"laneD arm {arm!r} of preset {preset!r}: "
+                                 f"{kw}", **kw)
+
+
+# ---------------------------------------------------------------------------
+# run: one arm through the shipped runner
+# ---------------------------------------------------------------------------
+def _quarter_means(err) -> list[float]:
+    return [float(np.mean(x)) for x in np.array_split(np.asarray(err), 4)]
+
+
+def run_arm(dim: int, arm: str, out_root: str) -> dict:
+    from cases_dynamic.oscillating_droplet.src._analytical import (
+        max_radius_envelope, radius_perturbation,
+        radius_perturbation_two_fluid,
+    )
+    from ddgclib._boundary_conditions import WallClampBC
+
+    methods = arm_methods(dim, arm)
+    mod = importlib.import_module(
+        f'cases_dynamic.oscillating_droplet.{RUNNER[dim]}')
+    out = os.path.join(out_root, f'{dim}d_{arm}')
+    mod._FIG = os.path.join(out, 'fig')
+    mod._RESULTS = os.path.join(out, 'results')
+    mod._SNAPSHOTS = os.path.join(mod._RESULTS, 'snapshots')
+
+    def _skip(*_a, **_k):
+        raise RuntimeError('animation skipped (laneD arm run)')
+    mod.dynamic_plot_fluid = _skip
+
+    seen: dict = {'put_backs': 0, 'clamp_calls': 0}
+    score_name = 'oscillation_score' if dim == 2 else 'oscillation_score_3d'
+    _score = getattr(mod, score_name)
+
+    def score_fn(diags, **kw):
+        seen['diags'] = diags
+        return _score(diags, **kw)
+    setattr(mod, score_name, score_fn)
+
+    _setup_fn = mod.setup_oscillating_droplet
+
+    def setup_fn(**kw):
+        res = _setup_fn(**kw)
+        seen['n_vertices_setup'] = sum(1 for _ in res[0].V)
+        return res
+    mod.setup_oscillating_droplet = setup_fn
+
+    _record = mod.record_methods
+
+    def record_fn(path, m, HC, extra=None):
+        seen['n_vertices_end'] = sum(1 for _ in HC.V)
+        seen['max_abs_coord_end'] = float(max(
+            np.max(np.abs(v.x_a[:dim])) for v in HC.V))
+        extra = dict(extra or {}, arm=arm, base_preset=BASE[dim],
+                     replace=ARMS[dim][arm])
+        return _record(path, m, HC, extra=extra)
+    mod.record_methods = record_fn
+
+    _apply = WallClampBC.apply
+
+    def apply_fn(self, mesh, dt, target_vertices=None):
+        n = _apply(self, mesh, dt, target_vertices)
+        seen['put_backs'] += int(n)
+        seen['clamp_calls'] += 1
+        return n
+    WallClampBC.apply = apply_fn
+
+    t0 = time.perf_counter()
+    try:
+        mod.main(methods=methods, **arm_setup(dim, arm))
+    finally:
+        WallClampBC.apply = _apply
+    wall = time.perf_counter() - t0
+
+    suffix = ''.join(f'_{v}' for v in arm_setup(dim, arm).values())
+    with open(os.path.join(mod._RESULTS, f'score{suffix}.json')) as f:
+        score = json.load(f)
+    diags = seen['diags']
+    t = np.array([float(d['t']) for d in diags])
+    inp = score['inputs']
+    scale = EPS_CASE * R0
+    R_max = np.array([float(d['R_max']) for d in diags])
+    KE = np.array([float(d['KE']) for d in diags])
+    n_if = np.array([int(d['n_interface']) for d in diags])
+    doc = {
+        'dim': dim, 'arm': arm, 'base_preset': BASE[dim],
+        'setup': arm_setup(dim, arm),
+        'replace': {k: v for k, v in methods.to_dict().items()
+                    if k not in ('label', 'notes')
+                    and v != PRESETS[BASE[dim]].to_dict()[k]},
+        'l2': score['l2_error_normalized'],
+        'linf': score['linf_error_normalized'],
+        'tail': score['tail_growth'],
+        'mass_drift': score['mass_drift'],
+        'summary': score['summary'],
+        'l2_two_fluid': score.get('l2_error_normalized_two_fluid'),
+        'linf_two_fluid': score.get('linf_error_normalized_two_fluid'),
+        'R_max_peak': float(R_max.max()), 'R_max_end': float(R_max[-1]),
+        'KE_max': float(KE.max()), 't_KE_max': float(t[int(KE.argmax())]),
+        'n_interface': [int(n_if[0]), int(n_if.min()), int(n_if.max()),
+                        int(n_if[-1])],
+        'n_vertices': [seen['n_vertices_setup'], seen['n_vertices_end']],
+        'max_abs_coord_end_over_L': seen['max_abs_coord_end'] / L_domain,
+        'clamp_put_backs': seen['put_backs'],
+        'clamp_calls': seen['clamp_calls'],
+        'wall_s': wall,
+    }
+    if dim == 2:
+        r_apex = np.array([float(d['r_apex']) for d in diags])
+        th = np.array([float(d['theta_apex']) for d in diags])
+        ref = np.array([float(radius_perturbation(
+            ti, thi, R0, EPS_CASE, l, inp['omega'], inp['beta']))
+            for ti, thi in zip(t, th)])
+        tf = score['inputs_two_fluid']
+        ref_tf = np.array([float(radius_perturbation_two_fluid(
+            ti, thi, R0, EPS_CASE, l, tf['omega'], tf['beta']))
+            for ti, thi in zip(t, th)])
+        doc['quarter_mean_err'] = _quarter_means((r_apex - ref) / scale)
+        doc['quarter_mean_err_two_fluid'] = _quarter_means(
+            (r_apex - ref_tf) / scale)
+    else:
+        env = np.asarray(max_radius_envelope(
+            t, R0, EPS_CASE, inp['omega'], inp['beta'], l=l))
+        doc['quarter_mean_err'] = _quarter_means((R_max - env) / scale)
+        doc['two_fluid_reference'] = ('not applicable: the two-fluid '
+                                      'dispersion is implemented in 2D only')
+        doc['dual_vol_drift_post'] = score.get('dual_vol_drift_post')
+    with open(os.path.join(mod._RESULTS, 'laneD.json'), 'w') as f:
+        json.dump(doc, f, indent=2)
+    print(json.dumps(doc), flush=True)
+    return doc
+
+
+# ---------------------------------------------------------------------------
+# iface: interface flag count over the first rebuilds (laneX observation)
+# ---------------------------------------------------------------------------
+def run_iface(dim: int, arm: str, n_steps: int) -> dict:
+    methods = arm_methods(dim, arm)
+    HC, bV, mps, bc_set, dudt_fn, _r, _params = _setup(
+        methods, dim, **arm_setup(dim, arm))
+
+    def census():
+        ph = [int(getattr(v, 'phase', -9)) for v in HC.V]
+        return {'n_interface': sum(bool(getattr(v, 'is_interface', False))
+                                   for v in HC.V),
+                'n_vertices': len(ph),
+                'n_bulk_droplet': sum(
+                    1 for v in HC.V if int(getattr(v, 'phase', -9)) == 1
+                    and not getattr(v, 'is_interface', False)),
+                'n_directed_edges': sum(len(v.nn) for v in HC.V)}
+
+    trace = [census()]
+
+    def cb(step, t, HC_cb, bV_cb=None, diagnostics=None):
+        trace.append(census())
+
+    dt = _cfl_dt(HC, dim, K_d, rho_d, gamma)
+    methods.integrate(HC, bV, dudt_fn, dt=dt, n_steps=n_steps, bc_set=bc_set,
+                      callback=cb, mps=mps)
+    doc = {'dim': dim, 'arm': arm, 'config': methods.to_dict(), 'dt': dt,
+           'n_interface': [c['n_interface'] for c in trace],
+           'n_bulk_droplet': [c['n_bulk_droplet'] for c in trace],
+           'n_directed_edges': [c['n_directed_edges'] for c in trace],
+           'n_vertices': [c['n_vertices'] for c in trace]}
+    print(json.dumps({k: doc[k] for k in doc if k != 'config'}), flush=True)
+    return doc
+
+
+# ---------------------------------------------------------------------------
+# table
+# ---------------------------------------------------------------------------
+def table(out_root: str) -> str:
+    rows = []
+    for dim in (2, 3):
+        for arm in ARMS[dim]:
+            p = os.path.join(out_root, f'{dim}d_{arm}', 'results',
+                             'laneD.json')
+            if os.path.exists(p):
+                with open(p) as f:
+                    rows.append(json.load(f))
+    lines = ['| dim | arm | replace | l2 | tail | linf | l2 two-fluid | '
+             'mass drift | R_max peak | KE max | quarter means | '
+             'n_interface (start, min, max, end) | put-backs |',
+             '|---|---|---|---|---|---|---|---|---|---|---|---|---|']
+    for r in rows:
+        q = ', '.join(f'{x:+.3f}' for x in r['quarter_mean_err'])
+        tf = ('n/a' if r['l2_two_fluid'] is None
+              else f"{r['l2_two_fluid']:.5f}")
+        lines.append(
+            f"| {r['dim']} | `{r['arm']}` | `{dict(r['replace'], **r.get('setup', {}))}` | "
+            f"{r['l2']!r} | {r['tail']!r} | {r['linf']:.5f} | {tf} | "
+            f"{r['mass_drift']:.1e} | {r['R_max_peak']:.6f} | "
+            f"{r['KE_max']:.4e} | {q} | {r['n_interface']} | "
+            f"{r['clamp_put_backs']} |")
+    return '\n'.join(lines)
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument('task', choices=('list', 'run', 'iface', 'table'))
+    ap.add_argument('--dim', type=int, choices=(2, 3))
+    ap.add_argument('--arm')
+    ap.add_argument('--n-steps', type=int, default=10)
+    ap.add_argument('--out')
+    a = ap.parse_args()
+    if a.task == 'list':
+        for dim in (2, 3):
+            for arm, kw in ARMS[dim].items():
+                print(dim, arm, kw)
+        sys.exit(0)
+    if a.out is None:
+        ap.error('--out DIR is required')
+    if a.task == 'table':
+        print(table(a.out))
+        sys.exit(0)
+    if a.dim is None or a.arm not in ARMS[a.dim]:
+        ap.error('--dim and a known --arm are required')
+    os.makedirs(a.out, exist_ok=True)
+    if a.task == 'run':
+        run_arm(a.dim, a.arm, a.out)
+    else:
+        doc = run_iface(a.dim, a.arm, a.n_steps)
+        path = os.path.join(a.out, f'iface_{a.dim}d_{a.arm}.json')
+        with open(path, 'w') as f:
+            json.dump(doc, f, indent=2)
+        print(f'wrote {path}')

@@ -58,11 +58,23 @@ _POLICY_PRESETS = {
 }
 
 
-def main(retopo_policy: str | None = None, box_shift: str = 'move_all'):
+def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
+         methods=None, perturbation: str = 'cos'):
+    """*methods*: an A/B arm (``preset.replace(...)``, laneD
+    ``diagnose_lane_d_arms.py``) run instead of the preset of
+    *retopo_policy*; it is recorded as policy ``'arm'`` and writes
+    unsuffixed artifacts, so the caller redirects the output directories.
+    *perturbation*: the setup choice of ``setup_oscillating_droplet``
+    (``'legendre'`` = the volume-preserving l mode, suffixed artifacts)."""
     dim = 3
-    if retopo_policy is None:
+    if methods is not None:
+        if retopo_policy is not None:
+            raise ValueError("pass retopo_policy or methods, not both")
+        retopo_policy = 'arm'
+    elif retopo_policy is None:
         retopo_policy = retopo_policy_3d
-    methods = PRESETS[_POLICY_PRESETS[retopo_policy]]
+    if methods is None:
+        methods = PRESETS[_POLICY_PRESETS[retopo_policy]]
     print(methods.describe())
     print("=" * 60)
     print("3D Oscillating Droplet — Overdamped Case")
@@ -101,6 +113,7 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all'):
             refinement_outer=2,
             refinement_droplet=2,
             box_shift=box_shift,
+            perturbation=perturbation,
             methods=methods,   # every method choice of the setup and run
         )
     n_verts = sum(1 for _ in HC.V)
@@ -117,14 +130,17 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all'):
     # mass_drift, n_interface_* and the dual_vol_* fields in the score.
     # The preset builds the partial the old dispatch built by hand.
     print(f"Retopo policy: {retopo_policy} -> preset "
-          f"{_POLICY_PRESETS[retopo_policy]}")
+          f"{_POLICY_PRESETS.get(retopo_policy, methods.label)}")
 
     # Non-default policies write suffixed artifacts (snapshots, figures,
     # score) so an A/B run never clobbers the default baseline outputs.
     # laneB: the same for the lossy pre-laneB outer mesh (--box-shift evict).
-    suffix = '' if retopo_policy == retopo_policy_3d else f'_{retopo_policy}'
+    suffix = ('' if retopo_policy in (retopo_policy_3d, 'arm')
+              else f'_{retopo_policy}')
     if box_shift != 'move_all':
         suffix += f'_{box_shift}'
+    if perturbation != 'cos':
+        suffix += f'_{perturbation}'
     snapshots_dir = _SNAPSHOTS + suffix
 
     # -- CFL timestep --
@@ -209,6 +225,7 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all'):
     score['refinement_droplet'] = 2
     score['retopo_policy'] = retopo_policy
     score['box_shift'] = box_shift
+    score['perturbation'] = perturbation
     score_path = os.path.join(_RESULTS, f'score{suffix}.json')
     save_score(score_path, score, methods=methods)   # self-describing score
     record_methods(
@@ -217,6 +234,8 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all'):
                'n_steps': n_steps, 't_end': t_end,
                'refinement_outer': 2, 'refinement_droplet': 2,
                'box_shift': params['box_shift'],
+               'clamp_gap': params['clamp_gap'],
+               'perturbation': params['perturbation'],
                'K_d': K_d, 'K_o': K_o},
     )
     print(f"\n3D oscillation score saved to {score_path}")
@@ -296,5 +315,13 @@ if __name__ == '__main__':
              "pre-laneB mesh (3 of 189 outer vertices missing), written "
              "to suffixed artifacts",
     )
+    parser.add_argument(
+        '--perturbation', choices=('cos', 'legendre'), default='cos',
+        help="Initial deformation (laneD): 'cos' = R0 (1 + eps cos(l "
+             "theta)), the pinned shape, which in 3D carries an l = 0 part "
+             "of -eps / 3; 'legendre' = R0 (1 + eps P_l(cos theta)), the "
+             "mode l itself, written to suffixed artifacts",
+    )
     args = parser.parse_args()
-    main(retopo_policy=args.retopo, box_shift=args.box_shift)
+    main(retopo_policy=args.retopo, box_shift=args.box_shift,
+         perturbation=args.perturbation)

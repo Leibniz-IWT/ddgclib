@@ -495,6 +495,8 @@ class TestMultiphaseBuilders:
         ('oscillating_droplet_2D_bare_delaunay', {}),
         ('oscillating_droplet_2D_projection2',
          {'retopo_remap': 'conservative', 'projection_every': 2}),
+        ('oscillating_droplet_2D_dual_only_projection2',
+         {'skip_triangulation': True, 'projection_every': 2}),
         ('static_droplet_floor_2D', {}),
     ])
     def test_retopo_partial_equals_runner_dispatch(self, droplet_2d, preset,

@@ -144,6 +144,17 @@ K_o = rho_o * c_s**2             # bulk modulus (outer)
 #   'dual_only'         -> 'oscillating_droplet_2D_dual_only'
 #   'delaunay'          -> 'oscillating_droplet_2D_bare_delaunay' (measured worse)
 #   'delaunay_remap_p2' -> 'oscillating_droplet_2D_projection2'  (laneH opt-in)
+#   'dual_only_p2'      -> 'oscillating_droplet_2D_dual_only_projection2'
+#                          (laneD 2026-12 opt-in: l2 0.02875, two-fluid l2
+#                          0.01226, tail 1.356; fails the flip rule on tail)
+#
+# laneD (2026-12, docs_temp/debug_session/laneD-droplet-all-methods.md):
+# every method axis added or changed since 2026-09-25 was tried on both
+# runners (diagnose_lane_d_arms.py); no arm is better in l2 AND tail than
+# the pins, so both defaults stay.  The tail gate itself is the open
+# decision in 2D: the KE shape of the two-fluid reference has tail 1.6783
+# on this horizon (the pin 0.99989 correlates with it at 0.597, the
+# projection arms at 0.985 to 0.990).
 retopo_policy_2d = 'delaunay_remap'
 
 # Retopology policy for the 3D dynamic oscillation runner
@@ -176,6 +187,14 @@ retopo_policy_2d = 'delaunay_remap'
 # path).  Keep 'dual_only'; see laneE-adoption-defaults.md.
 # Presets (ddgclib.methods.PRESETS, METHODS.md): 'dual_only' ->
 # 'oscillating_droplet_3D', 'delaunay' -> 'oscillating_droplet_3D_delaunay'.
+# laneD (2026-12) re-tried the remap in 3D after lanes O, Q and B (full
+# outer mesh; fan cache and exact faces; projection cadence 2 and 5):
+# l2 1.21 to 1.87, still rejected.  It also found that the pinned initial
+# shape R0 (1 + eps cos(2 theta)) is not the l = 2 mode in 3D (it carries
+# an l = 0 part of -eps / 3, a 4.7 % volume deficit): with the setup choice
+# perturbation='legendre' (--perturbation legendre) the same preset scores
+# l2 0.10103 / tail 0.15008 against 0.24811 / 0.08417.  The default shape
+# is unchanged (worse tail ratio); see the lane log, section 4.
 retopo_policy_3d = 'dual_only'
 
 # Domain size (outer box should be ≥ 5× droplet radius)

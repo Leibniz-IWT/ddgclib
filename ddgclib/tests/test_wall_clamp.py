@@ -262,3 +262,60 @@ class TestDamBreak:
         assert np.isclose(res['clamp'][0], 0.1 * 0.05, rtol=1e-12)
         assert res['clamp'][1] == 0.0
         assert digest == PIN_PUSHED_DIGEST
+
+
+def _droplet(dim, methods, refine):
+    from cases_dynamic.oscillating_droplet.diagnose_box_shift import _cfl_dt
+    from cases_dynamic.oscillating_droplet.src import _params as p
+    from cases_dynamic.oscillating_droplet.src._setup import (
+        setup_oscillating_droplet,
+    )
+    HC, bV, mps, bc_set, dudt_fn, _r, params = setup_oscillating_droplet(
+        dim=dim, R0=p.R0, epsilon=p.epsilon, l=p.l, rho_d=p.rho_d,
+        rho_o=p.rho_o, mu_d=p.mu_d, mu_o=p.mu_o, gamma=p.gamma, K_d=p.K_d,
+        K_o=p.K_o, L_domain=p.L_domain, refinement_outer=refine,
+        refinement_droplet=refine, methods=methods)
+    dt = _cfl_dt(HC, dim, p.K_d, p.rho_d, p.gamma)
+    return HC, bV, mps, bc_set, dudt_fn, params, dt
+
+
+class TestOscillatingDroplet:
+    """laneD (2026-12): ``setup_oscillating_droplet`` builds the clamp of
+    the axis on the closed box ``[-L, L]^dim``.  No vertex comes within
+    the gap of a wall, so the arm is bit-identical to the preset with 0
+    put-backs (full horizons: the laneD log)."""
+
+    @pytest.mark.parametrize('dim, refine, n_steps, spacing', [
+        (2, 2, 40, 0.025), (3, 1, 10, 0.05)])
+    def test_identity_on_the_closed_box(self, dim, refine, n_steps, spacing,
+                                        monkeypatch):
+        preset = PRESETS[f'oscillating_droplet_{dim}D']
+        assert preset.wall_clamp is None
+        put_backs = []
+        _apply = WallClampBC.apply
+        monkeypatch.setattr(
+            WallClampBC, 'apply',
+            lambda self, mesh, dt, target_vertices=None: put_backs.append(
+                _apply(self, mesh, dt, target_vertices)) or put_backs[-1])
+        out = {}
+        for key, m in (('base', preset),
+                       ('clamp', preset.replace(wall_clamp='project'))):
+            HC, bV, mps, bc_set, dudt_fn, params, dt = _droplet(dim, m, refine)
+            clamps = [bc for bc, _ in bc_set._bcs if isinstance(bc, WallClampBC)]
+            if key == 'base':
+                assert not clamps and params['clamp_gap'] is None
+            else:
+                assert len(clamps) == 1 and clamps[0].exclude is bV
+                assert clamps[0].planes == [
+                    pl for a in range(dim)
+                    for pl in ((a, -0.05, 1), (a, 0.05, -1))]
+                assert np.isclose(params['clamp_gap'], 0.1 * spacing,
+                                  rtol=1e-12)
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore', RuntimeWarning)
+                m.integrate(HC, bV, dudt_fn, dt=dt, n_steps=n_steps,
+                            bc_set=bc_set, mps=mps)
+            out[key] = sorted((tuple(v.x_a[:dim]), tuple(v.u[:dim]),
+                               float(v.m)) for v in HC.V)
+        assert len(put_backs) == n_steps and sum(put_backs) == 0
+        assert out['base'] == out['clamp']
