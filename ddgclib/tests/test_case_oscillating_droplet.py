@@ -96,6 +96,32 @@ class TestPerturbationShape3D(unittest.TestCase):
         self.assertAlmostEqual(apex_cos, 0.0105, places=12)
         self.assertAlmostEqual(apex_leg, 0.0105, places=12)
 
+    def test_default_shape_is_the_mode_of_the_dimension(self):
+        """laneE (2026-12-04): 3D defaults to ``'legendre'``, 2D keeps
+        ``'cos'`` (the mode there); the default call is the explicit one
+        to the bit and ``'cos'`` stays reachable in 3D."""
+        from cases_dynamic.oscillating_droplet.src import _params, _setup
+        self.assertEqual(_setup.PERTURBATION_DEFAULT,
+                         {2: 'cos', 3: 'legendre'})
+        self.assertEqual(_params.perturbation_3d, 'legendre')
+
+        def state(dim, **kw):
+            HC, *_, params = setup_oscillating_droplet(
+                dim=dim, refinement_outer=1, refinement_droplet=dim % 2 + 1,
+                **kw)
+            return params['perturbation'], sorted(
+                (tuple(v.x_a[:dim]), float(v.m), tuple(v.m_phase))
+                for v in HC.V)
+
+        for dim, shape, other in ((2, 'cos', None), (3, 'legendre', 'cos')):
+            name, default = state(dim)
+            self.assertEqual(name, shape)
+            self.assertEqual(default, state(dim, perturbation=shape)[1])
+            if other:
+                name_o, state_o = state(dim, perturbation=other)
+                self.assertEqual(name_o, other)
+                self.assertNotEqual(default, state_o)
+
     def test_refused_values(self):
         with self.assertRaisesRegex(ValueError, '3D axisymmetric'):
             setup_oscillating_droplet(dim=2, refinement_outer=1,
@@ -188,6 +214,98 @@ class TestPerturbedDroplet3D(unittest.TestCase):
 
         diag = compute_diagnostics(HC, dim=3)
         self.assertGreater(diag['R_max'], 0.01)
+
+
+@pytest.mark.slow
+class TestOscillationBaseline3D(unittest.TestCase):
+    """The full 3D runner (refinement 2/2, 872 steps, preset
+    ``oscillating_droplet_3D``) against its baselines, both initial
+    shapes (laneE, 2026-12-04; about 4.5 min each).
+
+    ``baseline_oscillation_3d.json`` is the default shape
+    ``perturbation='legendre'``, pinned on the workstation (Ryzen 9
+    7950X): l2 0.10102577175913009 / tail 0.1500827821684199 /
+    R_max_peak 0.010552403800366223.  ``baseline_oscillation_3d_cos.json``
+    is the pin of the old default ``'cos'`` (laneB, the dev PC): l2
+    0.24811443136179492 / tail 0.0841737962816189 / R_max_peak
+    0.010790237633926668, reached through the keyword; the workstation
+    gives 0.24811443122046267 / 0.08417379610321848 /
+    0.010790237633926624 (5.7e-10 / 2.1e-9 relative).  ``RTOL`` is 1e-7:
+    above the machine difference and above the response to a 1e-15
+    shift of the vertices (1.3e-9, laneT), below every measured method
+    change (the smallest in one key: ``projection_every=2`` on
+    ``'legendre'``, 6.7e-3 in l2 with the tail tripled).
+    The runner is the shipped one with redirected outputs
+    (``diagnose_box_shift.cmd_fullrun``)."""
+
+    RTOL = 1e-7
+    KEYS = ('l2_error_normalized', 'tail_growth', 'R_max_peak',
+            'linf_error_normalized', 'summary')
+
+    def _run(self, perturbation):
+        import argparse
+        import json
+        import os
+        import tempfile
+        import warnings
+        from cases_dynamic.oscillating_droplet import diagnose_box_shift
+        from cases_dynamic.oscillating_droplet.src._params import (
+            perturbation_3d,
+        )
+        suffix = '' if perturbation == perturbation_3d else f'_{perturbation}'
+        with tempfile.TemporaryDirectory() as tmp:
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                diagnose_box_shift.cmd_fullrun(argparse.Namespace(
+                    runner='3d', box_shift='move_all', policy=None,
+                    perturbation=perturbation, out=tmp, no_anim=True))
+            res = os.path.join(
+                tmp, f'oscillating_droplet_3D_move_all_{perturbation}',
+                'results')
+            with open(os.path.join(res, f'score{suffix}.json')) as f:
+                score = json.load(f)
+            with open(os.path.join(res, f'methods{suffix}.json')) as f:
+                recorded = json.load(f)
+        self.assertEqual(recorded['extra']['perturbation'], perturbation)
+        return score
+
+    def _check(self, perturbation, baseline_name):
+        import json
+        import os
+        from cases_dynamic.oscillating_droplet import oscillating_droplet_3D
+        with open(os.path.join(os.path.dirname(oscillating_droplet_3D.__file__),
+                               'baselines', baseline_name)) as f:
+            base = json.load(f)
+        score = self._run(perturbation)
+        self.assertEqual(base['perturbation'], perturbation)
+        self.assertEqual(score['perturbation'], perturbation)
+        self.assertEqual(score['inputs']['perturbation'], perturbation)
+        for key in ('n_frames', 'n_interface_start', 'n_interface_end',
+                    'boundary_saturation'):
+            self.assertEqual(score[key], base[key], key)
+        # the configuration behind the number is the pinned one (a block
+        # written before an axis existed reads as that axis' default)
+        from ddgclib.methods import AXES
+
+        def config(m):
+            return {k: m.get(k, AXES[k].default if k in AXES else None)
+                    for k in set(score['methods']) | set(base['methods'])
+                    if k not in ('label', 'notes')}
+        self.assertEqual(config(score['methods']), config(base['methods']))
+        for key in self.KEYS:
+            self.assertAlmostEqual(score[key] / base[key], 1.0,
+                                   delta=self.RTOL, msg=key)
+        self.assertLess(score['mass_drift'], 1e-12)
+        return score, base
+
+    def test_default_shape_legendre(self):
+        score, base = self._check('legendre', 'baseline_oscillation_3d.json')
+        self.assertAlmostEqual(score['apex_l2_error_normalized']
+                               / base['apex_l2_error_normalized'], 1.0,
+                               delta=self.RTOL)
+
+    def test_old_shape_cos_through_the_keyword(self):
+        self._check('cos', 'baseline_oscillation_3d_cos.json')
 
 
 @pytest.mark.slow

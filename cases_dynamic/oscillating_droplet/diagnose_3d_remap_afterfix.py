@@ -73,6 +73,10 @@ def main():
             refinement_outer=2,
             refinement_droplet=2,
             methods=methods,
+            # laneE (2026-12-04): the shape this driver's numbers were
+            # measured on (the 3D default is 'legendre' since; the remap
+            # arms on the default shape: diagnose_lane_d_arms.py)
+            perturbation='cos',
         )
     print(f"Mesh: {sum(1 for _ in HC.V)} vertices, "
           f"{sum(1 for v in HC.V if getattr(v, 'is_interface', False))} "
@@ -131,7 +135,7 @@ def main():
 
     score = oscillation_score_3d(
         diag_list, R0=R0, epsilon=epsilon, l=l, omega=omega, beta=beta,
-        r_boundary=L_domain,
+        r_boundary=L_domain, perturbation=_params['perturbation'],
     )
     score['refinement_outer'] = 2
     score['refinement_droplet'] = 2

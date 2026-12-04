@@ -179,6 +179,7 @@ def oscillation_score_3d(
     beta: float,
     r_boundary: float | None = None,
     saturation_frac: float = 0.9,
+    perturbation: str = 'legendre',
 ) -> dict:
     """3D oscillation regression score (Tier 3B harness, 06 §1.6).
 
@@ -194,6 +195,13 @@ def oscillation_score_3d(
     a secondary apex score against ``radius_perturbation`` at the
     tracked angle is included (``apex_l2_error_normalized`` /
     ``apex_linf_error_normalized``); otherwise those keys are None.
+    *perturbation* is the initial shape of the run
+    (``setup_oscillating_droplet(perturbation=)``, recorded in
+    ``inputs``) and selects the angular factor of that reference:
+    ``'legendre'`` (the 3D default since laneE, 2026-12-04) reads
+    ``P_l(cos theta_apex)``, ``'cos'`` (the shape of every 3D pin
+    before) reads ``cos(l theta_apex)``.  The two agree at theta = 0, so
+    the primary R_max score does not depend on it.
 
     Boundary-saturation guard: the documented 3D artefact
     (DEVELOPMENT.md Tier 3B note) is R_max inflating until interface
@@ -228,7 +236,8 @@ def oscillation_score_3d(
         r_apex = _as_arr(diags, 'r_apex')
         theta_apex = _as_arr(diags, 'theta_apex')
         r_analytical = np.array([
-            float(radius_perturbation(ti, thi, R0, epsilon, l, omega, beta))
+            float(radius_perturbation(ti, thi, R0, epsilon, l, omega, beta,
+                                      shape=perturbation))
             for ti, thi in zip(t, theta_apex)
         ])
         apex_l2 = float(
@@ -280,6 +289,7 @@ def oscillation_score_3d(
             'omega': float(omega), 'beta': float(beta),
             'r_boundary': None if r_boundary is None else float(r_boundary),
             'saturation_frac': float(saturation_frac),
+            'perturbation': perturbation,
         },
     }
 

@@ -19,6 +19,10 @@ from ddgclib._boundary_conditions import (
 from ddgclib.geometry.domains import droplet_in_box_2d, droplet_in_box_3d
 from ddgclib.methods import SolverMethods
 
+# Default initial shape per dimension (laneE, 2026-12-04): the mode l
+# itself.  In 2D that is cos(l theta); in 3D it is P_l(cos theta).
+PERTURBATION_DEFAULT = {2: 'cos', 3: 'legendre'}
+
 
 def setup_oscillating_droplet(
     dim: int = 2,
@@ -42,7 +46,7 @@ def setup_oscillating_droplet(
     box_shift: str = 'move_all',
     methods=None,
     clamp_gap: float | None = None,
-    perturbation: str = 'cos',
+    perturbation: str | None = None,
 ):
     """Set up oscillating droplet problem (2D or 3D).
 
@@ -122,10 +126,14 @@ def setup_oscillating_droplet(
         excludes the frozen walls ``bV``; on this case no vertex comes
         within the gap of a wall, so it is the identity (0 put-backs and
         a bit-identical score in 2D and 3D, laneD log).
-    perturbation : {'cos', 'legendre'}
+    perturbation : {'cos', 'legendre'} or None
         Shape of the initial deformation (laneD, 2026-12; a setup choice
         like ``box_shift``, recorded in ``params['perturbation']``, not a
-        solver method axis).  ``'cos'`` (default, every pin):
+        solver method axis).  ``None`` (default) is the mode ``l`` of the
+        dimension, ``PERTURBATION_DEFAULT``: ``'cos'`` in 2D,
+        ``'legendre'`` in 3D (laneE, 2026-12-04, the owner's decision;
+        every 3D number pinned before that date was produced with
+        ``'cos'`` and is reproduced by passing it).  ``'cos'``:
         ``R = R0 (1 + epsilon cos(l theta))`` in 2D and 3D.  In 2D that
         is the mode ``l``.  In 3D (theta the polar angle) it is NOT:
         ``cos(2 theta) = (4 P_2(cos theta) - 1) / 3``, i.e. the l = 2
@@ -163,6 +171,8 @@ def setup_oscillating_droplet(
         raise ValueError(f"methods.dim={methods.dim} != dim={dim}")
     split_method = methods.split_method
     redistribute_mass = methods.redistribute_mass
+    if perturbation is None:
+        perturbation = PERTURBATION_DEFAULT.get(dim)   # bad dim raises below
 
     # -- Compute bulk moduli if not given --
     if K_d is None:
@@ -227,7 +237,8 @@ def setup_oscillating_droplet(
 
     # 3. Apply ellipsoidal perturbation to interface vertices.
     #    Interface vertices (phase 1 on the circle) are moved to the
-    #    perturbed radius R(theta) = R0*(1 + epsilon*cos(l*theta)).
+    #    perturbed radius R(theta) = R0*(1 + epsilon*cos(l*theta))
+    #    ('cos') or R0*(1 + epsilon*P_l(cos(theta))) ('legendre', 3D).
     #    They keep phase=1 — they represent the deformed droplet boundary.
     _apply_perturbation(HC, R0, epsilon, l, dim, shape=perturbation)
 

@@ -634,7 +634,10 @@ def _cmd_three_d(args) -> int:
             dim=3, R0=P.R0, epsilon=P.epsilon, l=P.l, rho_d=P.rho_d,
             rho_o=P.rho_o, mu_d=P.mu_d, mu_o=P.mu_o, gamma=P.gamma,
             K_d=P.K_d, K_o=P.K_o, L_domain=P.L_domain, refinement_outer=2,
-            refinement_droplet=2)[:2]
+            refinement_droplet=2,
+            # laneE (2026-12-04): the shape the laneO scan was measured
+            # on (the 3D default is 'legendre' since)
+            perturbation='cos')[:2]
         _retopologize(HC, bV, 3)
         rows.append(_scan_3d(HC, 'oscillating droplet 3D setup (2, 2), '
                                  'after one Delaunay retopology'))

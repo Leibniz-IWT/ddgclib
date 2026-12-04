@@ -167,8 +167,28 @@ PRESETS: dict[str, SolverMethods] = {
               'perturbation="legendre" (--perturbation legendre) this '
               'preset scores l2 0.10102577175913009 / tail '
               '0.1500827821684199 / R_max_peak 0.010552 (quarter means '
-              '+0.102, +0.117, -0.044, -0.081). Default shape unchanged '
-              '(the tail ratio is worse; flip rule).',
+              '+0.102, +0.117, -0.044, -0.081). laneD left the default '
+              'shape unchanged (the tail ratio is worse; flip rule). '
+              'laneE 2026-12-04 (the owner\'s decision): '
+              'perturbation="legendre" IS THE DEFAULT SHAPE of the 3D '
+              'setup and runner and baselines/baseline_oscillation_3d.json '
+              'is re-pinned on it, on the workstation: l2 '
+              '0.10102577175913009 / tail 0.1500827821684199 / R_max_peak '
+              '0.010552403800366223 / linf 0.18486 / mass drift 4.6e-14 '
+              '(711 steps, 104 frames). Every number above this sentence '
+              'that is not marked legendre is the old shape, reached by '
+              'perturbation="cos" (--perturbation cos; '
+              'baselines/baseline_oscillation_3d_cos.json). Re-judged on '
+              'the new pin (diagnose_lane_d_arms.py, single axes): '
+              'edge_area_source="p_ij_simplex" 0.18995 / 0.21532, '
+              'curvature_path="csf_dual" 0.14593 / 0.15163, '
+              'projection_every=2 0.10171 / 0.45274, connectivity='
+              '"delaunay" 1.59654 / 0.35888, delaunay + remap 2.04919 / '
+              '0.25892 (cadence 2 / 5: 1.31412 / 0.79815 and 1.31696 / '
+              '0.90868) are worse on both; redistribute_mass=False '
+              '0.37542 / 0.01511 (tail better, l2 worse) and '
+              'projection_every=5 0.08303 / 0.50490 (l2 better, tail '
+              'worse) fail the flip rule: preset unchanged.',
     ),
     'oscillating_droplet_3D_delaunay': SolverMethods(
         dim=3, phases='multi', integrator='symplectic_euler',
@@ -181,7 +201,11 @@ PRESETS: dict[str, SolverMethods] = {
               'stale-cache effect. delaunay+remap likewise stays 1.8734809234034775. '
               'laneB 2026-10-05 (full outer mesh): l2 1.5291100090540053 / '
               'tail 0.4594532578392181 / R_max_peak 0.011400164376344007, '
-              'still measured worse.',
+              'still measured worse. laneE 2026-12-04: on the default '
+              'shape since that date (perturbation="legendre") l2 '
+              '1.5965356178174008 / tail 0.3588777054015333 / R_max_peak '
+              '0.011543 against the dual_only pin 0.10103 / 0.15008 '
+              '(workstation); the numbers before are the shape "cos".',
     ),
     'static_droplet_floor_3D': SolverMethods(
         dim=3, phases='multi', integrator='euler',

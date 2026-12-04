@@ -90,6 +90,10 @@ def _setup(methods, eps, refine=2):
         mu_d=mu_d, mu_o=mu_o, gamma=gamma, K_d=K_d, K_o=K_o,
         L_domain=L_domain, refinement_outer=refine, refinement_droplet=refine,
         methods=methods,
+        # laneE (2026-12-04): the shape every number of the laneJ / laneQ
+        # logs was measured on (the 3D default is 'legendre' since; the
+        # arms on the default shape: diagnose_lane_d_arms.py)
+        perturbation='cos',
     )
 
 
@@ -432,7 +436,7 @@ def run_dynamic(arm: str, out_dir: str, snapshots: bool = False) -> dict:
 
     score = oscillation_score_3d(
         diag_list, R0=R0, epsilon=EPS_CASE, l=l, omega=omega, beta=beta,
-        r_boundary=L_domain,
+        r_boundary=L_domain, perturbation=params['perturbation'],
     )
     # Sign decomposition (laneG par 2): quarter-horizon mean of
     # (R_max - envelope) / (eps R0).

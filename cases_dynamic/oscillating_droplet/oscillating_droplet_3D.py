@@ -15,6 +15,9 @@ Usage
         --retopo delaunay    # A/B: per-step Delaunay retriangulation
                              # (non-default policies write suffixed
                              # artifacts, e.g. score_delaunay.json)
+    python cases_dynamic/oscillating_droplet/oscillating_droplet_3D.py \
+        --perturbation cos   # the initial shape of every pin before
+                             # 2026-12-04 (score_cos.json, ...)
 """
 import argparse
 import os
@@ -26,7 +29,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 
 from cases_dynamic.oscillating_droplet.src._params import (
     R0, epsilon, l, rho_d, rho_o, mu_d, mu_o, gamma, K_d, K_o,
-    L_domain, beta_3d, t_end_3d, retopo_policy_3d,
+    L_domain, beta_3d, t_end_3d, retopo_policy_3d, perturbation_3d,
 )
 from cases_dynamic.oscillating_droplet.src._analytical import (
     rayleigh_frequency, lamb_damping_rate, damped_frequency,
@@ -59,13 +62,15 @@ _POLICY_PRESETS = {
 
 
 def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
-         methods=None, perturbation: str = 'cos'):
+         methods=None, perturbation: str = perturbation_3d):
     """*methods*: an A/B arm (``preset.replace(...)``, laneD
     ``diagnose_lane_d_arms.py``) run instead of the preset of
     *retopo_policy*; it is recorded as policy ``'arm'`` and writes
     unsuffixed artifacts, so the caller redirects the output directories.
     *perturbation*: the setup choice of ``setup_oscillating_droplet``
-    (``'legendre'`` = the volume-preserving l mode, suffixed artifacts)."""
+    (default ``perturbation_3d`` of ``src/_params.py``: ``'legendre'``,
+    the mode l itself; ``'cos'`` = the shape of every pin before
+    2026-12-04, suffixed artifacts)."""
     dim = 3
     if methods is not None:
         if retopo_policy is not None:
@@ -90,7 +95,9 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
     # -- Setup (lower refinement for 3D) --
     # NOTE(laneG 2026-07-30, docs_temp/debug_session/
     # laneG-3d-inflation-gap.md): keep refine 2/2.  The droplet
-    # "inflation" behind summary 0.24811 is the relaxation of the
+    # "inflation" behind summary 0.24811 (measured on the shape
+    # perturbation='cos'; laneD: most of that early bump is the l = 0
+    # part of that shape, the rest is this mode) is the relaxation of the
     # coarse polyhedral interface toward its DISCRETE equilibrium
     # shape (cube-symmetry mode: the 6 valence-8 face-center vertices
     # ARE R_max), and it does NOT converge under droplet refinement
@@ -139,7 +146,7 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
               else f'_{retopo_policy}')
     if box_shift != 'move_all':
         suffix += f'_{box_shift}'
-    if perturbation != 'cos':
+    if perturbation != perturbation_3d:
         suffix += f'_{perturbation}'
     snapshots_dir = _SNAPSHOTS + suffix
 
@@ -217,7 +224,7 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
     # -- Score (Tier 3B harness) --
     score = oscillation_score_3d(
         diag_list, R0=R0, epsilon=epsilon, l=l, omega=omega, beta=beta,
-        r_boundary=L_domain,
+        r_boundary=L_domain, perturbation=params['perturbation'],
     )
     # Record the runner configuration in the score so score.json is
     # self-describing (laneG; baseline diffs ignore extra keys).
@@ -225,7 +232,7 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
     score['refinement_droplet'] = 2
     score['retopo_policy'] = retopo_policy
     score['box_shift'] = box_shift
-    score['perturbation'] = perturbation
+    score['perturbation'] = params['perturbation']
     score_path = os.path.join(_RESULTS, f'score{suffix}.json')
     save_score(score_path, score, methods=methods)   # self-describing score
     record_methods(
@@ -316,11 +323,14 @@ if __name__ == '__main__':
              "to suffixed artifacts",
     )
     parser.add_argument(
-        '--perturbation', choices=('cos', 'legendre'), default='cos',
-        help="Initial deformation (laneD): 'cos' = R0 (1 + eps cos(l "
-             "theta)), the pinned shape, which in 3D carries an l = 0 part "
-             "of -eps / 3; 'legendre' = R0 (1 + eps P_l(cos theta)), the "
-             "mode l itself, written to suffixed artifacts",
+        '--perturbation', choices=('cos', 'legendre'),
+        default=perturbation_3d,
+        help="Initial deformation (default: perturbation_3d from "
+             "src/_params.py). 'legendre' = R0 (1 + eps P_l(cos theta)), "
+             "the mode l itself (default since laneE, 2026-12-04); 'cos' = "
+             "R0 (1 + eps cos(l theta)), the shape of every earlier pin, "
+             "which in 3D carries an l = 0 part of -eps / 3, written to "
+             "suffixed artifacts",
     )
     args = parser.parse_args()
     main(retopo_policy=args.retopo, box_shift=args.box_shift,

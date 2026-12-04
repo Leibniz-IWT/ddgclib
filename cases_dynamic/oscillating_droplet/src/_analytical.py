@@ -140,6 +140,7 @@ def radius_perturbation(
     l: int,
     omega: float,
     beta: float,
+    shape: str = 'cos',
 ) -> float | np.ndarray:
     """Analytical interface radius R(theta, t).
 
@@ -155,7 +156,15 @@ def radius_perturbation(
 
     For the overdamped case (beta > omega), the cosine term becomes
     a decaying exponential (no oscillation).
+
+    ``shape='legendre'`` (laneE, 2026-12-04): the angular factor is
+    ``P_l(cos(theta))``, the 3D axisymmetric mode with theta the polar
+    angle (the ``perturbation='legendre'`` shape of
+    ``setup_oscillating_droplet``); ``'cos'`` (default) is the 2D mode
+    and the pre-laneE 3D shape.  Both equal 1 at theta = 0.
     """
+    if shape not in ('cos', 'legendre'):
+        raise ValueError(f"shape must be 'cos' or 'legendre', got {shape!r}")
     t = np.asarray(t, dtype=float)
     theta = np.asarray(theta, dtype=float)
     omega_d = damped_frequency(omega, beta)
@@ -180,7 +189,12 @@ def radius_perturbation(
             # Critically damped
             temporal = (1.0 + beta * t) * np.exp(-beta * t)
 
-    return R0 + epsilon * R0 * temporal * np.cos(l * theta)
+    if shape == 'legendre':
+        angular = np.polynomial.legendre.legval(
+            np.cos(theta), [0.0] * l + [1.0])
+    else:
+        angular = np.cos(l * theta)
+    return R0 + epsilon * R0 * temporal * angular
 
 
 def max_radius_envelope(

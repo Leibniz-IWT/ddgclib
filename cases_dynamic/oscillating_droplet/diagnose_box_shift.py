@@ -592,6 +592,13 @@ def cmd_fullrun(args) -> None:
     name = _RUNNERS[args.runner]
     mod = importlib.import_module(f'cases_dynamic.oscillating_droplet.{name}')
     tag = f"{name}_{args.box_shift}" + (f"_{args.policy}" if args.policy else '')
+    # laneE (2026-12-04): the 3D default shape is 'legendre'; every 3D
+    # fullrun number recorded before that date is --perturbation cos
+    shape = getattr(args, 'perturbation', None)
+    if shape:
+        if args.runner != '3d':
+            raise SystemExit('--perturbation applies to the 3d runner')
+        tag += f"_{shape}"
     out = os.path.join(args.out, tag)
     mod._FIG = os.path.join(out, 'fig')
     mod._RESULTS = os.path.join(out, 'results')
@@ -603,7 +610,8 @@ def cmd_fullrun(args) -> None:
     print(f"[fullrun] {name} box_shift={args.box_shift} policy={args.policy} "
           f"-> {out}")
     if args.runner == '3d':
-        mod.main(retopo_policy=args.policy, box_shift=args.box_shift)
+        mod.main(retopo_policy=args.policy, box_shift=args.box_shift,
+                 **({'perturbation': shape} if shape else {}))
     else:
         if args.policy:
             if args.runner != '2d':
@@ -632,6 +640,11 @@ def main() -> None:
                     help="fullrun: retopo policy (2d: delaunay_remap, "
                          "dual_only, delaunay, delaunay_remap_p2; 3d: "
                          "dual_only, delaunay)")
+    ap.add_argument('--perturbation', choices=('cos', 'legendre'),
+                    default=None,
+                    help="fullrun --runner 3d: initial shape (default: the "
+                         "runner's, 'legendre' since laneE; 'cos' = every "
+                         "earlier 3D pin)")
     ap.add_argument('--no-anim', dest='no_anim', action='store_true')
     args = ap.parse_args()
     {'census': cmd_census, 'mesh': cmd_mesh, 'shearing': cmd_shearing,

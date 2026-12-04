@@ -193,9 +193,26 @@ retopo_policy_2d = 'delaunay_remap'
 # shape R0 (1 + eps cos(2 theta)) is not the l = 2 mode in 3D (it carries
 # an l = 0 part of -eps / 3, a 4.7 % volume deficit): with the setup choice
 # perturbation='legendre' (--perturbation legendre) the same preset scores
-# l2 0.10103 / tail 0.15008 against 0.24811 / 0.08417.  The default shape
-# is unchanged (worse tail ratio); see the lane log, section 4.
+# l2 0.10103 / tail 0.15008 against 0.24811 / 0.08417.  Lane D left the
+# default shape unchanged (worse tail ratio); see its lane log, section 4.
 retopo_policy_3d = 'dual_only'
+
+# Initial shape of the 3D runner (oscillating_droplet_3D.py
+# --perturbation; setup_oscillating_droplet(perturbation=)).
+# DEFAULT CHANGED 2026-12-04 (lane E, the owner's decision, not a
+# flip-rule adoption; docs_temp/debug_session/laneE-legendre-default.md)
+# from 'cos' to 'legendre': R0 (1 + eps P_l(cos theta)) is the mode l the
+# Rayleigh-Lamb reference describes, 'cos' in 3D is (4 P_2 - 1) / 3.
+#
+#   shape                 l2_error             tail_growth          R_max_peak
+#   'cos' (old pin)       0.24811443122046267  0.08417379610321848  0.010790
+#   'legendre' (default)  0.10102577175913009  0.1500827821684199   0.010552
+#
+# (the workstation's numbers; baselines/baseline_oscillation_3d.json is
+# the 'legendre' run, baselines/baseline_oscillation_3d_cos.json the old
+# pin, reproduced by --perturbation cos).  2D has one shape: cos(l theta)
+# is the mode there.
+perturbation_3d = 'legendre'
 
 # Domain size (outer box should be ≥ 5× droplet radius)
 L_domain = 5.0 * R0

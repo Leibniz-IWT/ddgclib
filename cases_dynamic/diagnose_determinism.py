@@ -257,7 +257,10 @@ def _droplet(dim: int, preset: str, refine: tuple, steps: int, hook, callback,
         dim=dim, R0=P.R0, epsilon=P.epsilon, l=P.l, rho_d=P.rho_d,
         rho_o=P.rho_o, mu_d=P.mu_d, mu_o=P.mu_o, gamma=P.gamma, K_d=P.K_d,
         K_o=P.K_o, L_domain=P.L_domain, refinement_outer=refine[0],
-        refinement_droplet=refine[1], methods=methods)
+        refinement_droplet=refine[1], methods=methods,
+        # laneE (2026-12-04): the shape every droplet row of the laneT
+        # log was measured on (the 3D default is 'legendre' since)
+        perturbation='cos')
     hook(HC, bV)
     c_s = np.sqrt(P.K_d / P.rho_d)
     dx_min = min(d for d in (np.linalg.norm(v.x_a[:dim] - nb.x_a[:dim])

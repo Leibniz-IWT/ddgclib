@@ -204,6 +204,89 @@ class TestOscillationScore3D(unittest.TestCase):
         self.assertEqual(loaded['inputs']['r_boundary'], L_DOMAIN)
 
 
+class TestApexScoreShape(unittest.TestCase):
+    """laneE (2026-12-04): the apex secondary score reads the angular
+    factor of the run's initial shape, ``P_l(cos theta)`` for
+    ``perturbation='legendre'`` (the 3D default) and ``cos(l theta)`` for
+    ``'cos'``.  Checked on an analytical P_2 surface sampled off the
+    apex: ``R(theta, t) = R0 (1 + eps T(t) P_2(cos theta))`` with
+    ``T(t) = (max_radius_envelope(t) - R0) / (eps R0)``."""
+
+    @staticmethod
+    def _p2_surface_diags(n=41, t_end=0.16):
+        diags = _synthetic_diags(n=n, t_end=t_end)
+        theta = np.linspace(0.05, 1.2, n)       # the tracked apex drifts
+        for d, th in zip(diags, theta):
+            T = (d['R_max'] - R0) / (EPSILON * R0)
+            p2 = 0.5 * (3.0 * math.cos(th) ** 2 - 1.0)
+            d['r_apex'] = R0 * (1.0 + EPSILON * T * p2)
+            d['theta_apex'] = float(th)
+        return diags, theta
+
+    def test_legendre_scores_the_p2_surface_as_exact(self):
+        diags, _ = self._p2_surface_diags()
+        score = oscillation_score_3d(
+            diags, R0=R0, epsilon=EPSILON, l=L, omega=OMEGA, beta=BETA,
+            perturbation='legendre')
+        self.assertLess(score['apex_l2_error_normalized'], 1e-13)
+        self.assertLess(score['apex_linf_error_normalized'], 1e-13)
+        self.assertEqual(score['inputs']['perturbation'], 'legendre')
+        # and it is the default
+        default = oscillation_score_3d(
+            diags, R0=R0, epsilon=EPSILON, l=L, omega=OMEGA, beta=BETA)
+        self.assertEqual(default['apex_l2_error_normalized'],
+                         score['apex_l2_error_normalized'])
+        self.assertEqual(default['inputs']['perturbation'], 'legendre')
+
+    def test_cos_misreads_the_p2_surface_by_the_known_amount(self):
+        """P_2(cos theta) - cos(2 theta) = sin(theta)^2 / 2, so the
+        ``'cos'`` reference is off by ``T(t) sin(theta)^2 / 2`` in units
+        of ``eps R0``."""
+        diags, theta = self._p2_surface_diags()
+        T = np.array([(d['R_max'] - R0) / (EPSILON * R0) for d in diags])
+        err = T * np.sin(theta) ** 2 / 2.0
+        score = oscillation_score_3d(
+            diags, R0=R0, epsilon=EPSILON, l=L, omega=OMEGA, beta=BETA,
+            perturbation='cos')
+        self.assertAlmostEqual(score['apex_l2_error_normalized'],
+                               float(np.sqrt(np.mean(err ** 2))), places=12)
+        self.assertAlmostEqual(score['apex_linf_error_normalized'],
+                               float(np.max(np.abs(err))), places=12)
+        self.assertGreater(score['apex_linf_error_normalized'], 0.01)
+        self.assertEqual(score['inputs']['perturbation'], 'cos')
+
+    def test_primary_score_does_not_depend_on_the_shape(self):
+        diags, _ = self._p2_surface_diags()
+        a, b = (oscillation_score_3d(
+            diags, R0=R0, epsilon=EPSILON, l=L, omega=OMEGA, beta=BETA,
+            perturbation=shape) for shape in ('cos', 'legendre'))
+        for key in ('l2_error_normalized', 'linf_error_normalized',
+                    'tail_growth', 'summary'):
+            self.assertEqual(a[key], b[key])
+
+    def test_reference_shapes(self):
+        th = np.linspace(0.0, np.pi, 7)
+        cos = radius_perturbation(0.0, th, R0, EPSILON, L, OMEGA, BETA)
+        leg = radius_perturbation(0.0, th, R0, EPSILON, L, OMEGA, BETA,
+                                  shape='legendre')
+        np.testing.assert_allclose(
+            cos, R0 * (1 + EPSILON * np.cos(2 * th)), rtol=1e-15)
+        np.testing.assert_allclose(
+            leg, R0 * (1 + EPSILON * 0.5 * (3 * np.cos(th) ** 2 - 1)),
+            rtol=1e-15)
+        self.assertEqual(cos[0], leg[0])        # the apex is the same
+        # l = 3 as well: P_3(x) = (5 x^3 - 3 x) / 2
+        leg3 = radius_perturbation(0.0, th, R0, EPSILON, 3, OMEGA, BETA,
+                                   shape='legendre')
+        x = np.cos(th)
+        np.testing.assert_allclose(
+            leg3, R0 * (1 + EPSILON * 0.5 * (5 * x ** 3 - 3 * x)),
+            rtol=1e-15, atol=1e-18)
+        with self.assertRaisesRegex(ValueError, "'cos' or 'legendre'"):
+            radius_perturbation(0.0, 0.0, R0, EPSILON, L, OMEGA, BETA,
+                                shape='p2')
+
+
 class TestDualOnlyRetopoPolicy3D(unittest.TestCase):
     """Regression net for the 3D 'dual_only' default retopo policy
     (laneB-3d-score-harness A/B, 2026-07-29: l2 1.52446 -> 0.24811,

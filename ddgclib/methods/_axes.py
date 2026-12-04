@@ -131,10 +131,13 @@ _AXES: list[MethodAxis] = [
               'reproduced by that value (static_droplet_2D 1.1847162859108737e-03, '
               '3D plateau 7.274172e-05, 2D baseline l2 0.17479361640597058 and '
               '3D 0.24811340819647862 to the bit). '
-              'SECOND SETUP CHOICE (laneD 2026-12): '
+              'SECOND SETUP CHOICE (laneD 2026-12; default changed by laneE '
+              '2026-12-04): '
               'setup_oscillating_droplet(perturbation=) and '
-              'oscillating_droplet_3D.py --perturbation. "cos" (default, '
-              'every pin) deforms to R0 (1 + eps cos(l theta)); in 3D '
+              'oscillating_droplet_3D.py --perturbation. "cos" (the 2D '
+              'shape, and the 3D default until 2026-12-04: every 3D '
+              'number before that date) deforms to R0 (1 + eps cos(l '
+              'theta)); in 3D '
               'that is (4 P_2 - 1) / 3, the l = 2 mode at 4/3 of the '
               'amplitude plus an l = 0 part that shrinks the droplet '
               'volume by 4.73 % (labelled simplices, refinement 2/2) '
@@ -146,8 +149,27 @@ _AXES: list[MethodAxis] = [
               '0.24811443122046267, linf 0.185 against 0.599, R_max_peak '
               '0.010552 against 0.010790, KE max 7.29e-8 against 1.74e-6 '
               'J, tail (a ratio to the head KE) 0.15008 against 0.08417 '
-              '(absolute tail KE 1.09e-8 against 1.47e-7 J). Default NOT '
-              'changed (the tail ratio is worse, flip rule); recorded in '
+              '(absolute tail KE 1.09e-8 against 1.47e-7 J). laneD left '
+              'the default unchanged (the tail ratio is worse, flip '
+              'rule). laneE 2026-12-04 (the owner\'s decision, not a '
+              'flip-rule adoption): "legendre" IS THE 3D DEFAULT '
+              '(perturbation=None resolves to PERTURBATION_DEFAULT = '
+              '{2: "cos", 3: "legendre"}; runner default perturbation_3d '
+              'in src/_params.py), baseline_oscillation_3d.json re-pinned '
+              'on it (workstation: l2 0.10102577175913009 / tail '
+              '0.1500827821684199 / R_max_peak 0.010552403800366223), the '
+              'old pin kept as baseline_oscillation_3d_cos.json and '
+              'reached by perturbation="cos" (--perturbation cos: '
+              '0.24811443122046267 / 0.08417379610321848 on the '
+              'workstation against the dev PC pin 0.24811443136179492 / '
+              '0.0841737962816189); both are held by '
+              'test_case_oscillating_droplet.py::'
+              'TestOscillationBaseline3D (slow). oscillation_score_3d('
+              'perturbation=) reads P_l(cos theta) or cos(l theta) in its '
+              'apex secondary score accordingly. 2D is unchanged to the '
+              'bit. The diagnose drivers of lanes J, M, O, Q and T pass '
+              'perturbation="cos" explicitly (their logs were measured '
+              'on it); recorded in '
               'params["perturbation"], score.json and methods.json',
         options=(
             _opt('complex', 'hyperct.Complex vertex-vertex flag complex '
@@ -282,7 +304,10 @@ _AXES: list[MethodAxis] = [
                  'compute_vd, dual volumes/edge-area cache', 'validated',
                  'ddgclib/dynamic_integrators/_integrators_dynamic.py:_retopologize',
                  '2D droplet default WITH remap (laneE); bare (no remap) is '
-                 'measured-worse for multiphase: 2D l2 0.490 / 3D 1.524 (lane5, laneB). '
+                 'measured-worse for multiphase: 2D l2 0.490 / 3D 1.524 (lane5, laneB; '
+                 '3D 1.59654 / tail 0.35888 on the default shape '
+                 'perturbation=legendre against dual_only 0.10103 / 0.15008, '
+                 'laneE 2026-12-04). '
                  'SINGLE-PHASE + EOS without remap: measured unstable in every '
                  'laneK arm (a flip changes a dual volume by 33-100 %, read as '
                  '3e4-5e4 Pa; blows up at CFL 0.01, c_s 10 or 100, n 1 or 7.15, '
@@ -362,7 +387,10 @@ _AXES: list[MethodAxis] = [
                  'validated',
                  'ddgclib/dynamic_integrators/_integrators_dynamic.py:_retopologize '
                  '(skip_triangulation branch)',
-                 '3D droplet default (laneB l2 0.24811); 2D opt-in (l2 0.17857, lane5). '
+                 '3D droplet default (laneB l2 0.24811 on the shape "cos"; '
+                 'laneE 2026-12-04 re-pin on the default shape '
+                 'perturbation=legendre: l2 0.10102577175913009 / tail '
+                 '0.1500827821684199, workstation); 2D opt-in (l2 0.17857, lane5). '
                  'Cannot follow large deformation (dam break NaN-aborts, laneF). '
                  'laneK: single-phase + EOS is stable here without any remap '
                  '(pressure force = exact volume gradient to 1e-10; '
@@ -576,7 +604,15 @@ _AXES: list[MethodAxis] = [
                  '0.81190); every arm inflates one-signed (quarter means '
                  '+0.26 to +2.5) and stays measured worse than dual_only '
                  '0.24811 / 0.08417: the rejection did not depend on the '
-                 'lossy mesh or on the fan cache',
+                 'lossy mesh or on the fan cache. laneE 2026-12-04 (3D '
+                 'droplet on its default shape since that date, '
+                 'perturbation=legendre, dual_only pin 0.10103 / 0.15008, '
+                 'workstation): delaunay + remap l2 2.04919391868207 / '
+                 'tail 0.258924744269898, with p_ij_simplex '
+                 '1.9348838701381266 / 0.31344, with projection_every 2 / '
+                 '5 1.3141178471726498 / 0.79815 and 1.316960049496691 / '
+                 '0.90868 (quarter means +0.26 to +2.8): the rejection '
+                 'does not depend on the initial shape either',
                  dims=(2, 3)),
         ),
     ),
@@ -678,7 +714,15 @@ _AXES: list[MethodAxis] = [
                  'inflation, quarter means +0.24 / +0.26 and +0.46 / +0.49 '
                  'in the second half); on the volume-preserving IC '
                  '(perturbation=legendre) N=2 0.10171 / 0.45274 against N=1 '
-                 '0.10103 / 0.15008: no gain in 3D',
+                 '0.10103 / 0.15008: no gain in 3D. laneE 2026-12-04 '
+                 '(legendre is the 3D default shape and the pin since): '
+                 'N=2 confirmed to the bit (0.10170586990097823 / '
+                 '0.4527436474565017); N=5 l2 0.0830251291623092 / tail '
+                 '0.5049036360556823 (linf 0.120 against 0.185, quarter '
+                 'means +0.064, +0.105, +0.022, -0.092): the best 3D l2 '
+                 'measured, but the KE tail ratio is 3.4 times the pin\'s, '
+                 'so it fails the flip rule and is NOT adopted (no 3D '
+                 'two-fluid reference exists to judge that tail against)',
                  phases='multi'),
         ),
     ),
@@ -974,7 +1018,12 @@ _AXES: list[MethodAxis] = [
                  '0.00955; on the volume-preserving IC '
                  '(perturbation=legendre) 0.37542 / 0.01511: '
                  'switching the redistribution off does not improve the l2 '
-                 'on either initial shape'),
+                 'on either initial shape. laneE 2026-12-04 (legendre is '
+                 'the 3D default shape since): confirmed to the bit, '
+                 '0.3754160200469402 / 0.015112334956078319 against the '
+                 'pin 0.10103 / 0.15008 (quarter means -0.515, -0.376, '
+                 '-0.284, -0.139); with p_ij_simplex 0.40937641996235 / '
+                 '0.00978'),
             _opt(True, 'After each rebuild rescale masses so the pre-rebuild '
                  'pressure field is reproduced, exact total per phase',
                  'validated',
@@ -1326,7 +1375,12 @@ _AXES: list[MethodAxis] = [
                  'laneD 2026-12 re-measure (workstation, full outer mesh): '
                  '2D l2 0.2041112129331864 / tail 1.02520 against 0.17439 / '
                  '0.99989, 3D 0.2784903890507905 / 0.08568 against 0.24811 / '
-                 '0.08417: worse on all four',
+                 '0.08417: worse on all four. laneE 2026-12-04 (3D droplet '
+                 'on its default shape since that date, '
+                 'perturbation=legendre): 0.14592803729895854 / '
+                 '0.1516300739332938 against the pin 0.10102577175913009 / '
+                 '0.1500827821684199 (+44 % / +1.0 %; quarter means +0.090, '
+                 '+0.025, -0.208, -0.145): worse on both',
                  dims=(2, 3), phases='multi'),
         ),
     ),
@@ -1921,7 +1975,12 @@ _AXES: list[MethodAxis] = [
                  '0.21532 against 0.10103 / 0.15008: the exact faces score '
                  'worse on both initial shapes (they remove the early '
                  'outward error and keep the late over-decay: quarter means '
-                 '+0.058, -0.032, -0.232, -0.280)', dims=(3,)),
+                 '+0.058, -0.032, -0.232, -0.280). laneE 2026-12-04 '
+                 '(legendre is the 3D default shape and the pin since): '
+                 'confirmed to the bit, 0.18994813269364044 / '
+                 '0.2153162498368412 against 0.10102577175913009 / '
+                 '0.1500827821684199; the fan cache stays the droplet '
+                 'default', dims=(3,)),
             _opt('p_ij', '3D: no cache; every edge built on demand from the '
                  'tetrahedra around it (stress._dual_area_vector_3d_simplex: '
                  'the DEC p_ij polygon with ring order and face vertices read '

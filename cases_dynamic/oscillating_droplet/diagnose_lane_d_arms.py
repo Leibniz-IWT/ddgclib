@@ -28,6 +28,14 @@ found under ``DIR``.  ``--out`` is required: probe runs go to scratch,
 the kept table is the lane log
 (``docs_temp/debug_session/laneD-droplet-all-methods.md``).
 
+laneE (2026-12-04): the 3D default shape is ``perturbation='legendre'``
+(``src/_params.py:perturbation_3d``).  Every 3D number of the laneD log
+that is not a ``legendre*`` arm was measured on the old shape and is
+reproduced with ``run --dim 3 --arm NAME --perturbation cos`` (written
+to ``DIR/3d_<arm>_cos/``); without the option an arm runs on the
+default shape, which is how laneE re-judged the arms
+(``docs_temp/debug_session/laneE-legendre-default.md``).
+
 ``merge_cdist`` cannot be carried by a preset (it is a length): the
 merge arms set it to :data:`MERGE_FRAC` of the smallest edge of the
 setup mesh (:func:`merge_cdist_for`).
@@ -50,7 +58,7 @@ from cases_dynamic.oscillating_droplet.diagnose_box_shift import (  # noqa: E402
 )
 from cases_dynamic.oscillating_droplet.src._params import (  # noqa: E402
     R0, epsilon as EPS_CASE, l, rho_d, rho_o, mu_d, mu_o, gamma, K_d, K_o,
-    L_domain, n_refine_outer, n_refine_droplet,
+    L_domain, n_refine_outer, n_refine_droplet, perturbation_3d,
 )
 from cases_dynamic.oscillating_droplet.src._setup import (  # noqa: E402
     setup_oscillating_droplet,
@@ -127,6 +135,7 @@ ARMS: dict[int, dict[str, dict]] = {
         'pij_simplex_p2': dict(edge_area_source='p_ij_simplex',
                                projection_every=2),
         # setup choice (not a method axis): the volume-preserving l mode
+        # (the default shape since laneE; these arms name it explicitly)
         'legendre': dict(_setup=dict(perturbation='legendre')),
         'legendre_pij_simplex': dict(_setup=dict(perturbation='legendre'),
                                      edge_area_source='p_ij_simplex'),
@@ -161,9 +170,13 @@ def merge_cdist_for(dim: int) -> float:
         if np.linalg.norm(v.x_a[:dim] - nb.x_a[:dim]) > 1e-15)
 
 
-def arm_setup(dim: int, arm: str) -> dict:
-    """Setup choices of the arm (the ``_setup`` entry: not method axes)."""
-    return dict(ARMS[dim][arm].get('_setup', {}))
+def arm_setup(dim: int, arm: str, perturbation: str | None = None) -> dict:
+    """Setup choices of the arm (the ``_setup`` entry: not method axes).
+    *perturbation* (3D, ``--perturbation``) overrides the shape."""
+    kw = dict(ARMS[dim][arm].get('_setup', {}))
+    if perturbation is not None:
+        kw['perturbation'] = perturbation
+    return kw
 
 
 def arm_methods(dim: int, arm: str):
@@ -186,7 +199,8 @@ def _quarter_means(err) -> list[float]:
     return [float(np.mean(x)) for x in np.array_split(np.asarray(err), 4)]
 
 
-def run_arm(dim: int, arm: str, out_root: str) -> dict:
+def run_arm(dim: int, arm: str, out_root: str,
+            perturbation: str | None = None) -> dict:
     from cases_dynamic.oscillating_droplet.src._analytical import (
         max_radius_envelope, radius_perturbation,
         radius_perturbation_two_fluid,
@@ -196,7 +210,9 @@ def run_arm(dim: int, arm: str, out_root: str) -> dict:
     methods = arm_methods(dim, arm)
     mod = importlib.import_module(
         f'cases_dynamic.oscillating_droplet.{RUNNER[dim]}')
-    out = os.path.join(out_root, f'{dim}d_{arm}')
+    setup_kw = arm_setup(dim, arm, perturbation)
+    out = os.path.join(out_root, f'{dim}d_{arm}'
+                       + (f'_{perturbation}' if perturbation else ''))
     mod._FIG = os.path.join(out, 'fig')
     mod._RESULTS = os.path.join(out, 'results')
     mod._SNAPSHOTS = os.path.join(mod._RESULTS, 'snapshots')
@@ -244,12 +260,14 @@ def run_arm(dim: int, arm: str, out_root: str) -> dict:
 
     t0 = time.perf_counter()
     try:
-        mod.main(methods=methods, **arm_setup(dim, arm))
+        mod.main(methods=methods, **setup_kw)
     finally:
         WallClampBC.apply = _apply
     wall = time.perf_counter() - t0
 
-    suffix = ''.join(f'_{v}' for v in arm_setup(dim, arm).values())
+    # the runner suffixes the artifacts of a non-default shape
+    shape = setup_kw.get('perturbation', perturbation_3d)
+    suffix = '' if dim == 2 or shape == perturbation_3d else f'_{shape}'
     with open(os.path.join(mod._RESULTS, f'score{suffix}.json')) as f:
         score = json.load(f)
     diags = seen['diags']
@@ -261,7 +279,7 @@ def run_arm(dim: int, arm: str, out_root: str) -> dict:
     n_if = np.array([int(d['n_interface']) for d in diags])
     doc = {
         'dim': dim, 'arm': arm, 'base_preset': BASE[dim],
-        'setup': arm_setup(dim, arm),
+        'setup': ({} if dim == 2 else {'perturbation': shape}),
         'replace': {k: v for k, v in methods.to_dict().items()
                     if k not in ('label', 'notes')
                     and v != PRESETS[BASE[dim]].to_dict()[k]},
@@ -311,10 +329,11 @@ def run_arm(dim: int, arm: str, out_root: str) -> dict:
 # ---------------------------------------------------------------------------
 # iface: interface flag count over the first rebuilds (laneX observation)
 # ---------------------------------------------------------------------------
-def run_iface(dim: int, arm: str, n_steps: int) -> dict:
+def run_iface(dim: int, arm: str, n_steps: int,
+              perturbation: str | None = None) -> dict:
     methods = arm_methods(dim, arm)
     HC, bV, mps, bc_set, dudt_fn, _r, _params = _setup(
-        methods, dim, **arm_setup(dim, arm))
+        methods, dim, **arm_setup(dim, arm, perturbation))
 
     def census():
         ph = [int(getattr(v, 'phase', -9)) for v in HC.V]
@@ -350,11 +369,12 @@ def table(out_root: str) -> str:
     rows = []
     for dim in (2, 3):
         for arm in ARMS[dim]:
-            p = os.path.join(out_root, f'{dim}d_{arm}', 'results',
-                             'laneD.json')
-            if os.path.exists(p):
-                with open(p) as f:
-                    rows.append(json.load(f))
+            for sfx in ('', '_cos', '_legendre'):   # --perturbation runs
+                p = os.path.join(out_root, f'{dim}d_{arm}{sfx}', 'results',
+                                 'laneD.json')
+                if os.path.exists(p):
+                    with open(p) as f:
+                        rows.append(json.load(f))
     lines = ['| dim | arm | replace | l2 | tail | linf | l2 two-fluid | '
              'mass drift | R_max peak | KE max | quarter means | '
              'n_interface (start, min, max, end) | put-backs |',
@@ -380,6 +400,9 @@ if __name__ == '__main__':
     ap.add_argument('--arm')
     ap.add_argument('--n-steps', type=int, default=10)
     ap.add_argument('--out')
+    ap.add_argument('--perturbation', choices=('cos', 'legendre'),
+                    help="3D: initial shape of the arm (default: the arm's "
+                         "own, else perturbation_3d of src/_params.py)")
     a = ap.parse_args()
     if a.task == 'list':
         for dim in (2, 3):
@@ -393,12 +416,16 @@ if __name__ == '__main__':
         sys.exit(0)
     if a.dim is None or a.arm not in ARMS[a.dim]:
         ap.error('--dim and a known --arm are required')
+    if a.perturbation and a.dim != 3:
+        ap.error('--perturbation applies to --dim 3')
     os.makedirs(a.out, exist_ok=True)
     if a.task == 'run':
-        run_arm(a.dim, a.arm, a.out)
+        run_arm(a.dim, a.arm, a.out, a.perturbation)
     else:
-        doc = run_iface(a.dim, a.arm, a.n_steps)
-        path = os.path.join(a.out, f'iface_{a.dim}d_{a.arm}.json')
+        doc = run_iface(a.dim, a.arm, a.n_steps, a.perturbation)
+        path = os.path.join(
+            a.out, f'iface_{a.dim}d_{a.arm}'
+            + (f'_{a.perturbation}' if a.perturbation else '') + '.json')
         with open(path, 'w') as f:
             json.dump(doc, f, indent=2)
         print(f'wrote {path}')

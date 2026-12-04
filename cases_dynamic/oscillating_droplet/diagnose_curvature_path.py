@@ -93,7 +93,8 @@ MOVING_PRESETS = {
     2: ('oscillating_droplet_2D', 'oscillating_droplet_2D_bare_delaunay'),
     3: ('oscillating_droplet_3D', 'oscillating_droplet_3D_delaunay'),
 }
-BASELINE = {2: 'baseline_oscillation.json', 3: 'baseline_oscillation_3d.json'}
+BASELINE = {2: 'baseline_oscillation.json',
+            3: 'baseline_oscillation_3d_cos.json'}   # laneE: the 'cos' pin
 
 
 def arm_methods(preset: str, arm: str):
@@ -113,6 +114,10 @@ def _setup(methods, dim: int, eps: float):
         mu_d=mu_d, mu_o=mu_o, gamma=gamma, K_d=K_d, K_o=K_o,
         L_domain=L_domain, refinement_outer=ro, refinement_droplet=rd,
         methods=methods,
+        # laneE (2026-12-04): the shape every number of the laneM log was
+        # measured on (the 3D default is 'legendre' since; the csf_dual
+        # arm on the default shape: diagnose_lane_d_arms.py)
+        perturbation='cos',
     )
 
 
@@ -646,7 +651,8 @@ def run_dynamic(dim: int, arm: str, out_dir: str, perturb: float = 0.0,
     else:
         score = oscillation_score_3d(diag_list, R0=R0, epsilon=EPS_CASE, l=l,
                                      omega=omega, beta=beta,
-                                     r_boundary=L_domain)
+                                     r_boundary=L_domain,
+                                     perturbation=params['perturbation'])
     ro, rd = REFINE[dim]
     score['refinement_outer'] = ro
     score['refinement_droplet'] = rd
