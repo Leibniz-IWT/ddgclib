@@ -284,3 +284,25 @@ The old behaviour in any run: `methods.replace(delaunay_ties='qhull')`
 3. A tie rule for the plain `_retopologize` rebuild (multiphase runs on
    structured builder meshes), if a run there turns out to be
    tie-decided.
+
+## Reviewer addendum (2026-12-04, added by the session owner after the commit)
+
+Measured by the independent reviewer, not by the lane; single measurement,
+probe `/home/stefan_endres/scratch/ddgclib-lanes-6/review_H/probe_caprise3d.py`.
+
+- The 3D static capillary rise remap arm (`remap_arm(PRESETS['capillary_rise_static_3D'])`)
+  moves with the new 3D default `delaunay_ties='previous'`. At 20 t_ac against
+  the Young-Laplace reference it is marginally worse than the three-kernel band
+  of `'qhull'`: h_error_rel 0.0653363 against 0.0652574 to 0.0652665; p_max_int
+  1.5014e-08 against 1.4282e-08 to 1.4932e-08; KE end 1.1197e-11 against
+  1.0721e-11 to 1.1097e-11; max|u| end 9.629e-04 against 9.341e-04 to 9.481e-04;
+  p_l2 2.6376 inside 2.6303 to 2.6844. With `'previous'` it is reproducible to
+  1e-12 across kernels. Not yet in the registry evidence of `delaunay_ties`.
+- Known limit not stated above: the tie tolerance of `keep_tied_simplices` is
+  relative to the squared circumradius (1e-10 r^2). For a sliver with a very
+  large circumradius that is a loose absolute distance, so a neighbour that is
+  not cospherical can be grouped into a cell and the previous simplices kept
+  (hysteresis; the reviewer saw no Delaunay violation beyond -2.4e-15).
+- The investigator's report counts 16 edge changes in steps 1 to 9 for its
+  patch; the live tree gives 320 changed edges in steps 1 to 5. The difference
+  is unexplained; the live-tree number is the confirmed one.
