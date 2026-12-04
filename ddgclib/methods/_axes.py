@@ -679,6 +679,113 @@ _AXES: list[MethodAxis] = [
         ),
     ),
     MethodAxis(
+        name='delaunay_ties',
+        title='Ties of the material Delaunay rebuild (cospherical points)',
+        group='connectivity', default=None, applies_to='single',
+        control='delaunay_ties= in retopologize_material_delaunay; bound '
+                'into the retopology partial by '
+                'SolverMethods.retopologize_fn() when not None; the value '
+                'that ran is left on HC._delaunay_ties and reported by '
+                'effective_methods',
+        notes='lane H 2026-12-04 (' + _LANE + 'laneH-delaunay-ties.md). Read '
+              'only with connectivity="delaunay_material" (SolverMethods '
+              'refuses a non-None value elsewhere). A Delaunay triangulation '
+              'is not unique where dim + 2 or more points are cospherical; '
+              'the plain rebuild of _retopologize (connectivity="delaunay") '
+              'has no tie rule and still takes whatever qhull returns.',
+        options=(
+            _opt(None, 'By dimension: "previous" in 3D, "qhull" in 2D',
+                 'validated',
+                 'ddgclib/methods/_retopo.py:retopologize_material_delaunay',
+                 'lane H 2026-12-04, DEFAULT. 3D runs the tie rule (the '
+                 'walls of a structured mesh are tied at every step, see '
+                 '"previous"). 2D keeps qhull: a wall is an edge there and '
+                 'carries no tie, the ties of the builder lattice are gone '
+                 'once the interior has moved, and the 2D pins '
+                 '(test_material_delaunay.py PIN_UMAX, '
+                 'test_case_hydrostatic.py PIN_2D_REMAP_KE_40) were measured '
+                 'with it and are bit-identical across the lane'),
+            _opt('previous', 'The new simplices are grouped into Delaunay '
+                 'cells (neighbours whose far vertex is on the circumsphere '
+                 'to 1e-10 of the squared radius); a cell that the previous '
+                 'simplices also triangulate (same volume, same facets '
+                 'towards the rest of the mesh) keeps the previous '
+                 'simplices. Every triangulation of a cospherical cell is '
+                 'Delaunay, so the result still is; the tie is decided by '
+                 'history, not by round-off', 'validated',
+                 'ddgclib/methods/_retopo.py:keep_tied_simplices',
+                 'lane H 2026-12-04, the 3D default. hydrostatic_3D remap '
+                 'arm (refinement 2, uniform-density start, 189 vertices; '
+                 'cases_dynamic/Hydrostatic_column/diagnose_column.py ties). '
+                 'Pinned run, 2 t_ac (37 steps): max|u| peak '
+                 '0.1525294242861752, KE end 0.5299813807996917 on the '
+                 'OpenBLAS kernels SkylakeX (default here), '
+                 'OPENBLAS_NUM_THREADS=1 and PYTHONHASHSEED=12345; Haswell / '
+                 'Zen / Nehalem 0.15252942428619026, Sandybridge '
+                 '0.1525294242861972 (spread 2.2e-14); 8 seeds of a 1e-15 '
+                 'shift of the interior vertices 0.1525294242861631 to '
+                 '0.1525294242861908 (KE end spread 1.7e-13). 320 edges '
+                 'change in the first 5 rebuilds (the builder lattice '
+                 'resolving), none after; the remap moves no mass after '
+                 'step 5. Against the analytical compressible hydrostatic '
+                 'profile (integrated, rho g H = 9810 Pa) at 40 t_ac: l2 '
+                 '173.657 Pa, max |p V - int P dV| 4.446, KE end 1.7413e-05, '
+                 'max|u| end 1.434e-03, mass drift 2.4e-15, the same to 10 '
+                 'digits from 8 seeds; "qhull" from the same 8 seeds and '
+                 'unshifted: l2 176.78 to 178.45, max_int 4.294 to 4.334, '
+                 'KE end 1.788e-05 to 1.875e-05, max|u| end 1.467e-03 to '
+                 '1.484e-03 (fixed-connectivity preset: 174.95 / 3.716 / '
+                 '6.388e-06 / 2.939e-04). At 10 t_ac l2 308.86 against '
+                 '311.05 (one run each), KE end 1.4787e-04 against '
+                 '1.3647e-04. So: reproducible, and no worse against the '
+                 'analytical profile (better in l2, KE and max|u|, 3 % worse '
+                 'in the largest cell error). Pins '
+                 'PIN_3D_REMAP_UMAX_PEAK / PIN_3D_REMAP_KE_END re-pinned to '
+                 'these values. 2D (explicit only, not the default; '
+                 'hydrostatic_2D remap arm, refinement 3, 40 t_ac, one run): '
+                 'KE end 1.1404e-05 against 1.2319e-05 with qhull (preset '
+                 '1.0039e-05), l2 62.59 against 63.10 Pa (preset 51.26), 292 '
+                 'against 678 changed edges; on the pinned 2D run '
+                 '(refinement 2, 40 t_ac) KE end 1.407159497893853e-06 '
+                 'against 2.721558596040624e-06 (preset '
+                 '9.87276507002688e-07), l2 174.37 against 177.89 Pa '
+                 '(preset 139.34). Not adopted in 2D by lane H (no 2D pin '
+                 'is tie-decided; PIN_2D_REMAP_KE_40 and PIN_UMAX would '
+                 'move): open decision. Limits: a cell is kept only when '
+                 'the previous simplices fill it and close on the same '
+                 'facets, so a tied cell whose vertex set changed is '
+                 'decided by qhull again; qhull still decides the order of '
+                 'the simplices, hence the 1e-14 above and not bit identity '
+                 'across kernels '
+                 '(TestRetopologizeMaterialDelaunay::'
+                 'test_3d_ties_keep_the_previous_simplices, '
+                 'TestColumn3D::test_remap_arm_holds_the_3d_column)',
+                 dims=(2, 3), phases='single'),
+            _opt('qhull', 'Before lane H: every rebuild takes the '
+                 'triangulation qhull returns, which decides a tied cell by '
+                 'round-off', 'broken',
+                 'hyperct/ddg/_retriangulation.py:connect_and_cache_simplices',
+                 'every material Delaunay run before lane H 2026-12-04, '
+                 'and the 2D default; broken in 3D on a structured mesh, '
+                 'reachable there by .replace(delaunay_ties="qhull"). The 4 '
+                 'corners of every frozen wall square of the 3D column and '
+                 'the cube centre behind it are cospherical at every step, '
+                 'so both diagonals are Delaunay and round-off picks one: '
+                 'all 37 rebuilds of the pinned run reconnect (3006 changed '
+                 'edges; 54756 over 739 rebuilds at 40 t_ac) and the remap '
+                 'moves 2.2 % of the total mass between vertices per step. '
+                 'max|u| peak 0.15269571220608844 on the default kernel '
+                 'here (the value of the cloud machine too), '
+                 '0.15275751113121536 on Haswell / Zen / Nehalem, '
+                 '0.15277807434119478 on Sandybridge, 0.15260174907471286 '
+                 'to 0.1530447139893388 over 8 seeds of a 1e-15 shift, '
+                 '0.15305813130485327 on the machine that pinned it '
+                 '(lane Q): the old pin could not be reproduced by any '
+                 'tree on another machine. Kept to reproduce earlier '
+                 'numbers only', dims=(2, 3), phases='single'),
+        ),
+    ),
+    MethodAxis(
         name='projection_every', title='Pressure-projection cadence',
         group='connectivity', default=1, kind='int', applies_to='multi',
         control='projection_every= in _retopologize_multiphase and '

@@ -96,6 +96,8 @@ def effective_methods(HC, dim: int, methods=None) -> dict[str, Any]:
         'boundary_dual_vol': boundary_dual_vol,
         'edge_area_source': edge_area,
         'boundary_rule': boundary_rule,
+        # the tie rule the last material Delaunay rebuild ran (lane H)
+        'delaunay_ties': getattr(HC, '_delaunay_ties', None),
         'edge_area_cache_present': cache is not None,
         'simplex_cache_size': len(simplices) if has_simplices else 0,
         'interface_apex_cache_present':

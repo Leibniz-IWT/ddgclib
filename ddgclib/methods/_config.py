@@ -92,6 +92,7 @@ class SolverMethods:
     connectivity: str = 'delaunay'
     remap: str | None = None
     remap_unchanged: str = 'keep'
+    delaunay_ties: str | None = None
     frozen_set: str = 'hull'
     wall_clamp: str | None = None
     projection_every: int = 1
@@ -128,6 +129,7 @@ class SolverMethods:
         self._check_choice('connectivity', self.connectivity)
         self._check_choice('remap', self.remap)
         self._check_choice('remap_unchanged', self.remap_unchanged)
+        self._check_choice('delaunay_ties', self.delaunay_ties)
         self._check_choice('frozen_set', self.frozen_set)
         self._check_choice('wall_clamp', self.wall_clamp)
         self._check_choice('merge_method', self.merge_method)
@@ -248,6 +250,13 @@ class SolverMethods:
                 f"remap_unchanged={self.remap_unchanged!r} is read by the "
                 "single-phase conservative remap only (phases='single', "
                 "remap='conservative')")
+        if (self.delaunay_ties is not None
+                and self.connectivity != 'delaunay_material'):
+            # lane H: read by retopologize_material_delaunay only.
+            raise ValueError(
+                f"delaunay_ties={self.delaunay_ties!r} is read by "
+                "connectivity='delaunay_material' only "
+                f"(got {self.connectivity!r}): leave it None")
         if self.simplex_vote != AXES['simplex_vote'].default and (
                 self.connectivity in ('frozen', 'custom', 'dual_only_bare',
                                       'delaunay_material')):
@@ -534,11 +543,15 @@ class SolverMethods:
             return partial(bare_dual_refresh, mps=mps)
         if self.connectivity == 'delaunay_material':
             from ddgclib.methods._retopo import retopologize_material_delaunay
-            if self.remap is None:
-                return retopologize_material_delaunay
-            kw_m: dict[str, Any] = dict(retopo_remap=self.remap)
+            kw_m: dict[str, Any] = {}
+            if self.remap is not None:
+                kw_m['retopo_remap'] = self.remap
             if self.remap_unchanged != AXES['remap_unchanged'].default:
                 kw_m['remap_unchanged'] = self.remap_unchanged
+            if self.delaunay_ties is not None:
+                kw_m['delaunay_ties'] = self.delaunay_ties
+            if not kw_m:
+                return retopologize_material_delaunay
             return partial(retopologize_material_delaunay, **kw_m)
         membership = self.frozen_set != AXES['frozen_set'].default
         ledger = self.phase_ledger != AXES['phase_ledger'].default

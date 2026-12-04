@@ -430,7 +430,25 @@ class TestColumn3D:
         re-pinned both: peak 0.15658060026054665 -> 0.15305813130485327,
         end 0.5431445985762776 -> 0.528851067635385 (the removed hull-edge
         areas, beyond the perturbation range; the old values reproduce
-        with ``edge_area_source='p_ij_ring'``)."""
+        with ``edge_area_source='p_ij_ring'``).
+
+        Those pins were still tie-decided, by the Delaunay rebuild: the
+        four corners of every frozen wall square and the cube centre
+        behind it are exactly cospherical, so qhull chose each wall
+        diagonal by round-off and all 37 rebuilds reconnected.  No other
+        machine reproduced them: the cloud machine and the workstation
+        give 0.15269571220608844 / 0.5287639953025952, the workstation
+        under the OpenBLAS kernel Haswell 0.15275751113121536, under
+        Sandybridge 0.15277807434119478, and 8 seeds of a 1e-15 shift
+        0.15260174907471286 to 0.1530447139893388.  Lane H (2026-12-04):
+        the rebuild keeps the previous simplices of a tied cell (axis
+        ``delaunay_ties``, ``'previous'``, the 3D default), the
+        connectivity is fixed after step 5, a 1e-15 shift moves the peak
+        by 2.8e-14 and the end value by 1.7e-13 (8 seeds), five OpenBLAS
+        kernels agree to 2.2e-14, and both are re-pinned: peak
+        0.15305813130485327 -> 0.1525294242861752, end 0.528851067635385
+        -> 0.5299813807996917 (``diagnose_column.py ties``; the old
+        behaviour is ``.replace(delaunay_ties='qhull')``)."""
         col, res, err = _column_run('hydrostatic_3D', 2, 2.0, 'drop', 'remap')
         col_p, res_p, _ = _column_run('hydrostatic_3D', 2, 2.0, 'drop')
         assert len(col.bV) == len(col_p.bV) == 89
@@ -514,7 +532,13 @@ PIN_2D_REMAP_KE_40 = 2.721558596123262e-06
 # RE-PIN 2026-10-05 (lane Q): 0.15658060026054665 -> 0.15305813130485327
 # with the exact dual faces (the ring walk had 30 of the 56 free-surface
 # edge areas off by up to 37 %, lane T).
-PIN_3D_REMAP_UMAX_PEAK = 0.15305813130485327
+# RE-PIN 2026-12-04 (lane H, axis delaunay_ties): 0.15305813130485327 ->
+# 0.1525294242861752.  The old value was decided by qhull's round-off on
+# the cospherical wall cells and reproduced only on the machine that
+# pinned it (cloud machine and workstation: 0.15269571220608844, OpenBLAS
+# kernels Haswell / Sandybridge here 0.15275751113121536 /
+# 0.15277807434119478).
+PIN_3D_REMAP_UMAX_PEAK = 0.1525294242861752
 # Pinned 2026-10-02 (lane T): end-of-run values of the two 3D runs above,
 # possible since 3D runs are bit-identical between interpreters
 # (ddgclib/tests/test_determinism.py).  Kinetic energy of the free
@@ -523,5 +547,7 @@ PIN_3D_REMAP_UMAX_PEAK = 0.15305813130485327
 # RE-PIN 2026-10-05 (lane Q): 6.206365156298652e-06 -> 6.2063651562987255e-06
 # (round-off, see PIN_3D_UMAX_PEAK), 0.5431445985762776 ->
 # 0.528851067635385 (the hull-edge areas, see PIN_3D_REMAP_UMAX_PEAK).
+# RE-PIN 2026-12-04 (lane H, see PIN_3D_REMAP_UMAX_PEAK):
+# 0.528851067635385 -> 0.5299813807996917.
 PIN_3D_KE_40 = 6.2063651562987255e-06
-PIN_3D_REMAP_KE_END = 0.528851067635385
+PIN_3D_REMAP_KE_END = 0.5299813807996917

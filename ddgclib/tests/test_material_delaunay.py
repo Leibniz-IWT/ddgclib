@@ -412,6 +412,67 @@ class TestRetopologizeMaterialDelaunay:
         assert bV == set(walls)
         assert all(v.dual_vol > 0.0 for v in walls)     # not zeroed
 
+    def test_3d_ties_keep_the_previous_simplices(self):
+        """The four corners of a wall square and the cube centre behind
+        it are cospherical, so both diagonals of the square are Delaunay.
+        A 1e-15 shift of the interior vertices must not change the
+        connectivity (keep_tied_simplices, axis ``delaunay_ties``, lane H
+        2026-12-04).  Before, qhull re-decided the wall diagonals by
+        round-off: 58, 78, 44, 46 of the 768 tetrahedra changed in the
+        four calls below, and the 3D remap arm of the hydrostatic column
+        moved by 5e-4 between BLAS kernels and under such a shift."""
+        result = box(Lx=1.0, Ly=1.0, Lz=1.0, refinement=2, flow_axis=2)
+        HC = result.HC
+        walls = frozenset(result.bV)
+        bV = set(walls)
+
+        def keys() -> set:
+            return {frozenset(id(v) for v in s) for s in HC._simplices}
+
+        retopologize_material_delaunay(HC, bV, 3,
+                                       boundary_filter=lambda v: v in walls)
+        before = keys()
+        assert len(before) == 768
+        for seed in range(4):
+            rng = np.random.default_rng(seed)
+            HC.V.move_all([(v, tuple(np.array(v.x_a[:3])
+                                     + 1e-15 * rng.uniform(-1, 1, 3)))
+                           for v in list(HC.V) if v not in walls])
+            retopologize_material_delaunay(
+                HC, bV, 3, boundary_filter=lambda v: v in walls)
+            assert keys() == before
+        assert HC._delaunay_ties == 'previous'          # the 3D default
+        assert sum(v.dual_vol for v in HC.V) == pytest.approx(1.0, rel=1e-12)
+        # the behaviour before lane H stays reachable and does re-decide
+        retopologize_material_delaunay(HC, bV, 3, delaunay_ties='qhull',
+                                       boundary_filter=lambda v: v in walls)
+        assert HC._delaunay_ties == 'qhull'
+        assert keys() != before
+        assert sum(v.dual_vol for v in HC.V) == pytest.approx(1.0, rel=1e-12)
+
+    def test_delaunay_ties_axis_binding_and_refusals(self):
+        """Axis ``delaunay_ties``: None binds nothing (3D 'previous', 2D
+        'qhull'), a value is bound into the partial, and it is refused
+        where no material rebuild reads it."""
+        mat = SolverMethods(dim=3, connectivity='delaunay_material')
+        assert mat.retopologize_fn() is retopologize_material_delaunay
+        with pytest.warns(UserWarning, match="'broken'"):
+            old = mat.replace(delaunay_ties='qhull')
+        assert old.retopologize_fn().keywords == {'delaunay_ties': 'qhull'}
+        remap = SolverMethods(dim=2, connectivity='delaunay_material',
+                              remap='conservative', redistribute_mass=True,
+                              delaunay_ties='previous')
+        assert remap.retopologize_fn().keywords == {
+            'retopo_remap': 'conservative', 'delaunay_ties': 'previous'}
+        with pytest.raises(ValueError, match='delaunay_ties'):
+            SolverMethods(dim=3, delaunay_ties='previous')
+        HC, bV, walls = _column_2d()
+        with pytest.raises(ValueError, match='delaunay_ties'):
+            retopologize_material_delaunay(HC, bV, 2, delaunay_ties='bogus')
+        retopologize_material_delaunay(HC, bV, 2,
+                                       boundary_filter=lambda v: v in walls)
+        assert HC._delaunay_ties == 'qhull'             # the 2D default
+
 
 class TestColumnThroughTheIntegrator:
     """Free-surface column under gravity, uniform density at t = 0, 6

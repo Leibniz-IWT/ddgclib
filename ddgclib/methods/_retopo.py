@@ -307,12 +307,140 @@ def peel_outside_boundary(HC, boundary: list[tuple], dim: int) -> int:
     return n_removed
 
 
+# Two simplices that share a facet are tied when the far vertex of one is
+# on the circumsphere of the other to this fraction of the squared
+# radius (:func:`keep_tied_simplices`): far above the round-off of the
+# test (1e-15 for exactly cospherical points) and far below the motion of
+# one time step (1e-3 of an edge on the hydrostatic column).
+_TIE_TOL = 1e-10
+
+
+def _circumspheres(pts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Circumcentre and squared circumradius of every simplex of *pts*
+    (``(n, dim + 1, dim)``, none flat)."""
+    e = pts[:, 1:] - pts[:, :1]
+    c = np.linalg.solve(e, 0.5 * (e * e).sum(axis=2)[..., None])[..., 0]
+    return pts[:, 0] + c, (c * c).sum(axis=1)
+
+
+def _once(simplices) -> set:
+    """Facets owned by exactly one of *simplices*."""
+    count: dict[frozenset, int] = {}
+    for s in simplices:
+        for key in _facet_keys(s):
+            count[key] = count.get(key, 0) + 1
+    return {key for key, c in count.items() if c == 1}
+
+
+def keep_tied_simplices(HC, old: list[tuple], dim: int,
+                        tol: float = _TIE_TOL) -> int:
+    """Decide the ties of the Delaunay rebuild in ``HC._simplices`` by the
+    previous simplices *old*.
+
+    A Delaunay triangulation is not unique where ``dim + 2`` or more
+    points are cospherical (a non-simplicial Delaunay cell): every
+    triangulation of the cell is Delaunay, and qhull picks one by
+    round-off.  On the structured 3D column the four corners of every
+    frozen wall square and the cube centre behind it are exactly
+    cospherical at every step, so qhull chose the diagonal of each wall
+    square anew in every rebuild (all 37 rebuilds of the pinned run
+    reconnected); the conservative remap re-targeted the wall masses
+    each time (2.2 % of the total mass moved per step), and a one-ulp
+    change anywhere (another BLAS kernel) chose other diagonals and
+    moved the peak velocity of the run by up to 5e-4.
+
+    Here the cells are the groups of new simplices linked by tied facets
+    (the far vertex on the circumsphere to *tol* of its squared radius).
+    A cell is triangulated by the simplices of *old* whose vertices are
+    all in the cell when they have the cell's volume and close on the
+    same facets towards the rest of the triangulation (facets that differ
+    must be on the domain boundary, e.g. the two diagonals of a wall
+    square).  The choice is then the previous one, unchanged by
+    round-off; a cell the old simplices do not triangulate keeps qhull's.
+
+    Edges are (dis)connected to match and ``HC._simplices`` is replaced.
+    Returns the number of simplices taken from *old*.
+    """
+    new = HC._simplices
+    pts = _points(new, dim)
+    vol, flat = _measure(pts)
+    centre, r2 = _circumspheres(np.where(flat[:, None, None],
+                                         np.eye(dim + 1, dim), pts))
+    facets = [_facet_keys(s) for s in new]
+    owners = _owners(facets)
+    parent = list(range(len(new)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for key, own in owners.items():
+        if len(own) != 2 or flat[own[0]] or flat[own[1]]:
+            continue
+        i, j = own
+        q = next(v for v in new[j] if id(v) not in key).x_a[:dim]
+        if abs(((q - centre[i])**2).sum() - r2[i]) <= tol * r2[i]:
+            parent[find(j)] = find(i)
+    cells: dict[int, list[int]] = {}
+    for i in range(len(new)):
+        cells.setdefault(find(i), []).append(i)
+
+    by_vertex: dict[int, list[int]] = {}
+    for k, s in enumerate(old):
+        by_vertex.setdefault(id(s[0]), []).append(k)
+    take: list[tuple] = []
+    drop: set[int] = set()
+    for members in cells.values():
+        if len(members) < 2:
+            continue
+        cell = [new[i] for i in members]
+        ids = {id(v) for s in cell for v in s}
+        # in the order of *old*, never in id() order (lane T)
+        alt = [old[k] for k in sorted(k for i in ids
+                                      for k in by_vertex.get(i, ()))
+               if all(id(v) in ids for v in old[k])]
+        keys = {frozenset(id(v) for v in s) for s in alt}
+        if not alt or keys == {frozenset(id(v) for v in s) for s in cell}:
+            continue
+        a_pts = _points(alt, dim)
+        a_vol, a_flat = _measure(a_pts)
+        c_vol = vol[members].sum()
+        if a_flat.any() or abs(a_vol.sum() - c_vol) > tol * c_vol:
+            continue
+        differ = _once(alt) ^ _once(cell)
+        if any(sj not in members for key in differ
+               for sj in owners.get(key, ())):
+            continue
+        take.extend(alt)
+        drop.update(members)
+    if not take:
+        return 0
+    final = [s for i, s in enumerate(new) if i not in drop] + take
+    edges = {frozenset((id(p), id(q)))
+             for s in final for p, q in combinations(s, 2)}
+    for i in sorted(drop):
+        for p, q in combinations(new[i], 2):
+            if frozenset((id(p), id(q))) not in edges and q in p.nn:
+                p.disconnect(q)
+    for s in take:
+        for p, q in combinations(s, 2):
+            if q not in p.nn:
+                p.connect(q)
+    HC._simplices = final
+    if hasattr(HC, '_edge_to_apex'):
+        HC._edge_to_apex = None
+    return len(take)
+
+
 def retopologize_material_delaunay(HC, bV, dim, boundary_filter=None,
                                    pressure_model=None,
                                    redistribute_mass=False,
                                    retopo_remap=None, domain_tol=1e-3,
                                    edge_area_source=None,
                                    remap_unchanged='keep',
+                                   delaunay_ties=None,
                                    **_kw) -> float:
     """Delaunay rebuild that keeps the fluid domain (single phase).
 
@@ -349,6 +477,16 @@ def retopologize_material_delaunay(HC, bV, dim, boundary_filter=None,
     surface has inverted during the step: the facets no longer form a
     closed surface, the winding numbers are not integers, and the 3D
     column domain flickers by up to 8e-5 per call (measured DO-NOT).
+
+    Ties (*delaunay_ties*, method axis ``delaunay_ties``): where the
+    Delaunay triangulation is not unique (cospherical points, e.g. a
+    frozen wall square and the cell centre behind it) ``'previous'``
+    keeps the previous simplices, :func:`keep_tied_simplices`, so
+    round-off does not re-decide the connectivity in every call;
+    ``'qhull'`` leaves qhull's choice (the behaviour before lane H,
+    2026-12-04).  ``None`` (default) is ``'previous'`` in 3D and
+    ``'qhull'`` in 2D; the value that ran is left on
+    ``HC._delaunay_ties``.
 
     Conventions (those of :func:`bare_dual_refresh`): boundary vertices
     keep their truncated dual cell in 2D and 3D, no edge-area cache is
@@ -398,6 +536,12 @@ def retopologize_material_delaunay(HC, bV, dim, boundary_filter=None,
                          "EquationOfState pressure_model")
     if remap_unchanged not in ('keep', 'reconstruct'):
         raise ValueError(f"unknown remap_unchanged {remap_unchanged!r}")
+    if delaunay_ties not in (None, 'previous', 'qhull'):
+        raise ValueError(f"unknown delaunay_ties {delaunay_ties!r}")
+    if delaunay_ties is None:
+        # 2D keeps qhull's decision: a wall is an edge there and carries
+        # no tie, and the 2D pins were measured with it (lane H)
+        delaunay_ties = 'previous' if dim == 3 else 'qhull'
     if getattr(HC, '_simplices', None) is None:
         raise ValueError(
             "retopologize_material_delaunay needs HC._simplices (the "
@@ -422,6 +566,7 @@ def retopologize_material_delaunay(HC, bV, dim, boundary_filter=None,
         boundary = oriented_boundary(HC._simplices, dim)
     volume = enclosed_volume(_facet_points(boundary, dim))
 
+    old_simplices = HC._simplices
     verts = list(HC.V)
     for v in verts:
         for nb in list(v.nn):
@@ -429,6 +574,9 @@ def retopologize_material_delaunay(HC, bV, dim, boundary_filter=None,
     coords = np.array([v.x_a[:dim] for v in verts])
     connect_and_cache_simplices(HC, verts, dim, coords=coords)
     peel_outside_boundary(HC, boundary, dim)
+    if delaunay_ties == 'previous':
+        keep_tied_simplices(HC, old_simplices, dim)
+    HC._delaunay_ties = delaunay_ties
     boundary = oriented_boundary(HC._simplices, dim)
     HC._material_boundary = (HC._simplices, boundary)
     change = enclosed_volume(_facet_points(boundary, dim)) / volume - 1.0

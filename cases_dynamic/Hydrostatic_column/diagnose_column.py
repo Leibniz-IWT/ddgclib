@@ -10,6 +10,7 @@ through ``src/_column.py``; nothing here has its own time loop.
     python cases_dynamic/Hydrostatic_column/diagnose_column.py growth
     python cases_dynamic/Hydrostatic_column/diagnose_column.py periodic
     python cases_dynamic/Hydrostatic_column/diagnose_column.py remap
+    python cases_dynamic/Hydrostatic_column/diagnose_column.py ties
 
 ``arms``         both connectivity arms of every case (the preset and the
                  reconnecting ``delaunay_material`` + remap arm), plus the
@@ -39,6 +40,19 @@ through ``src/_column.py``; nothing here has its own time loop.
                  ``K (s - 1)`` of that rescale, two controls (closed lid;
                  no gravity with a velocity seed), and how well the
                  material rebuild keeps the domain volume in 2D and 3D.
+
+``ties``         the tie rule of the material Delaunay rebuild (axis
+                 ``delaunay_ties``, lane H 2026-12-04): the remap arm with
+                 ``'previous'`` and with ``'qhull'`` against the preset,
+                 3D refinement 2 at 2 (the pinned run), 10 and 40 acoustic
+                 times and 2D at 40, with the integrated pressure error,
+                 the number of edges every rebuild changes and the mass
+                 the remap moves; then the pinned 3D run from 8 seeds of
+                 a 1e-15 shift of the interior vertices.  ``--n-tac N``
+                 runs the 3D arms and the seeds at that horizon only (run
+                 ``--n-tac 2`` under ``OPENBLAS_CORETYPE=Haswell`` etc.
+                 for the dependence on the BLAS kernel).  See
+                 docs_temp/debug_session/laneH-delaunay-ties.md.
 
 Results are printed and written as JSON to ``--out`` (default
 ``results/diagnose``).  See
@@ -798,11 +812,96 @@ def main_remap(out, n_tac, procs):
     ])
 
 
+def _ties_job(job):
+    """One run of the column: the preset (``ties='preset'``) or its remap
+    arm with ``delaunay_ties=job['ties']``; ``seed`` shifts the interior
+    vertices by 1e-15 first (``diagnose_determinism._perturb``)."""
+    from cases_dynamic.diagnose_determinism import _perturb
+    from ddgclib.operators.mass_redistribution import connectivity_edges
+
+    kw = CASES[job['case']]
+    col = build_column(kw['dim'], job['n_refine'], H=kw['H'],
+                       side_walls=kw['side_walls'], ic='drop')
+    if job.get('seed') is not None:
+        _perturb(col.HC, col.bV, 1e-15, job['seed'])
+    methods = PRESETS[job['case']]
+    if job['ties'] != 'preset':
+        methods = remap_arm(methods).replace(delaunay_ties=job['ties'])
+    st = dict(edges=connectivity_edges(col.HC),
+              m={id(v): v.m for v in col.HC.V}, changed=[], moved=[])
+
+    def cb(step, t, HC, bV=None, diagnostics=None):
+        edges = connectivity_edges(HC)
+        m = {id(v): v.m for v in HC.V}
+        st['changed'].append(len(edges ^ st['edges']))
+        st['moved'].append(0.5 * sum(abs(m[i] - st['m'][i]) for i in m)
+                           / col.params['mass'])
+        st['edges'], st['m'] = edges, m
+
+    with warnings.catch_warnings(), np.errstate(all='ignore'):
+        warnings.simplefilter('ignore')
+        res = run_column(col, methods, n_tac=job['n_tac'], callback=cb)
+    ch, mv = np.array(st['changed']), np.array(st['moved'])
+    row = dict(job, n_steps=res['n_steps'],
+               delaunay_ties=getattr(col.HC, '_delaunay_ties', None),
+               blas=os.environ.get('OPENBLAS_CORETYPE', 'default'),
+               umax_peak=float(res['umax'].max()),
+               umax_end=float(res['umax'][-1]), ke_end=float(res['ke'][-1]),
+               n_simplices=len(col.HC._simplices),
+               edges_changed=int(ch.sum()),
+               rebuilds_changed=int((ch > 0).sum()),
+               last_change_step=int(np.nonzero(ch)[0].max()) + 1
+               if ch.any() else 0,
+               mass_moved_mean=float(mv.mean()),
+               mass_moved_last10=float(mv[-10:].mean()))
+    row.update(column_errors(col))
+    return row
+
+
+def main_ties(out, n_tac, procs):
+    c3, c2 = 'hydrostatic_3D', 'hydrostatic_2D'
+    arms = ('preset', 'qhull', 'previous')
+    jobs = [dict(case=c3, n_refine=2, n_tac=t, ties=a)
+            for t in ((n_tac,) if n_tac else (2.0, 10.0, 40.0)) for a in arms]
+    if not n_tac:
+        jobs += [dict(case=c2, n_refine=CASES[c2]['n_refine'], n_tac=40.0,
+                      ties=a) for a in arms]
+    jobs += [dict(case=c3, n_refine=2, n_tac=n_tac or 2.0, ties=a, seed=seed)
+             for a in arms[1:] for seed in range(8)]
+    with get_context('fork').Pool(min(procs, len(jobs))) as pool:
+        rows = pool.map(_ties_job, jobs, chunksize=1)
+    _save(out, 'ties', rows)
+    _table(rows, [
+        ('case', lambda r: r['case']), ('n_tac', lambda r: r['n_tac']),
+        ('ties', lambda r: r['ties']), ('seed', lambda r: r.get('seed')),
+        ('umax_peak', lambda r: repr(r['umax_peak'])),
+        ('ke_end', lambda r: repr(r['ke_end'])),
+        ('umax_end', lambda r: r['umax_end']),
+        ('l2 [Pa]', lambda r: f"{r['l2']:.4f}"),
+        ('l2_interior', lambda r: f"{r['l2_interior']:.4f}"),
+        ('max_int', lambda r: f"{r['max_int']:.4f}"),
+        ('mass drift', lambda r: r['mass_drift']),
+        ('edges changed', lambda r: r['edges_changed']),
+        ('rebuilds changed', lambda r: f"{r['rebuilds_changed']}"
+                                       f"/{r['n_steps']}"),
+        ('last change', lambda r: r['last_change_step']),
+        ('mass moved / step', lambda r: r['mass_moved_mean']),
+        ('last 10', lambda r: r['mass_moved_last10']),
+    ])
+    for a in arms[1:]:
+        seeds = [r for r in rows if r['ties'] == a and 'seed' in r]
+        if seeds:
+            for key in ('umax_peak', 'ke_end'):
+                x = [r[key] for r in seeds]
+                print(f"{a}: {key} over {len(x)} seeds of a 1e-15 shift "
+                      f"{min(x)!r} .. {max(x)!r} (spread {max(x) - min(x):.3e})")
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('mode', choices=('arms', 'convergence', 'viscosity',
                                      'free_surface', 'growth', 'periodic',
-                                     'remap'))
+                                     'remap', 'ties'))
     ap.add_argument('--out', default=os.path.join(_HERE, 'results', 'diagnose'))
     ap.add_argument('--n-tac', type=float, default=None)
     ap.add_argument('--procs', type=int, default=16)
@@ -813,7 +912,7 @@ if __name__ == '__main__':
     a = ap.parse_args()
     default_tac = dict(arms=40.0, convergence=60.0, viscosity=100.0,
                        free_surface=200.0, growth=0.0, periodic=4.0,
-                       remap=8.0)[a.mode]
+                       remap=8.0, ties=0.0)[a.mode]
     kw = {'only': a.only} if a.mode == 'arms' else {}
     if a.mode == 'free_surface':
         kw = {'n_refine': a.n_refine}
