@@ -319,6 +319,67 @@ def mode_temporal_ivp(
     return (1.0 + beta * t) * np.exp(-beta * t)
 
 
+def mode_temporal_ivp_rate(
+    t: float | np.ndarray, omega: float, beta: float,
+) -> float | np.ndarray:
+    """Time derivative ``x'(t)`` of :func:`mode_temporal_ivp`.
+
+    ``-(omega^2 / w_d) exp(-beta t) sin(w_d t)`` (underdamped),
+    ``-(omega^2 / delta) exp(-beta t) sinh(delta t)`` (overdamped),
+    ``-beta^2 t exp(-beta t)`` (critical).  The kinetic energy of the
+    mode is proportional to its square (laneT, 2026-12:
+    :func:`kinetic_energy_shape_two_fluid`).
+    """
+    t = np.asarray(t, dtype=float)
+    disc = omega ** 2 - beta ** 2
+    if disc > 1e-30:
+        w_d = np.sqrt(disc)
+        return -(omega ** 2 / w_d) * np.exp(-beta * t) * np.sin(w_d * t)
+    delta = np.sqrt(max(beta ** 2 - omega ** 2, 0.0))
+    if delta > 1e-30:
+        return -(omega ** 2 / (2 * delta)) * (
+            np.exp(-(beta - delta) * t) - np.exp(-(beta + delta) * t))
+    return -beta ** 2 * t * np.exp(-beta * t)
+
+
+def kinetic_energy_shape_two_fluid(
+    t: float | np.ndarray, omega: float, beta: float,
+) -> float | np.ndarray:
+    """Kinetic-energy history of the started-from-rest mode, up to a
+    constant factor: ``x'(t)^2`` with ``x`` = :func:`mode_temporal_ivp`.
+
+    With the two-fluid ``(omega, beta)`` of
+    :func:`two_fluid_omega_beta_2d` this is the KE shape the recalibrated
+    tail gate of the 2D score compares against (laneT, 2026-12).  For
+    the case parameters it rises from 0 to its maximum at
+    ``t* = atan(w_d / beta) / w_d = 0.1234 s`` (after the scored horizon
+    0.1143 s) and decays afterwards.  Only ratios of it are used: the
+    modal mass of the viscous two-fluid mode is not derived.
+    """
+    return mode_temporal_ivp_rate(t, omega, beta) ** 2
+
+
+def perturbation_surface_energy_2d(
+    R0: float, epsilon: float, l: int, gamma: float,
+) -> float:
+    """Free energy of the 2D perturbation ``R0 (1 + epsilon cos(l theta))``
+    per unit depth, to leading order in epsilon:
+    ``gamma pi R0 epsilon^2 (l^2 - 1) / 2``.
+
+    It is ``gamma`` times the excess of the perimeter
+    ``2 pi R0 + pi R0 epsilon^2 l^2 / 2`` over that of the circle of the
+    same area, ``2 pi R0 (1 + epsilon^2 / 4)``.  A run started from rest
+    cannot hold more kinetic energy than this at any time (the viscous
+    dissipation only lowers it), which makes it the parameter-free
+    energy bound of the recalibrated tail gate (laneT, 2026-12).  Not
+    included: the elastic energy of the weakly compressible setup, whose
+    masses are those of the circle of radius R0 while the perturbed
+    shape has ``epsilon^2 / 2`` more area, ``K pi R0^2 epsilon^4 / 8``
+    (1.96e-7 J for the case parameters, 3.3 % of the surface term).
+    """
+    return gamma * np.pi * R0 * epsilon ** 2 * (l ** 2 - 1) / 2.0
+
+
 def radius_perturbation_two_fluid(
     t: float | np.ndarray,
     theta: float | np.ndarray,

@@ -35,12 +35,49 @@ PRESETS: dict[str, SolverMethods] = {
     # ------------------------------------------------------------------
     'oscillating_droplet_2D': SolverMethods(
         dim=2, phases='multi', integrator='symplectic_euler',
-        connectivity='delaunay', remap='conservative',
+        connectivity='delaunay', remap='conservative', projection_every=2,
         redistribute_mass=True, split_method='neighbour_count',
         label=_OD + "oscillating_droplet_2D.py (retopo_policy_2d='delaunay_remap')",
-        notes='Default since laneE (2026-07-29). Full run refine 3/3: l2 '
+        notes='Default since laneT (2026-12-04): delaunay + conservative remap '
+              '(the laneE default) with projection_every=2, adopted by the '
+              'flip rule under the tail gate recalibrated on the two-fluid '
+              'reference (debugging_plan.md, protocol rule 5; '
+              'docs_temp/debug_session/laneT-tail-gate-two-fluid.md). Full '
+              'run refine 3/3 (workstation, Ryzen 9 7950X): l2 '
+              '0.03884136316899254 / l2_two_fluid 0.023062128950394195 / '
+              'tail 1.3936743069474324 / tail_deviation_two_fluid '
+              '-0.16957795866577374 / KE max over surface energy 0.19436 / '
+              'mass drift 1.16e-14 (baselines/baseline_oscillation.json). '
+              'The previous default, oscillating_droplet_2D_projection1 '
+              '(every step), scores 0.17439096487275688 / '
+              '0.18420032366673672 / 0.9998871416222583 / '
+              '-0.4042163817538761 there. 2x horizon (endurance): tail '
+              'deviation -0.00738 against the reference 1.00769, late '
+              'growth 0.854 (reference 0.861), l2_two_fluid 0.01906. '
+              'Refinement: l2 0.15305 / 0.03884 / 0.03326 at 2/2, 3/3, 4/4 '
+              '(l2_two_fluid 0.14151 / 0.02306 / 0.03974; last-quarter mean '
+              'error +0.216 / +0.029 / -0.062 of eps R0); at 2/2 the '
+              'previous default is better (0.05462: its over-decay cancels '
+              'the under-decay of the coarse mesh there), at 3/3 and 4/4 '
+              'this preset is 4.5 and 8.0 times better. Neither is shown '
+              'to be mesh converged. Fast mirror refine 2/2: l2 '
+              '0.15304577901840444 (TestOscillationEnvelopeRegression2D). '
+              'Same axes as oscillating_droplet_2D_projection2 (the laneH '
+              'opt-in name, kept).',
+    ),
+    'oscillating_droplet_2D_projection1': SolverMethods(
+        dim=2, phases='multi', integrator='symplectic_euler',
+        connectivity='delaunay', remap='conservative',
+        redistribute_mass=True, split_method='neighbour_count',
+        label=_OD + "oscillating_droplet_2D.py (retopo_policy_2d='delaunay_remap_p1')",
+        notes='The default from laneE (2026-07-29) to laneT (2026-12-04): the '
+              'conservative remap with the projection applied EVERY step. '
+              'Kept by name so that every number measured on the default in '
+              'that period stays reproducible; pinned by '
+              'baselines/baseline_oscillation_projection1.json. '
+              'Full run refine 3/3: l2 '
               '0.17439096487276182 / tail 0.9998871416222597 / mass drift '
-              '1.48e-14 (baselines/baseline_oscillation.json, laneB '
+              '1.48e-14 (the baseline of that period, laneB '
               '2026-10-05 on the full outer mesh, 317 vertices; the setup '
               'choice box_shift="evict" reproduces the pre-laneB baseline l2 '
               '0.17479361640597058 / tail 0.9998967874595965 on the lossy '
@@ -51,7 +88,12 @@ PRESETS: dict[str, SolverMethods] = {
               'rule, preset unchanged; the workstation (Ryzen 9 7950X) '
               'reproduces the baseline to 13 digits, not to the bit (l2 '
               '0.17439096487275688 / tail 0.9998871416222583, the same in '
-              'every process there and from the pre-lane tree).',
+              'every process there and from the pre-lane tree). '
+              'laneT 2026-12-04: against the two-fluid KE shape its '
+              'late-KE ratio deviates by -0.404 (tail_deviation_two_fluid); '
+              'its l2 GROWS under refinement, 0.05462 / 0.17439 / 0.26601 '
+              'at refinement 2/2, 3/3, 4/4 (last-quarter mean error -0.030 / '
+              '-0.284 / -0.406 of eps R0: the over-decay of laneH).',
     ),
     'oscillating_droplet_2D_dual_only': SolverMethods(
         dim=2, phases='multi', integrator='symplectic_euler',
@@ -86,7 +128,9 @@ PRESETS: dict[str, SolverMethods] = {
               'laneB 2026-10-05, full outer mesh: l2 0.038841363169171125 '
               '(-78 % against the default 0.17439), l2_two_fluid 0.02306, '
               'tail 1.3936743069461104: the missing box corner was not the '
-              'over-decay.',
+              'over-decay. laneT 2026-12-04: ADOPTED, these are the axes of '
+              'the default oscillating_droplet_2D since; the name is kept '
+              'for the policy string delaunay_remap_p2 and earlier logs.',
     ),
     'oscillating_droplet_2D_dual_only_projection2': SolverMethods(
         dim=2, phases='multi', integrator='symplectic_euler',
@@ -101,7 +145,13 @@ PRESETS: dict[str, SolverMethods] = {
               '1.3559437225617894 against the pin 0.99989 (the reference '
               'KE shape itself has tail 1.6783 on this horizon), so it '
               'fails the flip rule on the tail. Fixed connectivity: it '
-              'cannot follow large deformation.',
+              'cannot follow large deformation. laneT 2026-12-04: passes '
+              'the recalibrated gate on both horizons (tail deviation '
+              '-0.19206, 2x -0.00790), as the remap arm does; not the '
+              'default because neither dominates the other (this one: '
+              'better l2 at 3/3, worse tail deviation, worse l2 at 4/4: '
+              '0.04012 against 0.03326) and the remap arm keeps the '
+              'reconnection active.',
     ),
     'static_droplet_floor_2D': SolverMethods(
         dim=2, phases='multi', integrator='euler',

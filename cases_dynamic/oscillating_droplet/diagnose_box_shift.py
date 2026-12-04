@@ -599,6 +599,12 @@ def cmd_fullrun(args) -> None:
         if args.runner != '3d':
             raise SystemExit('--perturbation applies to the 3d runner')
         tag += f"_{shape}"
+    # laneT: 2D endurance horizon of the tail gate (score_h<N>.json)
+    horizon = getattr(args, 'horizon', None) or 1
+    if horizon != 1:
+        if args.runner != '2d':
+            raise SystemExit('--horizon applies to the 2d runner')
+        tag += f"_h{horizon}"
     out = os.path.join(args.out, tag)
     mod._FIG = os.path.join(out, 'fig')
     mod._RESULTS = os.path.join(out, 'results')
@@ -617,7 +623,8 @@ def cmd_fullrun(args) -> None:
             if args.runner != '2d':
                 raise SystemExit('--policy applies to the 2d and 3d runners')
             mod.retopo_policy_2d = args.policy
-        mod.main(box_shift=args.box_shift)
+        mod.main(box_shift=args.box_shift,
+                 **({'horizon': horizon} if horizon != 1 else {}))
 
 
 def main() -> None:
@@ -638,6 +645,7 @@ def main() -> None:
                     choices=BOX_SHIFTS)
     ap.add_argument('--policy', default=None,
                     help="fullrun: retopo policy (2d: delaunay_remap, "
+                         "delaunay_remap_p1 (the default before laneT), "
                          "dual_only, delaunay, delaunay_remap_p2; 3d: "
                          "dual_only, delaunay)")
     ap.add_argument('--perturbation', choices=('cos', 'legendre'),
@@ -645,6 +653,9 @@ def main() -> None:
                     help="fullrun --runner 3d: initial shape (default: the "
                          "runner's, 'legendre' since laneE; 'cos' = every "
                          "earlier 3D pin)")
+    ap.add_argument('--horizon', type=int, default=None,
+                    help="fullrun --runner 2d: run to N * t_end (laneT, the "
+                         "endurance horizon of the tail gate is 2)")
     ap.add_argument('--no-anim', dest='no_anim', action='store_true')
     args = ap.parse_args()
     {'census': cmd_census, 'mesh': cmd_mesh, 'shearing': cmd_shearing,

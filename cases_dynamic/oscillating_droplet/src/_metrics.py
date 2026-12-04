@@ -20,7 +20,9 @@ from typing import Iterable
 import numpy as np
 
 from ._analytical import (
-    max_radius_envelope, radius_perturbation, radius_perturbation_two_fluid,
+    kinetic_energy_shape_two_fluid, max_radius_envelope,
+    perturbation_surface_energy_2d, radius_perturbation,
+    radius_perturbation_two_fluid,
 )
 
 
@@ -168,6 +170,104 @@ def add_two_fluid_reference(
         'beta_energy': None if beta_energy is None else float(beta_energy),
     }
     return score
+
+
+def _half_ratio(KE: np.ndarray) -> float:
+    """Second-half max over first-half max: the split of ``tail_growth``."""
+    head_max = float(np.max(KE[: len(KE) // 2]))
+    return float(np.max(KE[len(KE) // 2:])) / head_max if head_max > 0 \
+        else float('inf')
+
+
+def _late_ratio(KE: np.ndarray) -> float:
+    """Max of the last quarter of the frames over the max before it."""
+    k = 3 * len(KE) // 4
+    before = float(np.max(KE[:k]))
+    return float(np.max(KE[k:])) / before if before > 0 else float('inf')
+
+
+def add_two_fluid_ke_gate(
+    score: dict,
+    diags: list[dict],
+    R0: float,
+    epsilon: float,
+    l: int,
+    gamma: float,
+    omega_two_fluid: float,
+    beta_two_fluid: float,
+) -> dict:
+    """Attach the recalibrated KE channels to a 2D oscillation score
+    (laneT, 2026-12; the rule that reads them is
+    :func:`tail_gate_two_fluid`).
+
+    The pinned ``tail_growth`` (second-half KE max over first-half KE
+    max) is left untouched.  It was gated at 1, which holds for a
+    decaying single-fluid KE; the KE of the two-fluid reference,
+    :func:`~._analytical.kinetic_energy_shape_two_fluid`, still rises
+    on the scored horizon.  New keys:
+
+    - ``tail_growth_two_fluid_ref``: the same half-split ratio of the
+      reference KE shape sampled at the frame times of this run.
+    - ``tail_deviation_two_fluid``: ``tail_growth /
+      tail_growth_two_fluid_ref - 1``.  0 is the reference's late-KE
+      ratio, negative is a KE that fades earlier than the reference,
+      positive one that grows later than it.
+    - ``ke_max_over_surface_energy``: ``max KE`` over the free energy of
+      the initial perturbation
+      (:func:`~._analytical.perturbation_surface_energy_2d`).  A run
+      started from rest cannot exceed 1; this is the scale the half-split
+      ratio cannot see (a KE pump with a flat noisy KE has an
+      unremarkable ratio at 1e4 times the available energy).
+    - ``ke_late_growth``, ``ke_late_growth_two_fluid_ref``: max KE of the
+      last quarter of the frames over the max before it, for the run and
+      for the reference shape.  Where the reference value is below 1
+      (the horizon reaches past the reference's KE maximum, as the 2x
+      endurance horizon does) a run at or above 1 is still setting new
+      KE maxima while the reference decays.
+
+    Mutates and returns *score*.
+    """
+    t = _as_arr(diags, 't')
+    KE = _as_arr(diags, 'KE')
+    ref = np.asarray(kinetic_energy_shape_two_fluid(
+        t, omega_two_fluid, beta_two_fluid), dtype=float)
+    E0 = float(perturbation_surface_energy_2d(R0, epsilon, l, gamma))
+    tail_ref = _half_ratio(ref)
+    score['tail_growth_two_fluid_ref'] = tail_ref
+    score['tail_deviation_two_fluid'] = _half_ratio(KE) / tail_ref - 1.0
+    score['ke_max_over_surface_energy'] = float(np.max(KE)) / E0
+    score['ke_late_growth'] = _late_ratio(KE)
+    score['ke_late_growth_two_fluid_ref'] = _late_ratio(ref)
+    score['surface_energy'] = E0
+    return score
+
+
+def tail_gate_two_fluid(score: dict, pin: dict) -> dict:
+    """Recalibrated tail gate of the 2D droplet (laneT, 2026-12): the
+    verdict of *score* against *pin*, both scored on the SAME horizon
+    with :func:`add_two_fluid_ke_gate`.
+
+    - ``energy_bound``: ``ke_max_over_surface_energy <= 1`` (physics, no
+      threshold to choose).
+    - ``tail``: ``|tail_deviation_two_fluid|`` at most the pin's (the
+      late-KE ratio is at least as close to the reference's).
+    - ``late_growth``: ``ke_late_growth < 1`` wherever the reference's
+      is (no new KE maximum in the last quarter once the reference
+      decays there).
+
+    The flip rule of the protocol (debugging_plan.md) asks for
+    ``passed`` on the scored horizon AND on the 2x horizon, next to a
+    better l2.
+    """
+    out = {
+        'energy_bound': score['ke_max_over_surface_energy'] <= 1.0,
+        'tail': (abs(score['tail_deviation_two_fluid'])
+                 <= abs(pin['tail_deviation_two_fluid'])),
+        'late_growth': (score['ke_late_growth_two_fluid_ref'] >= 1.0
+                        or score['ke_late_growth'] < 1.0),
+    }
+    out['passed'] = all(out.values())
+    return out
 
 
 def oscillation_score_3d(

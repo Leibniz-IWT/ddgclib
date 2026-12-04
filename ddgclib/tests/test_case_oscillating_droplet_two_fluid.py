@@ -12,7 +12,10 @@ single-fluid functions are exercised by ``test_case_oscillating_droplet``):
   limiting cases (inviscid, vanishing outer phase) and the pinned
   case-parameter root,
 - ``add_two_fluid_reference`` metric attachment (pinned fields
-  untouched).
+  untouched),
+- the recalibrated tail gate of laneT (2026-12):
+  ``kinetic_energy_shape_two_fluid``, ``perturbation_surface_energy_2d``,
+  ``add_two_fluid_ke_gate`` and ``tail_gate_two_fluid``.
 
 This file is deliberately separate from
 ``test_case_oscillating_droplet.py`` so the pinned floor battery
@@ -25,9 +28,12 @@ import unittest
 import numpy as np
 
 from cases_dynamic.oscillating_droplet.src._analytical import (
+    kinetic_energy_shape_two_fluid,
     lamb_damping_rate,
     lamb_damping_rate_two_fluid,
     mode_temporal_ivp,
+    mode_temporal_ivp_rate,
+    perturbation_surface_energy_2d,
     radius_perturbation,
     radius_perturbation_two_fluid,
     rayleigh_frequency,
@@ -223,6 +229,134 @@ class TestAddTwoFluidReference(unittest.TestCase):
         self.assertEqual(score['inputs_two_fluid']['beta'], beta_tf)
         # and the two references genuinely differ on this trajectory
         self.assertGreater(score['l2_error_normalized'], 1e-3)
+
+
+class TestTwoFluidKEGate(unittest.TestCase):
+    """laneT (2026-12): the tail gate recalibrated on the two-fluid KE
+    shape.  Reference values are analytical."""
+
+    OMEGA, BETA = 8.752846836064652, 6.8325509767081405   # case root
+    T_END = 5.0 / 43.75                                   # scored horizon
+    EPS = 0.05
+
+    def test_rate_is_the_derivative_in_all_regimes(self):
+        t = np.linspace(0.01, 0.3, 30)
+        h = 1e-6
+        for omega, beta in ((self.OMEGA, self.BETA), (12.9, 25.0),
+                            (10.0, 10.0)):
+            fd = (mode_temporal_ivp(t + h, omega, beta)
+                  - mode_temporal_ivp(t - h, omega, beta)) / (2 * h)
+            np.testing.assert_allclose(
+                mode_temporal_ivp_rate(t, omega, beta), fd,
+                rtol=1e-7, atol=1e-8)
+        self.assertEqual(float(mode_temporal_ivp_rate(0.0, 9.0, 7.0)), 0.0)
+
+    def test_reference_ke_peaks_after_the_scored_horizon(self):
+        w_d = math.sqrt(self.OMEGA ** 2 - self.BETA ** 2)
+        t_star = math.atan(w_d / self.BETA) / w_d
+        self.assertAlmostEqual(t_star, 0.1234, places=4)
+        self.assertGreater(t_star, self.T_END)
+        t = np.linspace(0.0, 0.3, 30001)
+        ke = kinetic_energy_shape_two_fluid(t, self.OMEGA, self.BETA)
+        self.assertAlmostEqual(float(t[int(np.argmax(ke))]), t_star, places=4)
+
+    def test_surface_energy_is_the_perimeter_excess(self):
+        # gamma * (perimeter - perimeter of the circle of the same area),
+        # by quadrature; the closed form is the leading order in epsilon
+        th = np.linspace(0.0, 2 * np.pi, 200001)
+        for eps in (0.05, 0.01):
+            R = R0 * (1 + eps * np.cos(L * th))
+            dR = -R0 * eps * L * np.sin(L * th)
+            f = np.sqrt(R ** 2 + dR ** 2)
+            g = 0.5 * R ** 2
+            dth = th[1] - th[0]
+            perim = float(np.sum(0.5 * (f[1:] + f[:-1])) * dth)
+            area = float(np.sum(0.5 * (g[1:] + g[:-1])) * dth)
+            exact = GAMMA * (perim - 2 * math.sqrt(math.pi * area))
+            self.assertAlmostEqual(
+                perturbation_surface_energy_2d(R0, eps, L, GAMMA) / exact,
+                1.0, delta=3 * eps ** 2)
+        self.assertAlmostEqual(
+            perturbation_surface_energy_2d(R0, 0.05, L, GAMMA),
+            5.890486225480862e-06, places=18)
+
+    def _diags(self, t, ke):
+        return [{'t': float(ti), 'r_apex': R0, 'theta_apex': 0.0,
+                 'R_max': R0, 'KE': float(k), 'total_mass': 1.0}
+                for ti, k in zip(t, ke)]
+
+    def _score(self, t, ke):
+        from cases_dynamic.oscillating_droplet.src._metrics import (
+            add_two_fluid_ke_gate, oscillation_score,
+        )
+        diags = self._diags(t, ke)
+        score = oscillation_score(diags, R0=R0, epsilon=self.EPS, l=L,
+                                  omega=12.909944487358056, beta=25.0)
+        pinned = dict(score)
+        score = add_two_fluid_ke_gate(
+            score, diags, R0=R0, epsilon=self.EPS, l=L, gamma=GAMMA,
+            omega_two_fluid=self.OMEGA, beta_two_fluid=self.BETA)
+        for k, v in pinned.items():           # the old channels stay
+            self.assertEqual(score[k], v, k)
+        return score
+
+    def test_channels_on_the_reference_and_on_a_pump(self):
+        from cases_dynamic.oscillating_droplet.src._metrics import (
+            tail_gate_two_fluid,
+        )
+        E0 = perturbation_surface_energy_2d(R0, self.EPS, L, GAMMA)
+        shape = lambda t: kinetic_energy_shape_two_fluid(   # noqa: E731
+            t, self.OMEGA, self.BETA)
+        # scored horizon: the reference itself fails the old gate (tail
+        # 1.68 > 1) and sits at deviation 0 of the new one
+        t1 = np.linspace(0.0, self.T_END, 201)
+        ref1 = self._score(t1, 1e-7 * shape(t1) / shape(t1).max())
+        # the shape rises over the whole horizon: last frame over the
+        # last frame of the first half
+        self.assertAlmostEqual(
+            ref1['tail_growth'], float(shape(t1[-1]) / shape(t1[99])),
+            places=12)
+        self.assertAlmostEqual(ref1['tail_growth'], 1.6782, places=4)
+        self.assertEqual(ref1['tail_growth_two_fluid_ref'],
+                         ref1['tail_growth'])
+        self.assertEqual(ref1['tail_deviation_two_fluid'], 0.0)
+        self.assertGreater(ref1['ke_late_growth_two_fluid_ref'], 1.0)
+        self.assertAlmostEqual(ref1['ke_max_over_surface_energy'],
+                               1e-7 / E0, places=12)
+        # an over-decaying KE (single-fluid like): passes the old gate,
+        # deviates from the reference
+        decay = self._score(t1, 1e-7 * t1 * np.exp(-t1 / 0.05))
+        self.assertLess(decay['tail_growth'], 1.0)
+        self.assertLess(decay['tail_deviation_two_fluid'], -0.4)
+        # the reference shape at 1e4 times the available energy: the
+        # ratio channels cannot see it, the energy bound does
+        pump = self._score(t1, 1e4 * E0 * shape(t1) / shape(t1).max())
+        self.assertEqual(pump['tail_deviation_two_fluid'], 0.0)
+        self.assertAlmostEqual(pump['ke_max_over_surface_energy'], 1e4,
+                               places=6)
+        v = tail_gate_two_fluid(pump, decay)
+        self.assertEqual((v['energy_bound'], v['tail'], v['passed']),
+                         (False, True, False))
+        v = tail_gate_two_fluid(ref1, decay)
+        self.assertTrue(v['passed'])
+        self.assertFalse(tail_gate_two_fluid(decay, ref1)['tail'])
+        # 2x horizon: the reference decays in the last quarter (0.863),
+        # a run that still sets new KE maxima there fails
+        t2 = np.linspace(0.0, 2 * self.T_END, 401)
+        ref2 = self._score(t2, 1e-7 * shape(t2) / shape(t2).max())
+        peak = float(shape(t2).max())            # at t* = 0.1234 s
+        self.assertAlmostEqual(ref2['tail_growth_two_fluid_ref'],
+                               peak / float(shape(t2[199])), places=12)
+        self.assertAlmostEqual(ref2['tail_growth_two_fluid_ref'], 1.0076,
+                               places=4)
+        self.assertAlmostEqual(ref2['ke_late_growth'],
+                               float(shape(t2[300])) / peak, places=12)
+        self.assertAlmostEqual(ref2['ke_late_growth'], 0.8634, places=4)
+        grow = self._score(t2, 1e-7 * (0.2 + t2 / t2[-1]))
+        v = tail_gate_two_fluid(grow, ref2)
+        self.assertEqual((v['energy_bound'], v['late_growth'], v['passed']),
+                         (True, False, False))
+        self.assertTrue(tail_gate_two_fluid(ref2, ref2)['passed'])
 
 
 if __name__ == '__main__':

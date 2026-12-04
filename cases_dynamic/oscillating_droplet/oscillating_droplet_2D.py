@@ -16,6 +16,10 @@ Usage
         --box-shift evict    # A/B: the lossy pre-laneB outer mesh (6 of
                              # 145 outer vertices missing); writes
                              # suffixed artifacts (score_evict.json, ...)
+    python cases_dynamic/oscillating_droplet/oscillating_droplet_2D.py \
+        --horizon 2          # endurance run of the tail gate (laneT): the
+                             # same frames continued to 2 t_end; writes
+                             # suffixed artifacts (score_h2.json, ...)
 """
 import argparse
 import os
@@ -45,6 +49,7 @@ from cases_dynamic.oscillating_droplet.src._plot_helpers import (
 )
 from cases_dynamic.oscillating_droplet.src._metrics import (
     oscillation_score, save_score, add_two_fluid_reference,
+    add_two_fluid_ke_gate,
 )
 from ddgclib.data import StateHistory
 from ddgclib.methods import PRESETS, record_methods
@@ -59,7 +64,8 @@ _SNAPSHOTS = os.path.join(_RESULTS, 'snapshots')
 # (ddgclib.methods.PRESETS; every axis of each preset is documented in
 # METHODS.md at the repo root).
 _POLICY_PRESETS = {
-    'delaunay_remap': 'oscillating_droplet_2D',
+    'delaunay_remap': 'oscillating_droplet_2D',      # cadence 2 since laneT
+    'delaunay_remap_p1': 'oscillating_droplet_2D_projection1',
     'dual_only': 'oscillating_droplet_2D_dual_only',
     'delaunay': 'oscillating_droplet_2D_bare_delaunay',
     'delaunay_remap_p2': 'oscillating_droplet_2D_projection2',
@@ -67,10 +73,13 @@ _POLICY_PRESETS = {
 }
 
 
-def main(box_shift: str = 'move_all', methods=None):
+def main(box_shift: str = 'move_all', methods=None, horizon: int = 1):
     """*methods*: an A/B arm (``preset.replace(...)``, laneD
     ``diagnose_lane_d_arms.py``); ``None`` = the preset of
-    ``retopo_policy_2d``.  An arm is recorded as policy ``'arm'``."""
+    ``retopo_policy_2d``.  An arm is recorded as policy ``'arm'``.
+    *horizon*: the run continues to ``horizon * t_end`` with the frame
+    cadence of the standard run (laneT: 2 = the endurance horizon of the
+    tail gate; its score is not comparable with a standard pin)."""
     dim = 2
     policy = retopo_policy_2d if methods is None else 'arm'
     print("=" * 60)
@@ -81,6 +90,8 @@ def main(box_shift: str = 'move_all', methods=None):
     # lossy loop every number before laneB was produced on).  Non-default
     # arms write suffixed artifacts so an A/B never clobbers the baseline.
     suffix = '' if box_shift == 'move_all' else f'_{box_shift}'
+    if horizon != 1:
+        suffix += f'_h{horizon}'
     snapshots_dir = _SNAPSHOTS + suffix
 
     # -- Solver methods (single source of truth for every method switch) --
@@ -135,6 +146,9 @@ def main(box_shift: str = 'move_all', methods=None):
     t_end = min(t_end_2d, 5.0 / beta if beta > 0 else 0.01)
     n_steps = int(t_end / dt) + 1
     record_every = max(1, n_steps // 200)
+    if horizon != 1:        # the standard run's frames, continued
+        t_end = horizon * t_end
+        n_steps = int(t_end / dt) + 1
     print(f"dt={dt:.2e}, n_steps={n_steps}, t_end={t_end:.4f}")
 
     # -- Recording --
@@ -210,6 +224,14 @@ def main(box_shift: str = 'move_all', methods=None):
         omega_two_fluid=omega_tf, beta_two_fluid=beta_tf,
         beta_energy=beta_tf_energy,
     )
+    # Recalibrated KE channels (laneT): the late-KE ratio against the
+    # two-fluid KE shape on the same frames, KE max against the free
+    # energy of the perturbation.  The pinned tail_growth stays.
+    score = add_two_fluid_ke_gate(
+        score, diag_list, R0=R0, epsilon=epsilon, l=l, gamma=gamma,
+        omega_two_fluid=omega_tf, beta_two_fluid=beta_tf,
+    )
+    score['horizon'] = horizon
     # Setup choices the score depends on (laneB; baseline diffs ignore
     # non-numeric keys).
     score['refinement_outer'] = n_refine_outer
@@ -223,7 +245,7 @@ def main(box_shift: str = 'move_all', methods=None):
     record_methods(
         os.path.join(_RESULTS, f'methods{suffix}.json'), methods, HC,
         extra={'retopo_policy': policy, 'dt': dt,
-               'n_steps': n_steps, 't_end': t_end,
+               'n_steps': n_steps, 't_end': t_end, 'horizon': horizon,
                'refinement_outer': n_refine_outer,
                'refinement_droplet': n_refine_droplet,
                'box_shift': params['box_shift'],
@@ -251,6 +273,13 @@ def main(box_shift: str = 'move_all', methods=None):
           f"{score['l2_error_normalized_two_fluid']:.4e}")
     print(f"  linf_error_norm_two_fluid= "
           f"{score['linf_error_normalized_two_fluid']:.4e}")
+    print(f"  tail_deviation_two_fluid = "
+          f"{score['tail_deviation_two_fluid']:+.4e} (reference tail "
+          f"{score['tail_growth_two_fluid_ref']:.4f})")
+    print(f"  ke_max_over_surface_energy = "
+          f"{score['ke_max_over_surface_energy']:.4e}")
+    print(f"  ke_late_growth           = {score['ke_late_growth']:.4e} "
+          f"(reference {score['ke_late_growth_two_fluid_ref']:.4f})")
 
     # -- Static plots --
     try:
@@ -316,4 +345,10 @@ if __name__ == '__main__':
         help="Outer box shift of droplet_in_box_2d (laneB): 'move_all' "
              "keeps every outer vertex (default); 'evict' is the lossy "
              "pre-laneB mesh, written to suffixed artifacts")
-    main(box_shift=parser.parse_args().box_shift)
+    parser.add_argument(
+        '--horizon', type=int, default=1,
+        help="Run to horizon * t_end with the standard frame cadence "
+             "(laneT: 2 = endurance horizon of the tail gate), written to "
+             "suffixed artifacts")
+    args = parser.parse_args()
+    main(box_shift=args.box_shift, horizon=args.horizon)

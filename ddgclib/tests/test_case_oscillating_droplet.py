@@ -309,6 +309,130 @@ class TestOscillationBaseline3D(unittest.TestCase):
 
 
 @pytest.mark.slow
+class TestOscillationBaseline2D(unittest.TestCase):
+    """The full 2D runner (refinement 3/3, 1839 steps) against its
+    baselines (laneT, 2026-12-04; about 2.5 min each, 4.5 min for the
+    2x horizon).
+
+    ``baseline_oscillation.json`` is the default preset
+    ``oscillating_droplet_2D`` (delaunay + conservative remap,
+    ``projection_every=2`` since laneT), pinned on the workstation
+    (Ryzen 9 7950X): l2 0.03884136316899254 / l2_two_fluid
+    0.023062128950394195 / tail 1.3936743069474324 /
+    tail_deviation_two_fluid -0.16957795866577374.
+    ``baseline_oscillation_projection1.json`` is the pin of the previous
+    default (projection every step, preset
+    ``oscillating_droplet_2D_projection1``, policy
+    ``delaunay_remap_p1``; laneB, the dev PC): l2 0.17439096487276182 /
+    tail 0.9998871416222597; the workstation gives 0.17439096487275688 /
+    0.9998871416222583.  ``RTOL`` as in :class:`TestOscillationBaseline3D`.
+
+    ``test_default_endurance_2x`` is the endurance half of the
+    recalibrated tail gate (``src/_metrics.py:tail_gate_two_fluid``):
+    on 2 t_end the reference KE has passed its maximum (t* = 0.1234 s),
+    and the run must stay under the energy bound, set no new KE maximum
+    in the last quarter and keep its late-KE ratio closer to the
+    reference's than the previous default did there (measured -0.00738
+    against -0.29872)."""
+
+    RTOL = 1e-7
+    KEYS = ('l2_error_normalized', 'tail_growth', 'linf_error_normalized',
+            'l2_error_normalized_two_fluid', 'summary')
+
+    def _run(self, policy=None, horizon=1):
+        import argparse
+        import json
+        import os
+        import tempfile
+        import warnings
+        from cases_dynamic.oscillating_droplet import (
+            diagnose_box_shift, oscillating_droplet_2D,
+        )
+        default_policy = oscillating_droplet_2D.retopo_policy_2d
+        tag = ('oscillating_droplet_2D_move_all'
+               + (f'_{policy}' if policy else '')
+               + (f'_h{horizon}' if horizon != 1 else ''))
+        sfx = f'_h{horizon}' if horizon != 1 else ''
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter('ignore')
+                    diagnose_box_shift.cmd_fullrun(argparse.Namespace(
+                        runner='2d', box_shift='move_all', policy=policy,
+                        horizon=horizon, out=tmp, no_anim=True))
+            finally:        # cmd_fullrun sets the module's policy string
+                oscillating_droplet_2D.retopo_policy_2d = default_policy
+            with open(os.path.join(tmp, tag, 'results',
+                                   f'score{sfx}.json')) as f:
+                return json.load(f)
+
+    def _check(self, policy, baseline_name):
+        import json
+        import os
+        from cases_dynamic.oscillating_droplet import oscillating_droplet_2D
+        from ddgclib.methods import AXES
+        with open(os.path.join(os.path.dirname(oscillating_droplet_2D.__file__),
+                               'baselines', baseline_name)) as f:
+            base = json.load(f)
+        score = self._run(policy)
+
+        def config(m):
+            return {k: m.get(k, AXES[k].default if k in AXES else None)
+                    for k in set(score['methods']) | set(base['methods'])
+                    if k not in ('label', 'notes')}
+        self.assertEqual(config(score['methods']), config(base['methods']))
+        self.assertEqual(score['n_frames'], base['n_frames'])
+        for key in self.KEYS:
+            self.assertAlmostEqual(score[key] / base[key], 1.0,
+                                   delta=self.RTOL, msg=key)
+        self.assertLess(score['mass_drift'], 1e-12)
+        return score, base
+
+    def test_default_projection_every_2(self):
+        score, base = self._check(None, 'baseline_oscillation.json')
+        self.assertEqual(score['methods']['projection_every'], 2)
+        for key in ('tail_deviation_two_fluid',
+                    'ke_max_over_surface_energy', 'ke_late_growth'):
+            self.assertAlmostEqual(score[key] / base[key], 1.0,
+                                   delta=self.RTOL, msg=key)
+        self.assertLess(score['ke_max_over_surface_energy'], 1.0)
+
+    def test_previous_default_every_step(self):
+        score, _ = self._check('delaunay_remap_p1',
+                               'baseline_oscillation_projection1.json')
+        self.assertEqual(score['methods']['projection_every'], 1)
+        # its late-KE ratio against the two-fluid reference (the number
+        # the flip rule compares the default's -0.16958 with)
+        self.assertAlmostEqual(score['tail_deviation_two_fluid'],
+                               -0.4042163817538761, delta=1e-7)
+
+    def test_default_endurance_2x(self):
+        score = self._run(horizon=2)
+        self.assertEqual(score['horizon'], 2)
+        self.assertEqual(score['n_frames'], 411)
+        # reference: tail 1.00769, late growth 0.86148 on these frames
+        self.assertAlmostEqual(score['tail_growth_two_fluid_ref'],
+                               1.0076879105954162, delta=1e-9)
+        self.assertLess(score['ke_late_growth_two_fluid_ref'], 1.0)
+        self.assertLess(score['ke_max_over_surface_energy'], 1.0)
+        self.assertLess(score['ke_late_growth'], 1.0)
+        self.assertLess(abs(score['tail_deviation_two_fluid']),
+                        0.2987)     # the previous default on 2x: -0.298722
+        # the deviation is a difference of two ratios near 1: 1e-4
+        self.assertAlmostEqual(score['tail_deviation_two_fluid']
+                               / -0.007377942315627828, 1.0, delta=1e-4)
+        for key, pin in (
+                ('tail_growth', 1.0002532473188877),
+                ('ke_late_growth', 0.8541609779080798),
+                ('ke_max_over_surface_energy', 0.19437513153900363),
+                ('l2_error_normalized', 0.0707789584057449),
+                ('l2_error_normalized_two_fluid', 0.019055513134894512)):
+            self.assertAlmostEqual(score[key] / pin, 1.0, delta=self.RTOL,
+                                   msg=key)
+        self.assertLess(score['mass_drift'], 1e-12)
+
+
+@pytest.mark.slow
 class TestStaticDroplet2DRetopologyFloor(unittest.TestCase):
     """Tier 2B 2D long-run regression — pins the static-droplet
     interface |F| floor under repeated retopology.
@@ -767,6 +891,32 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
     thresholds below catch that class of regression by >25x.  Update
     the pins ONLY if a change legitimately improves the metrics
     (document old -> new).
+
+    laneT (2026-12-04): the default preset ``oscillating_droplet_2D``
+    carries ``projection_every=2`` since (adopted on the pinned
+    refinement 3/3 under the tail gate recalibrated on the two-fluid
+    reference).  The pins above belong to the previous default, the
+    projection applied every step, and stay on it unchanged under its
+    name ``oscillating_droplet_2D_projection1``
+    (``test_shortened_run_metrics``).  The new default has its own pins
+    (``test_shortened_run_metrics_default``), measured on this fixture:
+
+        l2_error_normalized           = 0.15304577901840444
+        l2_error_normalized_two_fluid = 0.1415077244872812
+        tail_growth                   = 0.998711791607393
+        tail_deviation_two_fluid      = -0.3997918391146644
+        ke_max_over_surface_energy    = 0.209943386244957
+        mass_drift                    = 5.0e-15
+
+    On THIS coarse mesh the new default is worse in l2 than the
+    previous one (0.153 against 0.0546): the coarse droplet under-decays
+    (quarter-horizon mean errors +0.025, +0.104, +0.185, +0.216 of
+    eps R0), which the over-decay of the every-step projection cancels
+    (+0.025, +0.078, +0.053, -0.030).  At refinement 3/3 and 4/4 the
+    order is reversed (0.0388 against 0.1744, 0.0333 against 0.2660);
+    see docs_temp/debug_session/laneT-tail-gate-two-fluid.md.  The bare
+    per-step Delaunay control scores ke_max_over_surface_energy 3.2e4
+    and tail deviation +0.583 here.
     """
 
     # measured 0.05451425932968201 + ~10% headroom
@@ -776,17 +926,27 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
     # tail_growth > 1 means KE growth in the second half)
     TAIL_MAX = 1.004
     REFINE = 2
+    # laneT, the default (projection_every=2): measured
+    # 0.15304577901840444 + ~10% headroom
+    L2_MAX_DEFAULT = 0.1680
+    # |tail_deviation_two_fluid| of the previous default on this fixture
+    # (measured -0.4366874884988047); the default measures -0.39979
+    TAIL_DEV_MAX_DEFAULT = 0.4367
 
-    def test_shortened_run_metrics(self):
+    @classmethod
+    def _score(cls, methods) -> dict:
+        """The mirror run of *methods*, scored like the runner (the
+        pinned score plus the two-fluid channels of lanes C and T)."""
         from cases_dynamic.oscillating_droplet.src._params import (
             R0, epsilon, l, rho_d, rho_o, mu_d, mu_o, gamma, K_d, K_o,
             L_domain, t_end_2d,
         )
         from cases_dynamic.oscillating_droplet.src._analytical import (
-            rayleigh_frequency, lamb_damping_rate,
+            rayleigh_frequency, lamb_damping_rate, two_fluid_omega_beta_2d,
         )
         from cases_dynamic.oscillating_droplet.src._metrics import (
-            oscillation_score,
+            oscillation_score, add_two_fluid_reference,
+            add_two_fluid_ke_gate,
         )
 
         dim = 2
@@ -794,16 +954,13 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
                                    rho_outer=rho_o)
         beta = lamb_damping_rate(l, mu_d, rho_d, R0, dim=dim)
 
-        # The production default 'delaunay_remap' policy is this preset
-        # (METHODS.md); the runner uses the same object.
-        methods = PRESETS['oscillating_droplet_2D']
         HC, bV, mps, bc_set, dudt_fn, _retopo_fn, params = \
             setup_oscillating_droplet(
                 dim=dim, R0=R0, epsilon=epsilon, l=l,
                 rho_d=rho_d, rho_o=rho_o, mu_d=mu_d, mu_o=mu_o,
                 gamma=gamma, K_d=K_d, K_o=K_o, L_domain=L_domain,
-                refinement_outer=self.REFINE,
-                refinement_droplet=self.REFINE,
+                refinement_outer=cls.REFINE,
+                refinement_droplet=cls.REFINE,
                 split_method=methods.split_method,
                 redistribute_mass=methods.redistribute_mass,
             )
@@ -843,6 +1000,20 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
         score = oscillation_score(
             diag_list, R0=R0, epsilon=epsilon, l=l, omega=omega, beta=beta,
         )
+        omega_tf, beta_tf = two_fluid_omega_beta_2d(
+            l, gamma, mu_d, rho_d, R0, mu_outer=mu_o, rho_outer=rho_o)
+        add_two_fluid_reference(
+            score, diag_list, R0=R0, epsilon=epsilon, l=l,
+            omega_two_fluid=omega_tf, beta_two_fluid=beta_tf)
+        return add_two_fluid_ke_gate(
+            score, diag_list, R0=R0, epsilon=epsilon, l=l, gamma=gamma,
+            omega_two_fluid=omega_tf, beta_two_fluid=beta_tf)
+
+    def test_shortened_run_metrics(self):
+        # The production default 'delaunay_remap' policy until laneT
+        # (2026-12-04) is this preset (METHODS.md): the conservative
+        # remap with the projection applied every step.
+        score = self._score(PRESETS['oscillating_droplet_2D_projection1'])
 
         self.assertTrue(np.isfinite(score['l2_error_normalized']))
         self.assertLess(
@@ -857,6 +1028,20 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
                  f"{self.TAIL_MAX} (measured 0.9130550 post-lane-5; "
                  "per-step-Delaunay regression scores 2.11 here)."),
         )
+        self.assertLess(score['mass_drift'], 1e-10)
+
+    def test_shortened_run_metrics_default(self):
+        """The default since laneT (remap + ``projection_every=2``)
+        under the recalibrated gate: l2, the energy bound (no pump) and
+        the late-KE ratio at least as close to the two-fluid reference
+        as the previous default's."""
+        score = self._score(PRESETS['oscillating_droplet_2D'])
+        self.assertLess(score['l2_error_normalized'], self.L2_MAX_DEFAULT)
+        self.assertLess(score['l2_error_normalized_two_fluid'],
+                        self.L2_MAX_DEFAULT)
+        self.assertLess(score['ke_max_over_surface_energy'], 1.0)
+        self.assertLess(abs(score['tail_deviation_two_fluid']),
+                        self.TAIL_DEV_MAX_DEFAULT)
         self.assertLess(score['mass_drift'], 1e-10)
 
 
@@ -875,7 +1060,9 @@ class TestConservativeRetopoRemap2D(unittest.TestCase):
     docs_temp/debug_session/laneD-conservative-retopo-remap.md.
     """
 
-    METHODS = PRESETS['oscillating_droplet_2D']   # delaunay + conservative remap
+    # delaunay + conservative remap, projection every step (the default
+    # until laneT 2026-12-04; the numbers below were measured on it)
+    METHODS = PRESETS['oscillating_droplet_2D_projection1']
 
     @classmethod
     def _build(cls):
@@ -980,7 +1167,14 @@ class TestDelaunayRemapEndurance2D(unittest.TestCase):
     """
 
     def test_remap_endurance_200_steps(self):
-        methods = PRESETS['oscillating_droplet_2D']
+        # the default (projection_every=2 since laneT) and the previous
+        # default (every step)
+        for name in ('oscillating_droplet_2D',
+                     'oscillating_droplet_2D_projection1'):
+            with self.subTest(preset=name):
+                self._endurance(PRESETS[name])
+
+    def _endurance(self, methods):
         HC, bV, mps, bc_set, dudt_fn, _retopo_fn, params = \
             setup_oscillating_droplet(
                 dim=2, R0=0.01, epsilon=0.05, l=2,

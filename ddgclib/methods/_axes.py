@@ -689,9 +689,17 @@ _AXES: list[MethodAxis] = [
                  'pressure snapshot', 'validated',
                  'ddgclib/dynamic_integrators/_integrators_dynamic.py:_retopologize_multiphase',
                  'all pins; attributed cause of the 2D over-decay (laneH) and '
-                 'half the 3D bump (laneG)'),
+                 'half the 3D bump (laneG). laneT 2026-12-04: no longer the '
+                 '2D droplet default (preset oscillating_droplet_2D_projection1 '
+                 'keeps it, pinned). Its l2 on the 2D droplet GROWS under '
+                 'refinement: 0.05462 / 0.17439 / 0.26601 at 2/2, 3/3, 4/4 '
+                 '(l2_two_fluid 0.03881 / 0.18420 / 0.27734; last-quarter '
+                 'mean error -0.030 / -0.284 / -0.406 of eps R0), and its '
+                 'late-KE ratio is 0.60 of the two-fluid reference\'s '
+                 '(tail_deviation_two_fluid -0.404). Still the default of '
+                 'every other multiphase preset and of 3D'),
             _opt('N>1', 'Project every N-th call; off-cadence remap snapshots '
-                 'are strain-advanced (evolve_snapshot_local_strain)', 'opt-in',
+                 'are strain-advanced (evolve_snapshot_local_strain)', 'validated',
                  'ddgclib/operators/mass_redistribution.py:evolve_snapshot_local_strain',
                  'laneH: delaunay+remap N=2 gives l2 0.03796 (-78%) and matches '
                  'the two-fluid reference to ~2%; tail gate uncalibrated; '
@@ -722,7 +730,30 @@ _AXES: list[MethodAxis] = [
                  'means +0.064, +0.105, +0.022, -0.092): the best 3D l2 '
                  'measured, but the KE tail ratio is 3.4 times the pin\'s, '
                  'so it fails the flip rule and is NOT adopted (no 3D '
-                 'two-fluid reference exists to judge that tail against)',
+                 'two-fluid reference exists to judge that tail against). '
+                 'laneT 2026-12-04: N=2 ADOPTED as the 2D droplet default '
+                 '(preset oscillating_droplet_2D; 2D only, the 3D preset '
+                 'stays at 1) under the tail gate recalibrated on the '
+                 'two-fluid KE shape (src/_metrics.py:tail_gate_two_fluid; '
+                 'debugging_plan.md protocol rule 5). Refinement 3/3, '
+                 'delaunay + remap, against N=1: l2 0.03884136316899254 '
+                 'against 0.17439096487275688, l2_two_fluid 0.02306 against '
+                 '0.18420, tail deviation from the reference -0.16958 '
+                 'against -0.40422, KE max / surface energy 0.194 (bound 1; '
+                 'the bare-Delaunay pump 6.9e3). 2x horizon: tail deviation '
+                 '-0.00738 (N=1 -0.29872), late growth 0.854 (reference '
+                 '0.861), l2_two_fluid 0.01906 (N=1 0.24814). Neighbours at '
+                 '3/3: N=3 0.04106 / dev -0.17635, N=5 0.04221 / -0.17974; '
+                 'dual_only N=2 / 3 / 5 0.02875 / 0.03002 / 0.03048, dev '
+                 '-0.19206 / -0.18816 / -0.18212; all pass on both horizons. '
+                 'Refinement (delaunay + remap, N=2 against N=1): 2/2 l2 '
+                 '0.15305 against 0.05462 (WORSE: the coarse mesh '
+                 'under-decays, last-quarter mean error +0.216, which the '
+                 'N=1 over-decay cancels, -0.030); 4/4 0.03326 against '
+                 '0.26601 (N=3 0.03174, N=5 0.03088; last quarter -0.062 '
+                 'against -0.406), 2x at 4/4 l2_two_fluid 0.08179 against '
+                 '0.35573. The N=2 error moves from under- to over-decay '
+                 'with refinement and is not shown converged',
                  phases='multi'),
         ),
     ),

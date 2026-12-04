@@ -47,6 +47,27 @@ python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 2 --a
 python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 3 --arm pij_simplex --out <dir>                     # on the default shape (lane E)
 python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 3 --arm pij_simplex --perturbation cos --out <dir>  # as lane D measured it
 python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py table --out <dir>
+
+# 2D default and tail gate (lane T, 2026-12-04).  The 2D runner projects the
+# pressure every SECOND step (preset oscillating_droplet_2D: delaunay +
+# conservative remap, projection_every=2; baselines/baseline_oscillation.json,
+# l2 0.03884, l2 against the two-fluid reference 0.02306).  The default until
+# then, the projection every step (l2 0.17439,
+# baselines/baseline_oscillation_projection1.json), is the preset
+# oscillating_droplet_2D_projection1, policy string delaunay_remap_p1.
+# score.json carries the recalibrated KE channels next to the old tail_growth:
+# tail_deviation_two_fluid (late-KE ratio against the two-fluid KE shape on the
+# same frames), ke_max_over_surface_energy (bound 1), ke_late_growth.
+# --horizon 2 continues the same frames to 2 t_end (endurance half of the
+# gate; suffixed artifacts score_h2.json, ...).  The 2D arms of
+# diagnose_lane_d_arms.py are replace keywords on the PREVIOUS default (arm
+# base = every step, arm p2 = the default); diagnose_lane_t_gate.py prints the
+# gate table and the flip verdicts from their scores.
+python cases_dynamic/oscillating_droplet/oscillating_droplet_2D.py --horizon 2
+python cases_dynamic/oscillating_droplet/diagnose_box_shift.py fullrun --runner 2d --policy delaunay_remap_p1 --out <dir> --no-anim
+python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 2 --arm p2 --horizon 2 --out <dir>
+python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 2 --arm p2 --refine 4 --out <dir>
+python cases_dynamic/oscillating_droplet/diagnose_lane_t_gate.py table --out <dir> [--refine 4]
 ```
 
 ## Outputs

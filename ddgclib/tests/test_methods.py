@@ -220,7 +220,8 @@ class TestValidation:
 
     def test_status_lookup(self):
         m = PRESETS['oscillating_droplet_2D_projection2']
-        assert m.status_of('projection_every') == 'opt-in'
+        # the 2D droplet default carries it since laneT (2026-12-04)
+        assert m.status_of('projection_every') == 'validated'
         assert m.status_of('remap') == 'validated'
         assert PRESETS['oscillating_droplet_2D_bare_delaunay'].status_of(
             'connectivity') == 'validated'
@@ -490,7 +491,10 @@ class TestMultiphaseBuilders:
             m.dudt_fn(object())
 
     @pytest.mark.parametrize('preset, runner_extra', [
-        ('oscillating_droplet_2D', {'retopo_remap': 'conservative'}),
+        ('oscillating_droplet_2D',      # projection_every=2 since laneT
+         {'retopo_remap': 'conservative', 'projection_every': 2}),
+        ('oscillating_droplet_2D_projection1',
+         {'retopo_remap': 'conservative'}),
         ('oscillating_droplet_2D_dual_only', {'skip_triangulation': True}),
         ('oscillating_droplet_2D_bare_delaunay', {}),
         ('oscillating_droplet_2D_projection2',
@@ -610,7 +614,8 @@ class TestMultiphaseBuilders:
                         HC, bV, dudt_fn, dt=dt, n_steps=8, dim=2,
                         bc_set=bc_set,
                         retopologize_fn=partial(retopo_fn,
-                                                retopo_remap='conservative'),
+                                                retopo_remap='conservative',
+                                                projection_every=2),
                         remesh_mode=params['remesh_mode'],
                         remesh_kwargs=params['remesh_kwargs'],
                     )

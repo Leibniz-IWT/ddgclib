@@ -65,7 +65,12 @@ from cases_dynamic.oscillating_droplet.src._setup import (  # noqa: E402
 )
 from ddgclib.methods import PRESETS  # noqa: E402
 
-BASE = {2: 'oscillating_droplet_2D', 3: 'oscillating_droplet_3D'}
+# laneT (2026-12-04) made projection_every=2 the 2D default.  The 2D
+# arms stay replace keywords on the preset laneD and laneT measured
+# against, the default until then (projection every step), so that every
+# number of both lane logs is reproduced by the same command; the arm
+# 'p2' IS the new default 'oscillating_droplet_2D'.
+BASE = {2: 'oscillating_droplet_2D_projection1', 3: 'oscillating_droplet_3D'}
 RUNNER = {2: 'oscillating_droplet_2D', 3: 'oscillating_droplet_3D'}
 REFINE = {2: (n_refine_outer, n_refine_droplet), 3: (2, 2)}
 MERGE_FRAC = 0.1
@@ -82,6 +87,7 @@ ARMS: dict[int, dict[str, dict]] = {
         'dual_only': dict(connectivity='dual_only', remap=None),
         'bare': dict(remap=None),
         'p2': dict(projection_every=2),
+        'p3': dict(projection_every=3),         # laneT neighbour
         'p5': dict(projection_every=5),
         # single axes
         'membership': dict(frozen_set='membership'),
@@ -103,6 +109,8 @@ ARMS: dict[int, dict[str, dict]] = {
         # combinations (chosen from the single-axis results)
         'p2_dual_only': dict(connectivity='dual_only', remap=None,
                              projection_every=2),
+        'p3_dual_only': dict(connectivity='dual_only', remap=None,
+                             projection_every=3),      # laneT neighbour
         'p5_dual_only': dict(connectivity='dual_only', remap=None,
                              projection_every=5),
     },
@@ -200,7 +208,8 @@ def _quarter_means(err) -> list[float]:
 
 
 def run_arm(dim: int, arm: str, out_root: str,
-            perturbation: str | None = None) -> dict:
+            perturbation: str | None = None, horizon: int = 1,
+            refine: int | None = None) -> dict:
     from cases_dynamic.oscillating_droplet.src._analytical import (
         max_radius_envelope, radius_perturbation,
         radius_perturbation_two_fluid,
@@ -212,7 +221,13 @@ def run_arm(dim: int, arm: str, out_root: str,
         f'cases_dynamic.oscillating_droplet.{RUNNER[dim]}')
     setup_kw = arm_setup(dim, arm, perturbation)
     out = os.path.join(out_root, f'{dim}d_{arm}'
-                       + (f'_{perturbation}' if perturbation else ''))
+                       + (f'_{perturbation}' if perturbation else '')
+                       + (f'_r{refine}' if refine else '')
+                       + (f'_h{horizon}' if horizon != 1 else ''))
+    if refine:              # laneT: 2D refinement study (outer = droplet)
+        mod.n_refine_outer = mod.n_refine_droplet = refine
+    if horizon != 1:        # laneT: 2D endurance horizon of the tail gate
+        setup_kw['horizon'] = horizon
     mod._FIG = os.path.join(out, 'fig')
     mod._RESULTS = os.path.join(out, 'results')
     mod._SNAPSHOTS = os.path.join(mod._RESULTS, 'snapshots')
@@ -268,6 +283,8 @@ def run_arm(dim: int, arm: str, out_root: str,
     # the runner suffixes the artifacts of a non-default shape
     shape = setup_kw.get('perturbation', perturbation_3d)
     suffix = '' if dim == 2 or shape == perturbation_3d else f'_{shape}'
+    if horizon != 1:
+        suffix += f'_h{horizon}'
     with open(os.path.join(mod._RESULTS, f'score{suffix}.json')) as f:
         score = json.load(f)
     diags = seen['diags']
@@ -280,6 +297,8 @@ def run_arm(dim: int, arm: str, out_root: str,
     doc = {
         'dim': dim, 'arm': arm, 'base_preset': BASE[dim],
         'setup': ({} if dim == 2 else {'perturbation': shape}),
+        'horizon': horizon,
+        'refinement': (list(REFINE[dim]) if not refine else [refine, refine]),
         'replace': {k: v for k, v in methods.to_dict().items()
                     if k not in ('label', 'notes')
                     and v != PRESETS[BASE[dim]].to_dict()[k]},
@@ -403,6 +422,13 @@ if __name__ == '__main__':
     ap.add_argument('--perturbation', choices=('cos', 'legendre'),
                     help="3D: initial shape of the arm (default: the arm's "
                          "own, else perturbation_3d of src/_params.py)")
+    ap.add_argument('--horizon', type=int, default=1,
+                    help='2D run: horizon * t_end with the standard frame '
+                         'cadence (laneT), written to DIR/2d_<arm>_h<N>/')
+    ap.add_argument('--refine', type=int, default=None,
+                    help='2D run: outer and droplet refinement (laneT; '
+                         'default the pinned 3/3), written to '
+                         'DIR/2d_<arm>_r<N>/')
     a = ap.parse_args()
     if a.task == 'list':
         for dim in (2, 3):
@@ -419,8 +445,10 @@ if __name__ == '__main__':
     if a.perturbation and a.dim != 3:
         ap.error('--perturbation applies to --dim 3')
     os.makedirs(a.out, exist_ok=True)
+    if (a.horizon != 1 or a.refine) and (a.dim != 2 or a.task != 'run'):
+        ap.error('--horizon and --refine apply to run --dim 2')
     if a.task == 'run':
-        run_arm(a.dim, a.arm, a.out, a.perturbation)
+        run_arm(a.dim, a.arm, a.out, a.perturbation, a.horizon, a.refine)
     else:
         doc = run_iface(a.dim, a.arm, a.n_steps, a.perturbation)
         path = os.path.join(

@@ -140,10 +140,14 @@ K_o = rho_o * c_s**2             # bulk modulus (outer)
 # Policy strings map to solver-method presets in ddgclib.methods.PRESETS
 # (oscillating_droplet_2D.py:_POLICY_PRESETS); every method axis of each
 # preset, its status and evidence are tabulated in METHODS.md:
-#   'delaunay_remap'    -> 'oscillating_droplet_2D'              (default)
+#   'delaunay_remap'    -> 'oscillating_droplet_2D'              (default;
+#                          projection_every=2 since laneT 2026-12-04)
+#   'delaunay_remap_p1' -> 'oscillating_droplet_2D_projection1'  (the default
+#                          until laneT: projection every step)
 #   'dual_only'         -> 'oscillating_droplet_2D_dual_only'
 #   'delaunay'          -> 'oscillating_droplet_2D_bare_delaunay' (measured worse)
-#   'delaunay_remap_p2' -> 'oscillating_droplet_2D_projection2'  (laneH opt-in)
+#   'delaunay_remap_p2' -> 'oscillating_droplet_2D_projection2'  (laneH opt-in;
+#                          the same axes as the default since laneT)
 #   'dual_only_p2'      -> 'oscillating_droplet_2D_dual_only_projection2'
 #                          (laneD 2026-12 opt-in: l2 0.02875, two-fluid l2
 #                          0.01226, tail 1.356; fails the flip rule on tail)
@@ -155,6 +159,30 @@ K_o = rho_o * c_s**2             # bulk modulus (outer)
 # decision in 2D: the KE shape of the two-fluid reference has tail 1.6783
 # on this horizon (the pin 0.99989 correlates with it at 0.597, the
 # projection arms at 0.985 to 0.990).
+#
+# DEFAULT PRESET CHANGED 2026-12-04 (laneT, the owner's decision to
+# recalibrate the gate; docs_temp/debug_session/laneT-tail-gate-two-fluid.md):
+# the policy string stays 'delaunay_remap', its preset
+# 'oscillating_droplet_2D' carries projection_every=2.  The tail gate is
+# recalibrated on the two-fluid KE shape (src/_metrics.py:
+# add_two_fluid_ke_gate, tail_gate_two_fluid; debugging_plan.md protocol
+# rule 5): tail deviation from the reference's late-KE ratio on the same
+# frames, KE max over the free energy of the perturbation (bound 1), late
+# growth on the 2x horizon.  Same full 1839-step run, workstation:
+#
+#   preset                       l2_error  l2_two_fluid  tail_growth  tail_dev  KE_max/E0
+#   ..._projection1 (old)        0.17439   0.18420       0.99989      -0.404    0.142
+#   oscillating_droplet_2D       0.03884   0.02306       1.39367      -0.170    0.194
+#   ..._dual_only_projection2    0.02875   0.01226       1.35594      -0.192    0.177
+#   ..._bare_delaunay (pump)     0.68262   0.69034       1.25495      -0.252    6949.5
+#
+# On the 2x horizon the default follows the reference past its KE maximum
+# (late-KE ratio 1.00025 against 1.00769, last-quarter growth 0.854 against
+# 0.861; old default 0.70667 and 0.344).  Refinement (l2, new against
+# old): 2/2 0.15305 against 0.05462 (the coarse mesh under-decays and the
+# every-step over-decay cancels it), 3/3 0.03884 against 0.17439, 4/4
+# 0.03326 against 0.26601; neither is mesh converged.  3D is unchanged
+# (no 3D two-fluid reference).
 retopo_policy_2d = 'delaunay_remap'
 
 # Retopology policy for the 3D dynamic oscillation runner
