@@ -72,6 +72,23 @@ def _dent_surface(HC, walls, depth: float = 0.02) -> None:
             HC.V.move(v, (x, 1.0 - depth * np.sin(np.pi * x)))
 
 
+def _shear_interior(HC, walls, amount: float = 0.1) -> None:
+    """Shear the free vertices sideways (more towards the top), so that
+    the builder connectivity is strictly not Delaunay any more: 13 edges
+    violate the empty-circle criterion (by up to 0.50 of the squared
+    circumradius) and no four points stay cocircular (the smallest
+    margin of the new triangulation is 1.6e-3, against the tie tolerance
+    1e-10 of ``keep_tied_simplices``)."""
+    for v in list(HC.V):
+        if v not in walls:
+            x, y = v.x_a[:2]
+            HC.V.move(v, (x + amount * np.sin(np.pi * x) * y * y, y))
+
+
+def _simplex_coords(HC) -> set:
+    return {frozenset(v.x for v in s) for s in HC._simplices}
+
+
 def _volume(HC, dim: int) -> float:
     return float(sum(simplex_dual_volumes(HC, dim).values()))
 
@@ -314,13 +331,28 @@ class TestPeel3D:
 
 class TestRetopologizeMaterialDelaunay:
     def test_domain_volume_and_frozen_set(self):
+        """The probe reconnects because the Delaunay criterion changed
+        strictly (``_shear_interior``: 13 flips, 26 changed edges).  The
+        dent alone only re-decided the cocircular pairs of the builder
+        lattice, which the tie rule ``delaunay_ties='previous'`` (the
+        default since lane K, 2026-12-05) leaves alone."""
         HC, bV, walls = _column_2d()
         _dent_surface(HC, walls)
+        _shear_interior(HC, walls)
         v_domain = _volume(HC, 2)
         e_before = _edges(HC)
         retopologize_material_delaunay(HC, bV, 2,
                                        boundary_filter=lambda v: v in walls)
         assert _edges(HC) != e_before, "probe must reconnect"
+        assert len(_edges(HC) ^ e_before) == 26
+        # no tie decided it: qhull's own choice is the same triangulation
+        twin, bV_t, walls_t = _column_2d()
+        _dent_surface(twin, walls_t)
+        _shear_interior(twin, walls_t)
+        retopologize_material_delaunay(
+            twin, bV_t, 2, boundary_filter=lambda v: v in walls_t,
+            delaunay_ties='qhull')
+        assert _simplex_coords(twin) == _simplex_coords(HC)
         assert sum(v.dual_vol for v in HC.V) == pytest.approx(v_domain,
                                                               rel=1e-12)
         assert bV == set(walls)
@@ -450,10 +482,53 @@ class TestRetopologizeMaterialDelaunay:
         assert keys() != before
         assert sum(v.dual_vol for v in HC.V) == pytest.approx(1.0, rel=1e-12)
 
+    def test_2d_ties_keep_the_previous_simplices(self):
+        """The 2D twin of the test above (lane K, 2026-12-05).  On the
+        builder lattice the two triangles on either side of every square
+        edge have a common circumcircle (two corners, two cell centres),
+        so both diagonals of that rotated square are Delaunay.  A 1e-15
+        shift of the free vertices must not change the connectivity.
+        With qhull's ties the first rebuild of the untouched lattice
+        already swaps 24 diagonals (48 changed edges), and 26, 32, 20,
+        28 of the 64 triangles change in the four calls below."""
+        def keys(HC) -> set:
+            return {frozenset(id(v) for v in s) for s in HC._simplices}
+
+        def shifted_rebuilds(HC, bV, walls, **kw):
+            for seed in range(4):
+                rng = np.random.default_rng(seed)
+                HC.V.move_all([(v, tuple(np.array(v.x_a[:2])
+                                         + 1e-15 * rng.uniform(-1, 1, 2)))
+                               for v in list(HC.V) if v not in walls])
+                retopologize_material_delaunay(
+                    HC, bV, 2, boundary_filter=lambda v: v in walls, **kw)
+                yield keys(HC)
+
+        HC, bV, walls = _column_2d()
+        before = keys(HC)
+        e_before = _edges(HC)
+        assert len(before) == 64
+        retopologize_material_delaunay(HC, bV, 2,
+                                       boundary_filter=lambda v: v in walls)
+        assert keys(HC) == before and _edges(HC) == e_before
+        assert all(k == before for k in shifted_rebuilds(HC, bV, walls))
+        assert HC._delaunay_ties == 'previous'          # the 2D default
+        assert sum(v.dual_vol for v in HC.V) == pytest.approx(1.0, rel=1e-12)
+        # the behaviour before lane K stays reachable and does re-decide
+        HC, bV, walls = _column_2d()
+        retopologize_material_delaunay(HC, bV, 2, delaunay_ties='qhull',
+                                       boundary_filter=lambda v: v in walls)
+        assert HC._delaunay_ties == 'qhull'
+        first = keys(HC)
+        assert first != before
+        assert any(k != first for k in shifted_rebuilds(
+            HC, bV, walls, delaunay_ties='qhull'))
+        assert sum(v.dual_vol for v in HC.V) == pytest.approx(1.0, rel=1e-12)
+
     def test_delaunay_ties_axis_binding_and_refusals(self):
-        """Axis ``delaunay_ties``: None binds nothing (3D 'previous', 2D
-        'qhull'), a value is bound into the partial, and it is refused
-        where no material rebuild reads it."""
+        """Axis ``delaunay_ties``: None binds nothing ('previous' in both
+        dimensions since lane K), a value is bound into the partial, and
+        it is refused where no material rebuild reads it."""
         mat = SolverMethods(dim=3, connectivity='delaunay_material')
         assert mat.retopologize_fn() is retopologize_material_delaunay
         with pytest.warns(UserWarning, match="'broken'"):
@@ -471,7 +546,7 @@ class TestRetopologizeMaterialDelaunay:
             retopologize_material_delaunay(HC, bV, 2, delaunay_ties='bogus')
         retopologize_material_delaunay(HC, bV, 2,
                                        boundary_filter=lambda v: v in walls)
-        assert HC._delaunay_ties == 'qhull'             # the 2D default
+        assert HC._delaunay_ties == 'previous'          # the 2D default
 
 
 class TestColumnThroughTheIntegrator:
@@ -561,8 +636,17 @@ class TestColumnThroughTheIntegrator:
 # Pinned 2026-10-01 (laneP): SolverMethods(dim=2,
 # connectivity='delaunay_material', remap='conservative',
 # redistribute_mass=True), refinement 2, 6 acoustic times.
-PIN_UMAX = 0.20282519399577198
-PIN_VOLUME = 0.995147730045464
+# RE-PIN 2026-12-05 (lane K, axis delaunay_ties, 'previous' is the 2D
+# default): 0.20282519399577198 -> 0.2029544789831138 and
+# 0.995147730045464 -> 0.9951490775167587.  The old values were qhull's
+# decision of the cocircular pairs of the builder lattice
+# (.replace(delaunay_ties='qhull') gives 0.20282519399577323 /
+# 0.9951477300454616 on the workstation, as HEAD did before the lane).
+# Mid-ringing at 6 acoustic times: volume against the compressed column
+# 0.995 off by 1.491e-4 (before 1.477e-4, fixed connectivity 1.210e-4),
+# bottom pressure 0.969627 rho g H (before 0.970019, fixed 0.991856).
+PIN_UMAX = 0.2029544789831138
+PIN_VOLUME = 0.9951490775167587
 # Pinned 2026-10-05 (laneO): the same with connectivity='delaunay' (the
 # convex-hull arm).  Peak velocity; 0.6218859935218073 before laneO with
 # the flipped area vectors (area_orientation='dual_midpoint').

@@ -53,6 +53,11 @@ through ``src/_column.py``; nothing here has its own time loop.
                  ``--n-tac 2`` under ``OPENBLAS_CORETYPE=Haswell`` etc.
                  for the dependence on the BLAS kernel).  See
                  docs_temp/debug_session/laneH-delaunay-ties.md.
+                 ``--only hydrostatic_2D`` (lane K, 2026-12-05, when the
+                 rule became the 2D default) runs the 2D column instead:
+                 refinement 2 (the pinned run) and 3 at 40 acoustic times
+                 (or ``--n-tac``), then refinement 2 from the 8 seeds.
+                 See docs_temp/debug_session/laneK-delaunay-ties-2d.md.
 
 Results are printed and written as JSON to ``--out`` (default
 ``results/diagnose``).  See
@@ -815,13 +820,15 @@ def main_remap(out, n_tac, procs):
 def _ties_job(job):
     """One run of the column: the preset (``ties='preset'``) or its remap
     arm with ``delaunay_ties=job['ties']``; ``seed`` shifts the interior
-    vertices by 1e-15 first (``diagnose_determinism._perturb``)."""
+    vertices by 1e-15 first (``diagnose_determinism._perturb``); ``ic``
+    is the start (default ``'drop'``, uniform density)."""
     from cases_dynamic.diagnose_determinism import _perturb
     from ddgclib.operators.mass_redistribution import connectivity_edges
 
     kw = CASES[job['case']]
     col = build_column(kw['dim'], job['n_refine'], H=kw['H'],
-                       side_walls=kw['side_walls'], ic='drop')
+                       side_walls=kw['side_walls'],
+                       ic=job.get('ic', 'drop'))
     if job.get('seed') is not None:
         _perturb(col.HC, col.bV, 1e-15, job['seed'])
     methods = PRESETS[job['case']]
@@ -842,7 +849,11 @@ def _ties_job(job):
         warnings.simplefilter('ignore')
         res = run_column(col, methods, n_tac=job['n_tac'], callback=cb)
     ch, mv = np.array(st['changed']), np.array(st['moved'])
+    t = res['t'] / col.params['t_ac']
     row = dict(job, n_steps=res['n_steps'],
+               umax_env_last4=float(res['umax'][t > t[-1] - 4.0].max()),
+               umax_env_last_tenth=float(
+                   res['umax'][-max(1, len(t) // 10):].max()),
                delaunay_ties=getattr(col.HC, '_delaunay_ties', None),
                blas=os.environ.get('OPENBLAS_CORETYPE', 'default'),
                umax_peak=float(res['umax'].max()),
@@ -858,21 +869,29 @@ def _ties_job(job):
     return row
 
 
-def main_ties(out, n_tac, procs):
+def main_ties(out, n_tac, procs, only=None):
     c3, c2 = 'hydrostatic_3D', 'hydrostatic_2D'
     arms = ('preset', 'qhull', 'previous')
-    jobs = [dict(case=c3, n_refine=2, n_tac=t, ties=a)
-            for t in ((n_tac,) if n_tac else (2.0, 10.0, 40.0)) for a in arms]
-    if not n_tac:
-        jobs += [dict(case=c2, n_refine=CASES[c2]['n_refine'], n_tac=40.0,
-                      ties=a) for a in arms]
-    jobs += [dict(case=c3, n_refine=2, n_tac=n_tac or 2.0, ties=a, seed=seed)
-             for a in arms[1:] for seed in range(8)]
+    if only == [c2]:
+        jobs = [dict(case=c2, n_refine=n, n_tac=n_tac or 40.0, ties=a)
+                for n in (2, 3) for a in arms]
+        jobs += [dict(case=c2, n_refine=2, n_tac=n_tac or 40.0, ties=a,
+                      seed=seed) for a in arms[1:] for seed in range(8)]
+    else:
+        jobs = [dict(case=c3, n_refine=2, n_tac=t, ties=a)
+                for t in ((n_tac,) if n_tac else (2.0, 10.0, 40.0))
+                for a in arms]
+        if not n_tac:
+            jobs += [dict(case=c2, n_refine=CASES[c2]['n_refine'], n_tac=40.0,
+                          ties=a) for a in arms]
+        jobs += [dict(case=c3, n_refine=2, n_tac=n_tac or 2.0, ties=a,
+                      seed=seed) for a in arms[1:] for seed in range(8)]
     with get_context('fork').Pool(min(procs, len(jobs))) as pool:
         rows = pool.map(_ties_job, jobs, chunksize=1)
     _save(out, 'ties', rows)
     _table(rows, [
-        ('case', lambda r: r['case']), ('n_tac', lambda r: r['n_tac']),
+        ('case', lambda r: r['case']), ('ref', lambda r: r['n_refine']),
+        ('n_tac', lambda r: r['n_tac']),
         ('ties', lambda r: r['ties']), ('seed', lambda r: r.get('seed')),
         ('umax_peak', lambda r: repr(r['umax_peak'])),
         ('ke_end', lambda r: repr(r['ke_end'])),
@@ -891,7 +910,7 @@ def main_ties(out, n_tac, procs):
     for a in arms[1:]:
         seeds = [r for r in rows if r['ties'] == a and 'seed' in r]
         if seeds:
-            for key in ('umax_peak', 'ke_end'):
+            for key in ('umax_peak', 'ke_end', 'l2', 'max_int'):
                 x = [r[key] for r in seeds]
                 print(f"{a}: {key} over {len(x)} seeds of a 1e-15 shift "
                       f"{min(x)!r} .. {max(x)!r} (spread {max(x) - min(x):.3e})")
@@ -906,14 +925,15 @@ if __name__ == '__main__':
     ap.add_argument('--n-tac', type=float, default=None)
     ap.add_argument('--procs', type=int, default=16)
     ap.add_argument('--only', nargs='*', default=None,
-                    help='arms: restrict to these cases')
+                    help='arms: restrict to these cases; ties: '
+                         'hydrostatic_2D runs the 2D column')
     ap.add_argument('--n-refine', type=int, default=3,
                     help='free_surface: refinement of the linearised column')
     a = ap.parse_args()
     default_tac = dict(arms=40.0, convergence=60.0, viscosity=100.0,
                        free_surface=200.0, growth=0.0, periodic=4.0,
                        remap=8.0, ties=0.0)[a.mode]
-    kw = {'only': a.only} if a.mode == 'arms' else {}
+    kw = {'only': a.only} if a.mode in ('arms', 'ties') else {}
     if a.mode == 'free_surface':
         kw = {'n_refine': a.n_refine}
     globals()[f'main_{a.mode}'](a.out, a.n_tac or default_tac, a.procs, **kw)

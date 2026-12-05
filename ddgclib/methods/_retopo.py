@@ -484,8 +484,8 @@ def retopologize_material_delaunay(HC, bV, dim, boundary_filter=None,
     keeps the previous simplices, :func:`keep_tied_simplices`, so
     round-off does not re-decide the connectivity in every call;
     ``'qhull'`` leaves qhull's choice (the behaviour before lane H,
-    2026-12-04).  ``None`` (default) is ``'previous'`` in 3D and
-    ``'qhull'`` in 2D; the value that ran is left on
+    2026-12-04).  ``None`` (default) is ``'previous'`` (3D since lane
+    H, 2D since lane K, 2026-12-05); the value that ran is left on
     ``HC._delaunay_ties``.
 
     Conventions (those of :func:`bare_dual_refresh`): boundary vertices
@@ -539,9 +539,9 @@ def retopologize_material_delaunay(HC, bV, dim, boundary_filter=None,
     if delaunay_ties not in (None, 'previous', 'qhull'):
         raise ValueError(f"unknown delaunay_ties {delaunay_ties!r}")
     if delaunay_ties is None:
-        # 2D keeps qhull's decision: a wall is an edge there and carries
-        # no tie, and the 2D pins were measured with it (lane H)
-        delaunay_ties = 'previous' if dim == 3 else 'qhull'
+        # both dimensions since lane K (2026-12-05); lane H had left 2D
+        # on qhull's decision
+        delaunay_ties = 'previous'
     if getattr(HC, '_simplices', None) is None:
         raise ValueError(
             "retopologize_material_delaunay needs HC._simplices (the "

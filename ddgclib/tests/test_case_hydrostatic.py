@@ -525,7 +525,14 @@ PIN_2DP_UMAX_PEAK = 2.631506910977075e-05
 # edge_area_source='p_ij_ring').
 PIN_3D_UMAX_PEAK = 0.08910127097486756
 PIN_2D_KE_40 = 9.872765069804785e-07
-PIN_2D_REMAP_KE_40 = 2.721558596123262e-06
+# RE-PIN 2026-12-05 (lane K, axis delaunay_ties, 'previous' is the 2D
+# default): 2.721558596123262e-06 -> 1.407159497893853e-06.  The old
+# value was one of two branches qhull's ties took (2.7216e-06 or
+# 1.5840e-06 over 8 seeds of a 1e-15 shift; .replace(delaunay_ties=
+# 'qhull') still gives 2.721558596040624e-06 on the workstation); the new
+# one holds to 1.2e-17 under the shift and 1.0e-18 between three OpenBLAS
+# kernels.  Fixed connectivity (PIN_2D_KE_40): 9.87e-07.
+PIN_2D_REMAP_KE_40 = 1.407159497893853e-06
 # Pinned 2026-10-01 (lane P, review fix): remap arm of hydrostatic_3D
 # (connectivity='delaunay_material', remap='conservative',
 # redistribute_mass=True), refinement 2, 2 acoustic times.

@@ -1,5 +1,7 @@
 # laneT: deterministic iteration order (a run is a pure function of its inputs)
 
+> Note 2026-12-05 (lane K): the `delaunay_material` remap-arm numbers of this log were measured with qhull's Delaunay ties (axis `delaunay_ties`, `'qhull'`; the default is `'previous'` in 3D since lane H and in 2D since lane K). They reproduce with `.replace(delaunay_ties='qhull')` up to the round-off band of the tie; the headline ones are re-measured with the current default in [laneK-delaunay-ties-2d.md](laneK-delaunay-ties-2d.md) section 5.
+
 Date: 2026-10-02. Replaces protocol rule 8 of `debugging_plan.md` ("3D
 runs are not reproducible between processes, cause not traced").
 

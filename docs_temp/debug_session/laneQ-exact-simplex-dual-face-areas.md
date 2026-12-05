@@ -1,5 +1,7 @@
 # laneQ: exact simplex-based dual face areas in 3D (axis `edge_area_source`)
 
+> Note 2026-12-05 (lane K): the `delaunay_material` remap-arm numbers of this log were measured with qhull's Delaunay ties (axis `delaunay_ties`, `'qhull'`; the default is `'previous'` in 3D since lane H and in 2D since lane K). They reproduce with `.replace(delaunay_ties='qhull')` up to the round-off band of the tie; the headline ones are re-measured with the current default in [laneK-delaunay-ties-2d.md](laneK-delaunay-ties-2d.md) section 5.
+
 Date: 2026-10-05. Library lane (hyperct + ddgclib), follows laneJ (measurement,
 2026-09-25) and laneT's hull-edge finding (2026-10-02). Repo state at the
 start: ddgclib `8c9cc97`, hyperct `476c289`, both on master, env `ddg`, cwd

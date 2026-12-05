@@ -1,5 +1,7 @@
 # laneP: Hydrostatic_column on the library integrators
 
+> Note 2026-12-05 (lane K): the `delaunay_material` remap-arm numbers of this log were measured with qhull's Delaunay ties (axis `delaunay_ties`, `'qhull'`; the default is `'previous'` in 3D since lane H and in 2D since lane K). They reproduce with `.replace(delaunay_ties='qhull')` up to the round-off band of the tie; the headline ones are re-measured with the current default in [laneK-delaunay-ties-2d.md](laneK-delaunay-ties-2d.md) section 5.
+
 Date: 2026-10-01. Ports the four hand-rolled Hydrostatic_column runners onto
 `SolverMethods` presets, measures both connectivity arms for each, and adds
 the one library method the reconnecting arm needed.
