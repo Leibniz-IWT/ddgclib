@@ -339,6 +339,15 @@ class TestTwoFluidKEGate(unittest.TestCase):
                          (False, True, False))
         v = tail_gate_two_fluid(ref1, decay)
         self.assertTrue(v['passed'])
+        # the recalibrated summary (laneC): the l2 error for a run that
+        # passes the absolute checks (the old summary carries the
+        # reference's own tail_growth - 1 = 0.68 as a defect term), the
+        # excess over the energy bound for the pump
+        self.assertEqual(ref1['summary_two_fluid_gate'],
+                         ref1['l2_error_normalized'])
+        self.assertGreaterEqual(ref1['summary'], ref1['tail_growth'] - 1.0)
+        self.assertAlmostEqual(pump['summary_two_fluid_gate'], 1e4 - 1.0,
+                               places=6)
         self.assertFalse(tail_gate_two_fluid(decay, ref1)['tail'])
         # 2x horizon: the reference decays in the last quarter (0.863),
         # a run that still sets new KE maxima there fails
@@ -356,6 +365,13 @@ class TestTwoFluidKEGate(unittest.TestCase):
         v = tail_gate_two_fluid(grow, ref2)
         self.assertEqual((v['energy_bound'], v['late_growth'], v['passed']),
                          (True, False, False))
+        # late growth 1.2 / 0.95 while the reference decays: its excess
+        self.assertAlmostEqual(grow['summary_two_fluid_gate'],
+                               max(grow['l2_error_normalized'],
+                                   grow['ke_late_growth'] - 1.0), places=12)
+        self.assertGreater(grow['ke_late_growth'], 1.2)
+        self.assertEqual(ref2['summary_two_fluid_gate'],
+                         ref2['l2_error_normalized'])
         self.assertTrue(tail_gate_two_fluid(ref2, ref2)['passed'])
 
 

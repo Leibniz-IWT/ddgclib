@@ -397,7 +397,10 @@ def cmd_envelope(args) -> None:
     rows = []
     for arm in BOX_SHIFTS:
         # --- the refinement 2/2 mirror of the full run (envelope test) ---
-        methods = PRESETS['oscillating_droplet_2D']
+        # laneC (2026-12-05): the preset every logged number of this
+        # command was measured on, the 2D default until laneT (projection
+        # every step); the default carries projection_every=2 since.
+        methods = PRESETS['oscillating_droplet_2D_projection1']
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             HC, bV, mps, bc_set, dudt_fn, _r, params = setup_oscillating_droplet(
@@ -449,12 +452,13 @@ def cmd_envelope(args) -> None:
                     methods=m, box_shift=arm)
 
         for preset, n, label, extra in (
-                ('oscillating_droplet_2D', 200, 'endurance_200', {}),
-                ('oscillating_droplet_2D', 40, 'remap_40', {}),
+                ('oscillating_droplet_2D_projection1', 200,
+                 'endurance_200', {}),
+                ('oscillating_droplet_2D_projection1', 40, 'remap_40', {}),
                 ('oscillating_droplet_2D_dual_only', 40, 'dual_only_40', {}),
                 ('oscillating_droplet_2D_dual_only', 40, 'dual_only_40_p4',
                  {'projection_every': 4}),
-                ('oscillating_droplet_2D', 40, 'remap_40_p5',
+                ('oscillating_droplet_2D_projection1', 40, 'remap_40_p5',
                  {'projection_every': 5})):
             m, (HC, bV, mps, bc_set, dudt_fn, _r, params) = build(preset)
             if extra:

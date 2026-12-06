@@ -900,7 +900,15 @@ _AXES: list[MethodAxis] = [
                  'mean error -0.030 / -0.284 / -0.406 of eps R0), and its '
                  'late-KE ratio is 0.60 of the two-fluid reference\'s '
                  '(tail_deviation_two_fluid -0.404). Still the default of '
-                 'every other multiphase preset and of 3D'),
+                 'every other multiphase preset and of 3D. laneC '
+                 '2026-12-06: at one time step on 2/2 to 5/5 l2 0.05474 / '
+                 '0.17361 / 0.26554 / 0.28543308505888254, last-quarter '
+                 'mean error -0.0267 / -0.2826 / -0.4055 / -0.4330 '
+                 '(levelling off near -0.44); the gap to N=2 (-0.244 / '
+                 '-0.312 / -0.344 / -0.348) does not vanish under '
+                 'refinement and does not depend on the time step (3/3: '
+                 'l2 0.17439 / 0.17370 / 0.17361 at dt 6.2e-05 / 2.8e-05 '
+                 '/ 1.4e-05)'),
             _opt('N>1', 'Project every N-th call; off-cadence remap snapshots '
                  'are strain-advanced (evolve_snapshot_local_strain)', 'validated',
                  'ddgclib/operators/mass_redistribution.py:evolve_snapshot_local_strain',
@@ -956,7 +964,28 @@ _AXES: list[MethodAxis] = [
                  '0.26601 (N=3 0.03174, N=5 0.03088; last quarter -0.062 '
                  'against -0.406), 2x at 4/4 l2_two_fluid 0.08179 against '
                  '0.35573. The N=2 error moves from under- to over-decay '
-                 'with refinement and is not shown converged',
+                 'with refinement and is not shown converged. laneC '
+                 '2026-12-06 (docs_temp/debug_session/'
+                 'laneC-2d-default-mesh-convergence.md; 5/5 added, one '
+                 'time step 1.4094e-05 s on 2/2 to 5/5 because the '
+                 'runner\'s step is over the explicit viscous limit at '
+                 '5/5): N=2 l2 0.15275 / 0.03896 / 0.03309 / '
+                 '0.04803986769445109, l2_two_fluid 0.14116 / 0.02315 / '
+                 '0.03957 / 0.05707160073190242, last-quarter mean error '
+                 '+0.2170 / +0.0295 / -0.0611 / -0.0850 (steps -0.1875, '
+                 '-0.0906, -0.0239: levelling off near -0.09, an '
+                 'over-decay against both references, no order stated); '
+                 'the l2 rises again at 5/5, so N=2 does NOT converge to '
+                 'either reference. N=5 at 5/5 0.04629 / 0.05493 / '
+                 '-0.0827. The refinement step 3/3 -> 4/4 of the late '
+                 'error is the same at N = 2, 3, 5, 10 (-0.0906, -0.0908, '
+                 '-0.0905, -0.0904 at a fixed dt) and without the remap '
+                 '(dual_only N=2 -0.0875), with the wall at 10 R0 and at '
+                 'three time steps: the cadence, the remap, the wall and '
+                 'dt do not carry it, the mesh spacing does (droplet and '
+                 'outer). No cadence dominates N=2 on every mesh (N = 3, '
+                 '5, 10 lose at 3/3 on both references and fail the gate '
+                 'at 2/2): no candidate',
                  phases='multi'),
         ),
     ),

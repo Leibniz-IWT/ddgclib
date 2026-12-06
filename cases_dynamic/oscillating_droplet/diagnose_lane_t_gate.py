@@ -14,9 +14,12 @@ their ``score.json`` / ``score_h2.json`` and prints
   rule (protocol rule 5 of debugging_plan.md): lower l2 against both
   references, the gate passed on the scored horizon AND on 2x.
 
-The pin of the comparison is the arm ``--pin`` (default ``base``, the
-preset ``oscillating_droplet_2D``; laneT measured with ``--pin base``
-before its flip, when ``base`` was the every-step projection).
+The pin of the comparison is the arm ``--pin``.  Its default is ``p2``,
+the default preset ``oscillating_droplet_2D`` since the laneT flip (the
+arms are ``replace`` keywords on ``oscillating_droplet_2D_projection1``,
+so ``p2`` IS the default).  laneT's own tables were printed with ``--pin
+base``, the every-step projection that was the default before its flip:
+pass that option to reproduce them.
 
 Usage (repo root, ddg env python)::
 
@@ -25,7 +28,8 @@ Usage (repo root, ddg env python)::
       python $D/diagnose_lane_d_arms.py run --dim 2 --arm $a --out DIR
       python $D/diagnose_lane_d_arms.py run --dim 2 --arm $a --horizon 2 --out DIR
     done
-    python $D/diagnose_lane_t_gate.py table --out DIR [--pin base] [--refine N]
+    python $D/diagnose_lane_t_gate.py table --out DIR [--pin p2] [--refine N]
+    python $D/diagnose_lane_t_gate.py table --out DIR --pin base   # laneT log
 
 A ``score.json`` written before laneT (the laneD scratch tree) is
 completed from its ``diag_series.json``.
@@ -149,7 +153,10 @@ if __name__ == '__main__':
                                  formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument('task', choices=('table',))
     ap.add_argument('--out', required=True)
-    ap.add_argument('--pin', default='base')
+    ap.add_argument('--pin', default='p2',
+                    help="the arm the gate and the flip rule compare with "
+                         "(default 'p2', the default preset; 'base' "
+                         "reproduces the tables of the laneT log)")
     ap.add_argument('--refine', type=int, default=None,
                     help='table of the arms run with --refine N (default: '
                          'the pinned refinement 3/3)')

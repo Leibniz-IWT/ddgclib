@@ -190,7 +190,10 @@ def build_droplet_2d(args):
     from cases_dynamic.oscillating_droplet.src._setup import (
         setup_oscillating_droplet,
     )
-    methods = PRESETS['oscillating_droplet_2D']
+    # laneC (2026-12-05): the preset the laneO numbers of this case were
+    # measured on (the 2D default until laneT: projection every step).
+    preset = 'oscillating_droplet_2D_projection1'
+    methods = PRESETS[preset]
     R0, L = 0.01, 0.05
     HC, bV, mps, bc_set, dudt_fn, _r, params = setup_oscillating_droplet(
         dim=2, R0=R0, epsilon=0.05, l=2, L_domain=L, refinement_outer=2,
@@ -198,7 +201,7 @@ def build_droplet_2d(args):
     n_steps = args.steps if args.steps is not None else 200
     kw = dict(dt=args.dt if args.dt is not None else 2e-5, n_steps=n_steps,
               bc_set=bc_set, mps=mps)
-    return ('oscillating_droplet_2D', HC, bV, kw, [(-L, L), (-L, L)],
+    return (preset, HC, bV, kw, [(-L, L), (-L, L)],
             lambda v: v.phase == 1, dict(dudt_fn=dudt_fn),
             f"_n{n_steps}{_bs_label(args)}")
 

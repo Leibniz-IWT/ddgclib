@@ -224,6 +224,14 @@ def add_two_fluid_ke_gate(
       (the horizon reaches past the reference's KE maximum, as the 2x
       endurance horizon does) a run at or above 1 is still setting new
       KE maxima while the reference decays.
+    - ``summary_two_fluid_gate`` (laneC of December): the scalar
+      ``summary`` with its old gate term ``tail_growth - 1`` replaced by
+      the absolute checks of :func:`tail_gate_two_fluid`: ``max(l2,
+      mass drift, ke_max_over_surface_energy - 1, ke_late_growth - 1
+      where the reference's is below 1)``, excesses clipped at 0.  It
+      equals the l2 error for a run that passes those checks.  The
+      ``tail`` check of the gate is relative to a pin and is not in it;
+      ``summary`` itself is unchanged.
 
     Mutates and returns *score*.
     """
@@ -239,6 +247,12 @@ def add_two_fluid_ke_gate(
     score['ke_late_growth'] = _late_ratio(KE)
     score['ke_late_growth_two_fluid_ref'] = _late_ratio(ref)
     score['surface_energy'] = E0
+    late_excess = (score['ke_late_growth'] - 1.0
+                   if score['ke_late_growth_two_fluid_ref'] < 1.0 else 0.0)
+    score['summary_two_fluid_gate'] = max(
+        score['l2_error_normalized'], score['mass_drift'],
+        max(0.0, score['ke_max_over_surface_energy'] - 1.0),
+        max(0.0, late_excess))
     return score
 
 

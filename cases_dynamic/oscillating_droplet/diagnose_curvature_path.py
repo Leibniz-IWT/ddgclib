@@ -88,12 +88,18 @@ DEFAULT = AXIS.default
 ARMS: tuple[str, ...] = tuple(AXIS.keys())
 REFINE = {2: (n_refine_outer, n_refine_droplet), 3: (2, 2)}
 FLOOR_PRESET = {2: 'static_droplet_floor_2D', 3: 'static_droplet_floor_3D'}
-RUN_PRESET = {2: 'oscillating_droplet_2D', 3: 'oscillating_droplet_3D'}
+# laneC (2026-12-05): the 2D rows of the laneM log were measured on the
+# 2D default of the time, the projection every step; it is the preset
+# 'oscillating_droplet_2D_projection1' since laneT (the default carries
+# projection_every=2), with its baseline next to the default's.
+RUN_PRESET = {2: 'oscillating_droplet_2D_projection1',
+              3: 'oscillating_droplet_3D'}
 MOVING_PRESETS = {
-    2: ('oscillating_droplet_2D', 'oscillating_droplet_2D_bare_delaunay'),
+    2: ('oscillating_droplet_2D_projection1',
+        'oscillating_droplet_2D_bare_delaunay'),
     3: ('oscillating_droplet_3D', 'oscillating_droplet_3D_delaunay'),
 }
-BASELINE = {2: 'baseline_oscillation.json',
+BASELINE = {2: 'baseline_oscillation_projection1.json',   # laneT: the old pin
             3: 'baseline_oscillation_3d_cos.json'}   # laneE: the 'cos' pin
 
 

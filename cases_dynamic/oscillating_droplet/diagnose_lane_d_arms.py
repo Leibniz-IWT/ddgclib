@@ -89,6 +89,7 @@ ARMS: dict[int, dict[str, dict]] = {
         'p2': dict(projection_every=2),
         'p3': dict(projection_every=3),         # laneT neighbour
         'p5': dict(projection_every=5),
+        'p10': dict(projection_every=10),       # laneC (December)
         # single axes
         'membership': dict(frozen_set='membership'),
         'orient_legacy': dict(area_orientation='dual_midpoint'),
@@ -209,7 +210,8 @@ def _quarter_means(err) -> list[float]:
 
 def run_arm(dim: int, arm: str, out_root: str,
             perturbation: str | None = None, horizon: int = 1,
-            refine: int | None = None) -> dict:
+            refine: int | None = None, dt: float | None = None,
+            box: int = 1, refine_outer: int | None = None) -> dict:
     from cases_dynamic.oscillating_droplet.src._analytical import (
         max_radius_envelope, radius_perturbation,
         radius_perturbation_two_fluid,
@@ -223,9 +225,22 @@ def run_arm(dim: int, arm: str, out_root: str,
     out = os.path.join(out_root, f'{dim}d_{arm}'
                        + (f'_{perturbation}' if perturbation else '')
                        + (f'_r{refine}' if refine else '')
+                       + (f'_o{refine_outer}' if refine_outer else '')
+                       + (f'_box{box}' if box != 1 else '')
+                       + ('_dt' if dt else '')
                        + (f'_h{horizon}' if horizon != 1 else ''))
     if refine:              # laneT: 2D refinement study (outer = droplet)
         mod.n_refine_outer = mod.n_refine_droplet = refine
+    if refine_outer:        # laneC: the outer mesh alone
+        mod.n_refine_outer = refine_outer
+    if box != 1:            # laneC: the wall at box * 5 R0, the outer mesh
+        k = int(np.log2(box))           # spacing kept (2^k times the box)
+        if 2 ** k != box:
+            raise ValueError('--box must be a power of 2')
+        mod.L_domain = box * L_domain
+        mod.n_refine_outer += k
+    if dt:                  # laneC: the same physical dt on several meshes
+        setup_kw['dt'] = dt
     if horizon != 1:        # laneT: 2D endurance horizon of the tail gate
         setup_kw['horizon'] = horizon
     mod._FIG = os.path.join(out, 'fig')
@@ -298,7 +313,9 @@ def run_arm(dim: int, arm: str, out_root: str,
         'dim': dim, 'arm': arm, 'base_preset': BASE[dim],
         'setup': ({} if dim == 2 else {'perturbation': shape}),
         'horizon': horizon,
-        'refinement': (list(REFINE[dim]) if not refine else [refine, refine]),
+        'refinement': (list(REFINE[dim]) if dim == 3 else
+                       [mod.n_refine_outer, mod.n_refine_droplet]),
+        'box': box, 'dt_override': dt,
         'replace': {k: v for k, v in methods.to_dict().items()
                     if k not in ('label', 'notes')
                     and v != PRESETS[BASE[dim]].to_dict()[k]},
@@ -314,7 +331,8 @@ def run_arm(dim: int, arm: str, out_root: str,
         'n_interface': [int(n_if[0]), int(n_if.min()), int(n_if.max()),
                         int(n_if[-1])],
         'n_vertices': [seen['n_vertices_setup'], seen['n_vertices_end']],
-        'max_abs_coord_end_over_L': seen['max_abs_coord_end'] / L_domain,
+        'max_abs_coord_end_over_L': (seen['max_abs_coord_end']
+                                     / (box * L_domain)),
         'clamp_put_backs': seen['put_backs'],
         'clamp_calls': seen['clamp_calls'],
         'wall_s': wall,
@@ -429,6 +447,19 @@ if __name__ == '__main__':
                     help='2D run: outer and droplet refinement (laneT; '
                          'default the pinned 3/3), written to '
                          'DIR/2d_<arm>_r<N>/')
+    ap.add_argument('--dt', type=float, default=None,
+                    help='2D run: a fixed time step in place of the CFL one '
+                         '(laneC: the same dt on several meshes), written '
+                         'to DIR/2d_<arm>[_r<N>]_dt/')
+    ap.add_argument('--refine-outer', type=int, default=None,
+                    help='2D run: the outer refinement alone (laneC; the '
+                         'droplet keeps --refine or the pinned 3), written '
+                         'to DIR/2d_<arm>[_r<N>]_o<M>/')
+    ap.add_argument('--box', type=int, default=1,
+                    help='2D run: the wall at BOX * 5 R0 (a power of 2; the '
+                         'outer refinement is raised by log2(BOX) so the '
+                         'outer spacing is kept; laneC), written to '
+                         'DIR/2d_<arm>[_r<N>]_box<BOX>/')
     a = ap.parse_args()
     if a.task == 'list':
         for dim in (2, 3):
@@ -445,10 +476,13 @@ if __name__ == '__main__':
     if a.perturbation and a.dim != 3:
         ap.error('--perturbation applies to --dim 3')
     os.makedirs(a.out, exist_ok=True)
-    if (a.horizon != 1 or a.refine) and (a.dim != 2 or a.task != 'run'):
-        ap.error('--horizon and --refine apply to run --dim 2')
+    if ((a.horizon != 1 or a.refine or a.dt or a.box != 1 or a.refine_outer)
+            and (a.dim != 2 or a.task != 'run')):
+        ap.error('--horizon, --refine, --refine-outer, --dt and --box '
+                 'apply to run --dim 2')
     if a.task == 'run':
-        run_arm(a.dim, a.arm, a.out, a.perturbation, a.horizon, a.refine)
+        run_arm(a.dim, a.arm, a.out, a.perturbation, a.horizon, a.refine,
+                a.dt, a.box, a.refine_outer)
     else:
         doc = run_iface(a.dim, a.arm, a.n_steps, a.perturbation)
         path = os.path.join(

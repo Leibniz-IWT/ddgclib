@@ -396,6 +396,12 @@ class TestOscillationBaseline2D(unittest.TestCase):
             self.assertAlmostEqual(score[key] / base[key], 1.0,
                                    delta=self.RTOL, msg=key)
         self.assertLess(score['ke_max_over_surface_energy'], 1.0)
+        # laneC: the recalibrated summary is the l2 of a run that passes
+        # the absolute checks; the old key still carries tail_growth - 1
+        self.assertEqual(score['summary_two_fluid_gate'],
+                         score['l2_error_normalized'])
+        self.assertAlmostEqual(score['summary'], 0.39367430694743244,
+                               delta=1e-7)
 
     def test_previous_default_every_step(self):
         score, _ = self._check('delaunay_remap_p1',
@@ -917,6 +923,41 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
     see docs_temp/debug_session/laneT-tail-gate-two-fluid.md.  The bare
     per-step Delaunay control scores ke_max_over_surface_energy 3.2e4
     and tail deviation +0.583 here.
+
+    laneC (2026-12-05, docs_temp/debug_session/
+    laneC-2d-default-mesh-convergence.md): the 2/2 fixture does not
+    represent the shipped 3/3 run of the default (l2 3.9 times the 3/3
+    pin, and the order of the two presets reversed), so the mirror of
+    the DEFAULT moved to outer refinement 2 / droplet refinement 3 (217
+    vertices, 32 interface vertices as at 3/3) on the first HALF of the
+    production horizon (362 steps, 123 frames with the production
+    record cadence; every score restricted to that horizon).  Measured
+    there, with the 3/3 mesh run and scored over the same half horizon
+    (920 steps, 105 frames) beside it:
+
+        channel                       2/3 half horizon      3/3 half horizon
+        l2_error_normalized           0.03170291503677716   0.03467151739238824
+        l2_error_normalized_two_fluid 0.013815054698123332  0.016750736315575464
+        last-quarter mean error       +0.0475               +0.0515
+        quarter mean errors           +0.002 +0.019 +0.037 +0.048
+                                (3/3) +0.003 +0.022 +0.041 +0.052
+        tail_deviation_two_fluid      -0.3902707124544963   -0.3085435856531985
+        ke_max_over_surface_energy    0.10554351966095621   0.14063629784127507
+        mass_drift                    4.6e-15               1.2e-14
+
+    The l2 is 0.91 of the 3/3 value on the same horizon (0.82 of the
+    full-horizon 3/3 pin 0.03884136316899254), the signed error has the
+    sign and the size of the 3/3 run in every quarter, and the previous
+    default scores 0.05614684815661172 here (late error -0.098; 3/3 on
+    the same horizon 0.05816892604953239, -0.102): the order of the two
+    presets is the 3/3 order.  A quarter horizon is too short (there the
+    previous default has the lower l2, 0.01176 against 0.01447), the
+    full horizon on 2/3 costs twice the time (l2 0.04496687259859905,
+    late error +0.056).  The 2/2 pins of the
+    default that this replaces: l2 and l2 two-fluid < 0.1680
+    (0.15304577901840444, 0.1415077244872812), abs tail deviation
+    < 0.4367 (-0.3997918391146644).  The previous default's 2/2 mirror
+    (``test_shortened_run_metrics``) is unchanged.
     """
 
     # measured 0.05451425932968201 + ~10% headroom
@@ -926,23 +967,39 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
     # tail_growth > 1 means KE growth in the second half)
     TAIL_MAX = 1.004
     REFINE = 2
-    # laneT, the default (projection_every=2): measured
-    # 0.15304577901840444 + ~10% headroom
-    L2_MAX_DEFAULT = 0.1680
+    # laneC, the default (projection_every=2) on outer 2 / droplet 3,
+    # half horizon: measured 0.03170291503677716 + ~10% headroom
+    REFINE_DEFAULT = (2, 3)
+    HORIZON_DEFAULT = 0.5
+    L2_MAX_DEFAULT = 0.0349
+    # measured 0.013815054698123332 + ~10% headroom
+    L2_TWO_FLUID_MAX_DEFAULT = 0.0152
+    # last-quarter mean error / (eps R0): measured +0.04750 (3/3 on the
+    # same horizon +0.0512); positive = under-decay, the sign of the
+    # shipped 3/3 run.  + ~10% headroom
+    LATE_ERROR_MAX_DEFAULT = 0.0523
     # |tail_deviation_two_fluid| of the previous default on this fixture
-    # (measured -0.4366874884988047); the default measures -0.39979
-    TAIL_DEV_MAX_DEFAULT = 0.4367
+    # (measured -0.5561473158683035); the default measures -0.39027
+    TAIL_DEV_MAX_DEFAULT = 0.5561
 
     @classmethod
-    def _score(cls, methods) -> dict:
+    def _score(cls, methods, refine: tuple[int, int] | None = None,
+               horizon: float = 1.0) -> dict:
         """The mirror run of *methods*, scored like the runner (the
-        pinned score plus the two-fluid channels of lanes C and T)."""
+        pinned score plus the two-fluid channels of lanes C and T).
+        *refine* = (outer, droplet), default ``(REFINE, REFINE)``;
+        *horizon*: the fraction of the production horizon that is run
+        and scored (the production record cadence is kept).  The key
+        ``late_mean_error`` is the mean signed apex error against the
+        Rayleigh-Lamb reference over the last quarter of the frames, in
+        units of eps R0."""
         from cases_dynamic.oscillating_droplet.src._params import (
             R0, epsilon, l, rho_d, rho_o, mu_d, mu_o, gamma, K_d, K_o,
             L_domain, t_end_2d,
         )
         from cases_dynamic.oscillating_droplet.src._analytical import (
             rayleigh_frequency, lamb_damping_rate, two_fluid_omega_beta_2d,
+            radius_perturbation,
         )
         from cases_dynamic.oscillating_droplet.src._metrics import (
             oscillation_score, add_two_fluid_reference,
@@ -950,6 +1007,7 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
         )
 
         dim = 2
+        ro, rd = refine or (cls.REFINE, cls.REFINE)
         omega = rayleigh_frequency(l, gamma, rho_d, R0, dim=dim,
                                    rho_outer=rho_o)
         beta = lamb_damping_rate(l, mu_d, rho_d, R0, dim=dim)
@@ -959,8 +1017,8 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
                 dim=dim, R0=R0, epsilon=epsilon, l=l,
                 rho_d=rho_d, rho_o=rho_o, mu_d=mu_d, mu_o=mu_o,
                 gamma=gamma, K_d=K_d, K_o=K_o, L_domain=L_domain,
-                refinement_outer=cls.REFINE,
-                refinement_droplet=cls.REFINE,
+                refinement_outer=ro,
+                refinement_droplet=rd,
                 split_method=methods.split_method,
                 redistribute_mass=methods.redistribute_mass,
             )
@@ -977,6 +1035,8 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
         t_end = min(t_end_2d, 5.0 / beta)
         n_steps = int(t_end / dt) + 1
         record_every = max(1, n_steps // 200)
+        if horizon != 1.0:      # the production frames, cut short
+            n_steps = int(horizon * t_end / dt) + 1
 
         diag_list: list[dict] = []
 
@@ -1005,6 +1065,10 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
         add_two_fluid_reference(
             score, diag_list, R0=R0, epsilon=epsilon, l=l,
             omega_two_fluid=omega_tf, beta_two_fluid=beta_tf)
+        err = [(d['r_apex'] - float(radius_perturbation(
+                    d['t'], d['theta_apex'], R0, epsilon, l, omega, beta)))
+               / (epsilon * R0) for d in diag_list]
+        score['late_mean_error'] = float(np.mean(np.array_split(err, 4)[-1]))
         return add_two_fluid_ke_gate(
             score, diag_list, R0=R0, epsilon=epsilon, l=l, gamma=gamma,
             omega_two_fluid=omega_tf, beta_two_fluid=beta_tf)
@@ -1032,13 +1096,20 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
 
     def test_shortened_run_metrics_default(self):
         """The default since laneT (remap + ``projection_every=2``)
-        under the recalibrated gate: l2, the energy bound (no pump) and
+        under the recalibrated gate, on the fixture of laneC (outer 2 /
+        droplet 3, half horizon) where it represents the shipped 3/3
+        run: l2 against both references, the sign and size of the late
+        error (under-decay, as at 3/3), the energy bound (no pump) and
         the late-KE ratio at least as close to the two-fluid reference
         as the previous default's."""
-        score = self._score(PRESETS['oscillating_droplet_2D'])
+        score = self._score(PRESETS['oscillating_droplet_2D'],
+                            refine=self.REFINE_DEFAULT,
+                            horizon=self.HORIZON_DEFAULT)
         self.assertLess(score['l2_error_normalized'], self.L2_MAX_DEFAULT)
         self.assertLess(score['l2_error_normalized_two_fluid'],
-                        self.L2_MAX_DEFAULT)
+                        self.L2_TWO_FLUID_MAX_DEFAULT)
+        self.assertGreater(score['late_mean_error'], 0.0)
+        self.assertLess(score['late_mean_error'], self.LATE_ERROR_MAX_DEFAULT)
         self.assertLess(score['ke_max_over_surface_energy'], 1.0)
         self.assertLess(abs(score['tail_deviation_two_fluid']),
                         self.TAIL_DEV_MAX_DEFAULT)

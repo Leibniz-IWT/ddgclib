@@ -73,13 +73,17 @@ _POLICY_PRESETS = {
 }
 
 
-def main(box_shift: str = 'move_all', methods=None, horizon: int = 1):
+def main(box_shift: str = 'move_all', methods=None, horizon: int = 1,
+         dt: float | None = None):
     """*methods*: an A/B arm (``preset.replace(...)``, laneD
     ``diagnose_lane_d_arms.py``); ``None`` = the preset of
     ``retopo_policy_2d``.  An arm is recorded as policy ``'arm'``.
     *horizon*: the run continues to ``horizon * t_end`` with the frame
     cadence of the standard run (laneT: 2 = the endurance horizon of the
-    tail gate; its score is not comparable with a standard pin)."""
+    tail gate; its score is not comparable with a standard pin).
+    *dt*: a fixed time step in place of the CFL one (laneC of December:
+    the same physical dt on several meshes; it must not exceed the CFL
+    step of the mesh; recorded as ``dt_override`` in the score)."""
     dim = 2
     policy = retopo_policy_2d if methods is None else 'arm'
     print("=" * 60)
@@ -141,8 +145,12 @@ def main(box_shift: str = 'move_all', methods=None, horizon: int = 1):
         for v in HC.V for nb in v.nn
         if np.linalg.norm(v.x_a[:dim] - nb.x_a[:dim]) > 1e-15
     )
-    dt = min(0.25 * dx_min / c_s,
-             0.5 * np.sqrt(rho_d * dx_min**3 / gamma) if gamma > 0 else 1.0)
+    dt_cfl = min(0.25 * dx_min / c_s,
+                 0.5 * np.sqrt(rho_d * dx_min**3 / gamma) if gamma > 0 else 1.0)
+    if dt is None:
+        dt = dt_cfl
+    elif dt > dt_cfl * (1 + 1e-12):
+        raise ValueError(f"dt={dt!r} exceeds the CFL step {dt_cfl!r}")
     t_end = min(t_end_2d, 5.0 / beta if beta > 0 else 0.01)
     n_steps = int(t_end / dt) + 1
     record_every = max(1, n_steps // 200)
@@ -232,6 +240,8 @@ def main(box_shift: str = 'move_all', methods=None, horizon: int = 1):
         omega_two_fluid=omega_tf, beta_two_fluid=beta_tf,
     )
     score['horizon'] = horizon
+    if dt != dt_cfl:
+        score['dt_override'] = dt
     # Setup choices the score depends on (laneB; baseline diffs ignore
     # non-numeric keys).
     score['refinement_outer'] = n_refine_outer
@@ -244,7 +254,8 @@ def main(box_shift: str = 'move_all', methods=None, horizon: int = 1):
     # on the final mesh + git state), next to the score.
     record_methods(
         os.path.join(_RESULTS, f'methods{suffix}.json'), methods, HC,
-        extra={'retopo_policy': policy, 'dt': dt,
+        extra={'retopo_policy': policy, 'dt': dt, 'dt_cfl': dt_cfl,
+               'L_domain': L_domain,
                'n_steps': n_steps, 't_end': t_end, 'horizon': horizon,
                'refinement_outer': n_refine_outer,
                'refinement_droplet': n_refine_droplet,
@@ -263,6 +274,8 @@ def main(box_shift: str = 'move_all', methods=None, horizon: int = 1):
                {'kind': 'diag_series', 'diags': diag_scalars})
     print(f"\nOscillation score saved to {score_path}")
     print(f"  summary                  = {score['summary']:.4e}")
+    print(f"  summary_two_fluid_gate   = "
+          f"{score['summary_two_fluid_gate']:.4e}")
     print(f"  l2_error_normalized      = {score['l2_error_normalized']:.4e}")
     print(f"  linf_error_normalized    = {score['linf_error_normalized']:.4e}")
     print(f"  tail_growth              = {score['tail_growth']:.4e}")

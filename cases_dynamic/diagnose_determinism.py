@@ -377,6 +377,14 @@ CASES: dict[str, tuple[int, Callable]] = {
         'hydrostatic_2D', 2, 'remap', n, h, c)),
     'droplet2d': (100, lambda n, h, c: _droplet(
         2, 'oscillating_droplet_2D', (2, 2), n, h, c)),
+    # laneC (2026-12-05): the 2D default until laneT (projection every
+    # step); the 'droplet2d' and 'droplet2d_workers' digests of the
+    # October laneT log are the digests of these two cases.
+    'droplet2d_projection1': (100, lambda n, h, c: _droplet(
+        2, 'oscillating_droplet_2D_projection1', (2, 2), n, h, c)),
+    'droplet2d_projection1_workers': (40, lambda n, h, c: _droplet(
+        2, 'oscillating_droplet_2D_projection1', (2, 2), n, h, c,
+        changes=dict(workers=2))),
     'droplet2d_bare': (100, lambda n, h, c: _droplet(
         2, 'oscillating_droplet_2D_bare_delaunay', (2, 2), n, h, c)),
     'droplet2d_adaptive': (60, lambda n, h, c: _droplet(
