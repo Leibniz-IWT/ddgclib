@@ -236,13 +236,29 @@ class TestOscillationBaseline3D(unittest.TestCase):
     change (the smallest in one key: ``projection_every=2`` on
     ``'legendre'``, 6.7e-3 in l2 with the tail tripled).
     The runner is the shipped one with redirected outputs
-    (``diagnose_box_shift.cmd_fullrun``)."""
+    (``diagnose_box_shift.cmd_fullrun``).
+
+    laneR (2026-12-06): the score carries the channels against the 3D
+    two-fluid reference (``src/_two_fluid_3d.py``) as well; the baseline
+    of the default shape pins them (l2 two-fluid 0.09160674675632004,
+    tail deviation -0.8622301997027231, KE max over the free energy of
+    the perturbation 1.160804791672578) and the 2x endurance run of the
+    default is pinned here.  No preset changed: the arms that pass
+    laneT's gate (``projection_every`` 3, 5, 10) regrow their kinetic
+    energy 3.2 to 3.4 times on the 2x horizon, the default does not
+    (``ke_regrowth_after_ref_peak`` 1.0)."""
 
     RTOL = 1e-7
     KEYS = ('l2_error_normalized', 'tail_growth', 'R_max_peak',
             'linf_error_normalized', 'summary')
+    KEYS_TWO_FLUID = (
+        'l2_error_normalized_two_fluid', 'linf_error_normalized_two_fluid',
+        'tail_growth_two_fluid_ref', 'tail_deviation_two_fluid',
+        'ke_max_over_surface_energy', 'ke_late_growth',
+        'ke_late_growth_two_fluid_ref', 'ke_regrowth_after_ref_peak',
+        'summary_two_fluid_gate')
 
-    def _run(self, perturbation):
+    def _run(self, perturbation, horizon=1):
         import argparse
         import json
         import os
@@ -253,15 +269,18 @@ class TestOscillationBaseline3D(unittest.TestCase):
             perturbation_3d,
         )
         suffix = '' if perturbation == perturbation_3d else f'_{perturbation}'
+        tag = f'oscillating_droplet_3D_move_all_{perturbation}'
+        if horizon != 1:
+            suffix += f'_h{horizon}'
+            tag += f'_h{horizon}'
         with tempfile.TemporaryDirectory() as tmp:
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore')
                 diagnose_box_shift.cmd_fullrun(argparse.Namespace(
                     runner='3d', box_shift='move_all', policy=None,
-                    perturbation=perturbation, out=tmp, no_anim=True))
-            res = os.path.join(
-                tmp, f'oscillating_droplet_3D_move_all_{perturbation}',
-                'results')
+                    perturbation=perturbation, horizon=horizon, out=tmp,
+                    no_anim=True))
+            res = os.path.join(tmp, tag, 'results')
             with open(os.path.join(res, f'score{suffix}.json')) as f:
                 score = json.load(f)
             with open(os.path.join(res, f'methods{suffix}.json')) as f:
@@ -303,9 +322,53 @@ class TestOscillationBaseline3D(unittest.TestCase):
         self.assertAlmostEqual(score['apex_l2_error_normalized']
                                / base['apex_l2_error_normalized'], 1.0,
                                delta=self.RTOL)
+        # laneR: the channels against the 3D two-fluid reference
+        self.assertEqual(score['inputs_two_fluid'], base['inputs_two_fluid'])
+        self.assertAlmostEqual(score['inputs_two_fluid']['omega'],
+                               9.810243726124217, places=9)
+        self.assertAlmostEqual(score['inputs_two_fluid']['beta'],
+                               8.600434546570959, places=9)
+        for key in self.KEYS_TWO_FLUID:
+            self.assertAlmostEqual(score[key] / base[key], 1.0,
+                                   delta=self.RTOL, msg=key)
+        self.assertAlmostEqual(score['l2_error_normalized_two_fluid'],
+                               0.09160674675632004, delta=1e-8)
+        # the pin does NOT pass the energy bound of the gate: its early
+        # KE maximum is above the free energy of the perturbation (the
+        # unperturbed droplet reaches 1.08 of it alone, laneR log)
+        self.assertAlmostEqual(score['ke_max_over_surface_energy'],
+                               1.160804791672578, delta=1e-7)
+        self.assertAlmostEqual(score['summary_two_fluid_gate'],
+                               0.1608047916725781, delta=1e-7)
+        self.assertEqual(score['ke_regrowth_after_ref_peak'], 1.0)
 
     def test_old_shape_cos_through_the_keyword(self):
         self._check('cos', 'baseline_oscillation_3d_cos.json')
+
+    def test_default_endurance_2x(self):
+        """laneR: the 2x horizon of the default (shape legendre).  The
+        KE falls monotonically after the reference's maximum; R_max does
+        not follow either reference there (it returns to the shape of
+        the unperturbed droplet, +0.42 eps R0)."""
+        score = self._run('legendre', horizon=2)
+        self.assertEqual(score['horizon'], 2)
+        self.assertEqual(score['n_frames'], 205)
+        self.assertAlmostEqual(score['tail_growth_two_fluid_ref'],
+                               0.8096294606703625, delta=1e-9)
+        self.assertLess(score['ke_late_growth_two_fluid_ref'], 1.0)
+        self.assertLess(score['ke_late_growth'], 1.0)
+        self.assertEqual(score['ke_regrowth_after_ref_peak'], 1.0)
+        for key, pin in (
+                ('l2_error_normalized', 0.1348968374203606),
+                ('l2_error_normalized_two_fluid', 0.18503972057370716),
+                ('tail_growth', 0.08782154562526019),
+                ('tail_deviation_two_fluid', -0.8915287178994881),
+                ('ke_late_growth', 0.07842073988141597),
+                ('ke_max_over_surface_energy', 1.160804791672578),
+                ('apex_l2_error_normalized', 0.12652510617760504)):
+            self.assertAlmostEqual(score[key] / pin, 1.0, delta=self.RTOL,
+                                   msg=key)
+        self.assertLess(score['mass_drift'], 1e-12)
 
 
 @pytest.mark.slow

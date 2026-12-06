@@ -36,6 +36,16 @@ to ``DIR/3d_<arm>_cos/``); without the option an arm runs on the
 default shape, which is how laneE re-judged the arms
 (``docs_temp/debug_session/laneE-legendre-default.md``).
 
+laneR (2026-12-06): the 3D runner scores against the 3D two-fluid
+reference as well (``src/_two_fluid_3d.py``) and takes the options of
+the 2D gate: ``run --dim 3 --arm NAME --horizon 2`` (the 2x endurance
+horizon, ``DIR/3d_<arm>_h2/``), ``--refine N [--refine-outer M]``
+(``DIR/3d_<arm>_r<N>[_o<M>]/``) and ``--eps-setup 0`` (the unperturbed
+droplet of the same configuration, ``DIR/3d_<arm>_eps0/``; its scores
+are normalised by the case's epsilon).  The verdicts are printed by
+``diagnose_lane_t_gate.py table --dim 3`` and the eps = 0 subtraction
+by ``diagnose_lane_r_3d.py``.
+
 ``merge_cdist`` cannot be carried by a preset (it is a length): the
 merge arms set it to :data:`MERGE_FRAC` of the smallest edge of the
 setup mesh (:func:`merge_cdist_for`).
@@ -121,7 +131,9 @@ ARMS: dict[int, dict[str, dict]] = {
         # single axes on the dual_only preset
         'pij_simplex': dict(edge_area_source='p_ij_simplex'),
         'p2': dict(projection_every=2),
+        'p3': dict(projection_every=3),         # laneR
         'p5': dict(projection_every=5),
+        'p10': dict(projection_every=10),       # laneR
         'noredis': dict(redistribute_mass=False),
         'ledger_adopt': dict(phase_ledger='adopt'),
         'ledger_snapshot': dict(phase_ledger='snapshot'),
@@ -143,6 +155,12 @@ ARMS: dict[int, dict[str, dict]] = {
                                     redistribute_mass=False),
         'pij_simplex_p2': dict(edge_area_source='p_ij_simplex',
                                projection_every=2),
+        'pij_simplex_p3': dict(edge_area_source='p_ij_simplex',
+                               projection_every=3),      # laneR
+        'pij_simplex_p5': dict(edge_area_source='p_ij_simplex',
+                               projection_every=5),      # laneR
+        'pij_simplex_p10': dict(edge_area_source='p_ij_simplex',
+                                projection_every=10),    # laneR
         # setup choice (not a method axis): the volume-preserving l mode
         # (the default shape since laneE; these arms name it explicitly)
         'legendre': dict(_setup=dict(perturbation='legendre')),
@@ -211,7 +229,8 @@ def _quarter_means(err) -> list[float]:
 def run_arm(dim: int, arm: str, out_root: str,
             perturbation: str | None = None, horizon: int = 1,
             refine: int | None = None, dt: float | None = None,
-            box: int = 1, refine_outer: int | None = None) -> dict:
+            box: int = 1, refine_outer: int | None = None,
+            eps_setup: float | None = None) -> dict:
     from cases_dynamic.oscillating_droplet.src._analytical import (
         max_radius_envelope, radius_perturbation,
         radius_perturbation_two_fluid,
@@ -228,11 +247,20 @@ def run_arm(dim: int, arm: str, out_root: str,
                        + (f'_o{refine_outer}' if refine_outer else '')
                        + (f'_box{box}' if box != 1 else '')
                        + ('_dt' if dt else '')
+                       + (f'_eps{eps_setup:g}' if eps_setup is not None
+                          else '')
                        + (f'_h{horizon}' if horizon != 1 else ''))
-    if refine:              # laneT: 2D refinement study (outer = droplet)
-        mod.n_refine_outer = mod.n_refine_droplet = refine
+    refinement = list(REFINE[dim])
+    if refine:              # laneT: refinement study (outer = droplet)
+        refinement = [refine, refine]
     if refine_outer:        # laneC: the outer mesh alone
-        mod.n_refine_outer = refine_outer
+        refinement[0] = refine_outer
+    if dim == 2:
+        mod.n_refine_outer, mod.n_refine_droplet = refinement
+    elif tuple(refinement) != REFINE[3]:        # laneR
+        setup_kw['refinement'] = tuple(refinement)
+    if eps_setup is not None:                   # laneR: the eps = 0 control
+        setup_kw['epsilon_setup'] = eps_setup
     if box != 1:            # laneC: the wall at box * 5 R0, the outer mesh
         k = int(np.log2(box))           # spacing kept (2^k times the box)
         if 2 ** k != box:
@@ -298,6 +326,10 @@ def run_arm(dim: int, arm: str, out_root: str,
     # the runner suffixes the artifacts of a non-default shape
     shape = setup_kw.get('perturbation', perturbation_3d)
     suffix = '' if dim == 2 or shape == perturbation_3d else f'_{shape}'
+    if dim == 3 and tuple(refinement) != REFINE[3]:
+        suffix += f'_r{refinement[0]}{refinement[1]}'
+    if eps_setup is not None:
+        suffix += f'_eps{eps_setup:g}'
     if horizon != 1:
         suffix += f'_h{horizon}'
     with open(os.path.join(mod._RESULTS, f'score{suffix}.json')) as f:
@@ -313,8 +345,9 @@ def run_arm(dim: int, arm: str, out_root: str,
         'dim': dim, 'arm': arm, 'base_preset': BASE[dim],
         'setup': ({} if dim == 2 else {'perturbation': shape}),
         'horizon': horizon,
-        'refinement': (list(REFINE[dim]) if dim == 3 else
+        'refinement': (refinement if dim == 3 else
                        [mod.n_refine_outer, mod.n_refine_droplet]),
+        'eps_setup': eps_setup,
         'box': box, 'dt_override': dt,
         'replace': {k: v for k, v in methods.to_dict().items()
                     if k not in ('label', 'notes')
@@ -354,8 +387,11 @@ def run_arm(dim: int, arm: str, out_root: str,
         env = np.asarray(max_radius_envelope(
             t, R0, EPS_CASE, inp['omega'], inp['beta'], l=l))
         doc['quarter_mean_err'] = _quarter_means((R_max - env) / scale)
-        doc['two_fluid_reference'] = ('not applicable: the two-fluid '
-                                      'dispersion is implemented in 2D only')
+        tf = score['inputs_two_fluid']      # laneR: src/_two_fluid_3d.py
+        env_tf = np.asarray(radius_perturbation_two_fluid(
+            t, 0.0, R0, EPS_CASE, l, tf['omega'], tf['beta']))
+        doc['quarter_mean_err_two_fluid'] = _quarter_means(
+            (R_max - env_tf) / scale)
         doc['dual_vol_drift_post'] = score.get('dual_vol_drift_post')
     with open(os.path.join(mod._RESULTS, 'laneD.json'), 'w') as f:
         json.dump(doc, f, indent=2)
@@ -441,25 +477,32 @@ if __name__ == '__main__':
                     help="3D: initial shape of the arm (default: the arm's "
                          "own, else perturbation_3d of src/_params.py)")
     ap.add_argument('--horizon', type=int, default=1,
-                    help='2D run: horizon * t_end with the standard frame '
-                         'cadence (laneT), written to DIR/2d_<arm>_h<N>/')
+                    help='run: horizon * t_end with the standard frame '
+                         'cadence (laneT; 3D since laneR), written to '
+                         'DIR/<dim>d_<arm>_h<N>/')
     ap.add_argument('--refine', type=int, default=None,
-                    help='2D run: outer and droplet refinement (laneT; '
-                         'default the pinned 3/3), written to '
-                         'DIR/2d_<arm>_r<N>/')
+                    help='run: outer and droplet refinement (laneT; 3D '
+                         'since laneR; default the pinned 3/3 in 2D and '
+                         '2/2 in 3D), written to DIR/<dim>d_<arm>_r<N>/')
     ap.add_argument('--dt', type=float, default=None,
                     help='2D run: a fixed time step in place of the CFL one '
                          '(laneC: the same dt on several meshes), written '
                          'to DIR/2d_<arm>[_r<N>]_dt/')
     ap.add_argument('--refine-outer', type=int, default=None,
-                    help='2D run: the outer refinement alone (laneC; the '
-                         'droplet keeps --refine or the pinned 3), written '
-                         'to DIR/2d_<arm>[_r<N>]_o<M>/')
+                    help='run: the outer refinement alone (laneC; the '
+                         'droplet keeps --refine or the pinned one), '
+                         'written to DIR/<dim>d_<arm>[_r<N>]_o<M>/')
     ap.add_argument('--box', type=int, default=1,
                     help='2D run: the wall at BOX * 5 R0 (a power of 2; the '
                          'outer refinement is raised by log2(BOX) so the '
                          'outer spacing is kept; laneC), written to '
                          'DIR/2d_<arm>[_r<N>]_box<BOX>/')
+    ap.add_argument('--eps-setup', type=float, default=None,
+                    help='3D run: build the mesh with this amplitude in '
+                         'place of the case epsilon (laneR: 0 = the '
+                         'unperturbed droplet; scores stay normalised by '
+                         'the case epsilon), written to '
+                         'DIR/3d_<arm>_eps<E>/')
     a = ap.parse_args()
     if a.task == 'list':
         for dim in (2, 3):
@@ -476,13 +519,17 @@ if __name__ == '__main__':
     if a.perturbation and a.dim != 3:
         ap.error('--perturbation applies to --dim 3')
     os.makedirs(a.out, exist_ok=True)
-    if ((a.horizon != 1 or a.refine or a.dt or a.box != 1 or a.refine_outer)
-            and (a.dim != 2 or a.task != 'run')):
-        ap.error('--horizon, --refine, --refine-outer, --dt and --box '
-                 'apply to run --dim 2')
+    if ((a.dt or a.box != 1) and (a.dim != 2 or a.task != 'run')):
+        ap.error('--dt and --box apply to run --dim 2')
+    if ((a.horizon != 1 or a.refine or a.refine_outer
+         or a.eps_setup is not None) and a.task != 'run'):
+        ap.error('--horizon, --refine, --refine-outer and --eps-setup '
+                 'apply to run')
+    if a.eps_setup is not None and a.dim != 3:
+        ap.error('--eps-setup applies to run --dim 3')
     if a.task == 'run':
         run_arm(a.dim, a.arm, a.out, a.perturbation, a.horizon, a.refine,
-                a.dt, a.box, a.refine_outer)
+                a.dt, a.box, a.refine_outer, a.eps_setup)
     else:
         doc = run_iface(a.dim, a.arm, a.n_steps, a.perturbation)
         path = os.path.join(

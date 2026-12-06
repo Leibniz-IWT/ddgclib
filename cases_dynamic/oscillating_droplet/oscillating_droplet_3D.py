@@ -18,6 +18,10 @@ Usage
     python cases_dynamic/oscillating_droplet/oscillating_droplet_3D.py \
         --perturbation cos   # the initial shape of every pin before
                              # 2026-12-04 (score_cos.json, ...)
+    python cases_dynamic/oscillating_droplet/oscillating_droplet_3D.py \
+        --horizon 2          # endurance run of the tail gate (laneR): the
+                             # frames of the standard run continued to
+                             # 2 t_end, written to score_h2.json
 """
 import argparse
 import os
@@ -35,6 +39,9 @@ from cases_dynamic.oscillating_droplet.src._analytical import (
     rayleigh_frequency, lamb_damping_rate, damped_frequency,
     max_radius_envelope,
 )
+from cases_dynamic.oscillating_droplet.src._two_fluid_3d import (
+    two_fluid_omega_beta_3d,
+)
 from cases_dynamic.oscillating_droplet.src._setup import (
     setup_oscillating_droplet,
 )
@@ -42,7 +49,8 @@ from cases_dynamic.oscillating_droplet.src._plot_helpers import (
     plot_radius_envelope, plot_energy_history, compute_diagnostics,
 )
 from cases_dynamic.oscillating_droplet.src._metrics import (
-    oscillation_score_3d, save_score,
+    oscillation_score_3d, save_score, add_two_fluid_reference,
+    add_two_fluid_ke_gate,
 )
 from ddgclib.data import StateHistory
 from ddgclib.methods import PRESETS, record_methods
@@ -62,7 +70,9 @@ _POLICY_PRESETS = {
 
 
 def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
-         methods=None, perturbation: str = perturbation_3d):
+         methods=None, perturbation: str = perturbation_3d,
+         horizon: int = 1, refinement: tuple[int, int] = (2, 2),
+         epsilon_setup: float | None = None):
     """*methods*: an A/B arm (``preset.replace(...)``, laneD
     ``diagnose_lane_d_arms.py``) run instead of the preset of
     *retopo_policy*; it is recorded as policy ``'arm'`` and writes
@@ -70,8 +80,21 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
     *perturbation*: the setup choice of ``setup_oscillating_droplet``
     (default ``perturbation_3d`` of ``src/_params.py``: ``'legendre'``,
     the mode l itself; ``'cos'`` = the shape of every pin before
-    2026-12-04, suffixed artifacts)."""
+    2026-12-04, suffixed artifacts).
+    *horizon*: the run continues to ``horizon * t_end`` with the frame
+    cadence of the standard run (laneR: 2 = the endurance horizon of the
+    tail gate; its score is not comparable with a standard pin).
+    *refinement*: ``(outer, droplet)`` of the mesh builder (laneR: the
+    refinement check of the default; the pins are (2, 2)).
+    *epsilon_setup*: the amplitude the mesh is built with in place of
+    the case's ``epsilon`` (laneR: 0.0 = the unperturbed droplet, whose
+    motion is the discrete shape mode of laneG alone).  The time step is
+    that of its own mesh and the scores stay normalised by the case's
+    ``epsilon``, so they read as "error if this were the perturbed
+    run", not as a pin."""
     dim = 3
+    eps_setup = epsilon if epsilon_setup is None else epsilon_setup
+    refinement_outer, refinement_droplet = refinement
     if methods is not None:
         if retopo_policy is not None:
             raise ValueError("pass retopo_policy or methods, not both")
@@ -114,11 +137,11 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
     print("\nBuilding mesh...")
     HC, bV, mps, bc_set, dudt_fn, _setup_retopo_fn, params = \
         setup_oscillating_droplet(
-            dim=dim, R0=R0, epsilon=epsilon, l=l,
+            dim=dim, R0=R0, epsilon=eps_setup, l=l,
             rho_d=rho_d, rho_o=rho_o, mu_d=mu_d, mu_o=mu_o,
             gamma=gamma, K_d=K_d, K_o=K_o, L_domain=L_domain,
-            refinement_outer=2,
-            refinement_droplet=2,
+            refinement_outer=refinement_outer,
+            refinement_droplet=refinement_droplet,
             box_shift=box_shift,
             perturbation=perturbation,
             methods=methods,   # every method choice of the setup and run
@@ -148,6 +171,12 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
         suffix += f'_{box_shift}'
     if perturbation != perturbation_3d:
         suffix += f'_{perturbation}'
+    if refinement != (2, 2):
+        suffix += f'_r{refinement_outer}{refinement_droplet}'
+    if epsilon_setup is not None:
+        suffix += f'_eps{epsilon_setup:g}'
+    if horizon != 1:
+        suffix += f'_h{horizon}'
     snapshots_dir = _SNAPSHOTS + suffix
 
     # -- CFL timestep --
@@ -162,6 +191,9 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
     t_end = min(t_end_3d, 5.0 / beta if beta > 0 else 0.01)
     n_steps = int(t_end / dt) + 1
     record_every = max(1, n_steps // 100)
+    if horizon != 1:        # the standard run's frames, continued
+        t_end = horizon * t_end
+        n_steps = int(t_end / dt) + 1
     print(f"dt={dt:.2e}, n_steps={n_steps}, t_end={t_end:.4f}")
 
     # -- Recording --
@@ -228,8 +260,26 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
     )
     # Record the runner configuration in the score so score.json is
     # self-describing (laneG; baseline diffs ignore extra keys).
-    score['refinement_outer'] = 2
-    score['refinement_droplet'] = 2
+    # Two-fluid reference and the KE gate of laneT (laneR, 2026-12-06):
+    # the least-damped root of the 3D viscous two-fluid dispersion
+    # relation (src/_two_fluid_3d.py; unbounded outer fluid, linear,
+    # incompressible).  The pinned Rayleigh-Lamb channels above stay.
+    omega_tf, beta_tf = two_fluid_omega_beta_3d(
+        l, gamma, mu_d, rho_d, R0, mu_outer=mu_o, rho_outer=rho_o,
+    )
+    score = add_two_fluid_reference(
+        score, diag_list, R0=R0, epsilon=epsilon, l=l,
+        omega_two_fluid=omega_tf, beta_two_fluid=beta_tf, radius='R_max',
+    )
+    score = add_two_fluid_ke_gate(
+        score, diag_list, R0=R0, epsilon=epsilon, l=l, gamma=gamma,
+        omega_two_fluid=omega_tf, beta_two_fluid=beta_tf, dim=dim,
+    )
+    score['horizon'] = horizon
+    if epsilon_setup is not None:
+        score['epsilon_setup'] = epsilon_setup
+    score['refinement_outer'] = refinement_outer
+    score['refinement_droplet'] = refinement_droplet
     score['retopo_policy'] = retopo_policy
     score['box_shift'] = box_shift
     score['perturbation'] = params['perturbation']
@@ -238,13 +288,23 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
     record_methods(
         os.path.join(_RESULTS, f'methods{suffix}.json'), methods, HC,
         extra={'retopo_policy': retopo_policy, 'dt': dt,
-               'n_steps': n_steps, 't_end': t_end,
-               'refinement_outer': 2, 'refinement_droplet': 2,
+               'n_steps': n_steps, 't_end': t_end, 'horizon': horizon,
+               'epsilon_setup': eps_setup,
+               'refinement_outer': refinement_outer,
+               'refinement_droplet': refinement_droplet,
                'box_shift': params['box_shift'],
                'clamp_gap': params['clamp_gap'],
                'perturbation': params['perturbation'],
                'K_d': K_d, 'K_o': K_o},
     )
+    # Raw diagnostic series alongside (scalar fields only), as the 2D
+    # runner writes it: a reference change re-scores without a re-run.
+    diag_scalars = [
+        {k: float(v) for k, v in dd.items() if np.ndim(v) == 0}
+        for dd in diag_list
+    ]
+    save_score(os.path.join(_RESULTS, f'diag_series{suffix}.json'),
+               {'kind': 'diag_series', 'diags': diag_scalars})
     print(f"\n3D oscillation score saved to {score_path}")
     print(f"  summary                  = {score['summary']:.4e}")
     print(f"  l2_error_normalized      = {score['l2_error_normalized']:.4e}")
@@ -256,6 +316,17 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
     print(f"  mass_drift               = {score['mass_drift']:.4e}")
     print(f"  R_max_peak               = {score['R_max_peak']:.6f}")
     print(f"  boundary_saturation      = {score['boundary_saturation']}")
+    print(f"  -- two-fluid reference (omega={omega_tf:.4f}, "
+          f"beta={beta_tf:.4f}) --")
+    print(f"  l2_error_norm_two_fluid  = "
+          f"{score['l2_error_normalized_two_fluid']:.4e}")
+    print(f"  tail_deviation_two_fluid = "
+          f"{score['tail_deviation_two_fluid']:+.4e} (reference tail "
+          f"{score['tail_growth_two_fluid_ref']:.4f})")
+    print(f"  ke_max_over_surface_energy = "
+          f"{score['ke_max_over_surface_energy']:.4e}")
+    print(f"  ke_late_growth           = {score['ke_late_growth']:.4e} "
+          f"(reference {score['ke_late_growth_two_fluid_ref']:.4f})")
     if score['boundary_saturation']:
         print("  WARNING: R_max reached the outer mesh boundary — the "
               "trajectory is non-physical; do NOT read the errors above "
@@ -332,6 +403,12 @@ if __name__ == '__main__':
              "which in 3D carries an l = 0 part of -eps / 3, written to "
              "suffixed artifacts",
     )
+    parser.add_argument(
+        '--horizon', type=int, default=1,
+        help="Run to horizon * t_end with the standard frame cadence "
+             "(laneR: 2 = endurance horizon of the tail gate), written to "
+             "suffixed artifacts (score_h2.json, ...)",
+    )
     args = parser.parse_args()
     main(retopo_policy=args.retopo, box_shift=args.box_shift,
-         perturbation=args.perturbation)
+         perturbation=args.perturbation, horizon=args.horizon)

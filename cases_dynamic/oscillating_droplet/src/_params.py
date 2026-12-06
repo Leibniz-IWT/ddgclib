@@ -223,6 +223,42 @@ retopo_policy_2d = 'delaunay_remap'
 # perturbation='legendre' (--perturbation legendre) the same preset scores
 # l2 0.10103 / tail 0.15008 against 0.24811 / 0.08417.  Lane D left the
 # default shape unchanged (worse tail ratio); see its lane log, section 4.
+#
+# laneR (2026-12-06, docs_temp/debug_session/laneR-3d-two-fluid-reference.md):
+# the 3D score carries a two-fluid reference as well (src/_two_fluid_3d.py:
+# the viscous two-fluid dispersion relation, least-damped root s = -8.6004
+# + 4.7195i for these parameters, i.e. omega 9.8102 / beta 8.6004 in place
+# of the inviscid-frequency / single-fluid-decay pair 16.5145 / 31.25) and
+# the KE channels of laneT's gate.  Default shape, refinement 2/2,
+# workstation:
+#
+#   arm (preset.replace)       l2       l2_two_fluid  KE_max/E0  regrowth 2x  apex l2 2x
+#   dual_only (default, pin)   0.10103  0.09161       1.1608     1.00         0.127
+#   projection_every=2         0.10171  0.06479       0.8869     3.12         0.176
+#   projection_every=3         0.09082  0.06414       0.8424     3.45         0.245
+#   projection_every=5         0.08303  0.06573       0.8173     3.32         0.298
+#   projection_every=10        0.07695  0.06612       0.8004     3.23         0.335
+#   edge_area_source p_ij_simplex  0.18995  0.21083   0.8621     1.00         0.168
+#   redistribute_mass=False    0.37542  0.40770       31.67      4.32         0.502
+#   connectivity='delaunay'    1.59654  1.56978       129.8      31.2         2.021
+#
+# NOTHING FLIPPED.  Cadences 3, 5 and 10 pass laneT's gate as written
+# (lower l2 against both references, energy bound, tail, late growth on
+# 1x and 2x), but their kinetic energy grows again after the reference's
+# KE maximum (column "regrowth": largest KE over the smallest earlier KE
+# after 0.1063 s; on the 4x horizon cadence 3 ends at a new KE maximum,
+# 1.12 E0, cadence 5 at 1.73 E0) and the pole leaves R_max (apex l2).  The
+# gate's late-growth check cannot see it: it is scaled by an early KE
+# maximum near 0.01 s that the UNPERTURBED droplet (eps = 0, same preset)
+# produces alone, 1.08 E0 on the default and 0.82 E0 with cadence 3.  That
+# droplet settles at R_max +0.42 eps R0 / R_min -0.99 eps R0 (laneG's
+# discrete shape of the cube-sphere), so the pinned l2 0.101 is a
+# cancellation: with the eps = 0 run subtracted the default is a
+# one-signed over-decay (quarter means -0.06, -0.28, -0.45, -0.50; l2
+# 0.366, two-fluid 0.396).  The two-fluid reference explains none of the
+# late over-decay: it lies above the old pair by 0.057 / 0.047 eps R0 in
+# the middle quarters.  The 3D flip rule therefore carries a fourth check
+# (tail_gate_two_fluid(..., regrowth=True); debugging_plan.md rule 5).
 retopo_policy_3d = 'dual_only'
 
 # Initial shape of the 3D runner (oscillating_droplet_3D.py

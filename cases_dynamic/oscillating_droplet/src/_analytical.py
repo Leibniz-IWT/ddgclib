@@ -388,6 +388,7 @@ def radius_perturbation_two_fluid(
     l: int,
     omega: float,
     beta: float,
+    shape: str = 'cos',
 ) -> float | np.ndarray:
     """Two-fluid-reference interface radius R(theta, t).
 
@@ -403,22 +404,36 @@ def radius_perturbation_two_fluid(
     initial-value problem (Prosperetti, J. Fluid Mech. 100:333 (1980),
     3D analogue) adds a short vorticity-diffusion transient before the
     least-damped mode dominates; that transient is neglected here.
+
+    ``shape='legendre'`` (laneR, 2026-12-06): the angular factor is
+    ``P_l(cos theta)``, the 3D axisymmetric mode, with ``(omega, beta)``
+    from :func:`._two_fluid_3d.two_fluid_omega_beta_3d`; ``'cos'``
+    (default) is the 2D mode.  Both equal 1 at theta = 0.
     """
+    if shape not in ('cos', 'legendre'):
+        raise ValueError(f"shape must be 'cos' or 'legendre', got {shape!r}")
     t = np.asarray(t, dtype=float)
     theta = np.asarray(theta, dtype=float)
     temporal = mode_temporal_ivp(t, omega, beta)
-    return R0 + epsilon * R0 * temporal * np.cos(l * theta)
+    if shape == 'legendre':
+        angular = np.polynomial.legendre.legval(
+            np.cos(theta), [0.0] * l + [1.0])
+    else:
+        angular = np.cos(l * theta)
+    return R0 + epsilon * R0 * temporal * angular
 
 
-def _bessel_ratio_iv(l: int, z: complex) -> complex:
-    """I_l'(z)/I_l(z) via exponentially scaled Bessels (overflow-safe)."""
+def _bessel_ratio_iv(l: float, z: complex) -> complex:
+    """I_l'(z)/I_l(z) via exponentially scaled Bessels (overflow-safe);
+    any real order *l* (half-integer in :mod:`._two_fluid_3d`)."""
     from scipy import special
     num = 0.5 * (special.ive(l - 1, z) + special.ive(l + 1, z))
     return num / special.ive(l, z)
 
 
-def _bessel_ratio_kv(l: int, z: complex) -> complex:
-    """K_l'(z)/K_l(z) via exponentially scaled Bessels (overflow-safe)."""
+def _bessel_ratio_kv(l: float, z: complex) -> complex:
+    """K_l'(z)/K_l(z) via exponentially scaled Bessels (overflow-safe);
+    any real order *l* (half-integer in :mod:`._two_fluid_3d`)."""
     from scipy import special
     num = -0.5 * (special.kve(l - 1, z) + special.kve(l + 1, z))
     return num / special.kve(l, z)
@@ -515,6 +530,43 @@ def _newton_complex(f, s0: complex, tol: float = 1e-13,
     return None
 
 
+def _dispersion_roots(f, S: float) -> list[complex]:
+    """Decaying roots of the dispersion function *f* by multi-seed complex
+    Newton over the seed grid of rate scale *S* (shared by the 2D and the
+    3D relation, :mod:`._two_fluid_3d`): deduplicated, folded to
+    ``Im s >= 0``, sorted least-damped first; ``|s| ~ 0`` fixed points
+    filtered."""
+    roots: list[complex] = []
+    for re in np.linspace(-4 * S, -0.02 * S, 8):
+        for im in np.linspace(0.0, 2.5 * S, 6):
+            r = _newton_complex(f, re + 1j * im)
+            if r is None or r.real > 0 or abs(r) < 1e-4 * S:
+                continue
+            r = complex(r.real, abs(r.imag))
+            if all(abs(r - r0) > 1e-6 * S for r0 in roots):
+                roots.append(r)
+    roots.sort(key=lambda z: -z.real)
+    return roots
+
+
+def _omega_beta_from_roots(roots: list[complex]) -> tuple[float, float]:
+    """Damped-oscillator ``(omega, beta)`` of the least-damped root(s);
+    the mapping documented in :func:`two_fluid_omega_beta_2d`."""
+    if not roots:
+        raise RuntimeError("no dispersion roots found")
+    s1 = roots[0]
+    if abs(s1.imag) > 1e-8 * abs(s1):
+        return float(abs(s1)), float(-s1.real)
+    reals = [r for r in roots if abs(r.imag) <= 1e-8 * abs(r)]
+    if len(reals) < 2:
+        raise RuntimeError(
+            f"least-damped root {s1} is real but no second real root "
+            "was found to form the aperiodic (omega, beta) pair"
+        )
+    lam1, lam2 = -reals[0].real, -reals[1].real
+    return float(np.sqrt(lam1 * lam2)), float(0.5 * (lam1 + lam2))
+
+
 def two_fluid_dispersion_roots_2d(
     l: int, gamma: float, mu: float, rho: float, R0: float,
     mu_outer: float, rho_outer: float,
@@ -546,17 +598,7 @@ def two_fluid_dispersion_roots_2d(
         return two_fluid_dispersion_det_2d(
             s, l, gamma, mu, rho, R0, mu_outer, rho_outer)
 
-    roots: list[complex] = []
-    for re in np.linspace(-4 * S, -0.02 * S, 8):
-        for im in np.linspace(0.0, 2.5 * S, 6):
-            r = _newton_complex(f, re + 1j * im)
-            if r is None or r.real > 0 or abs(r) < 1e-4 * S:
-                continue
-            r = complex(r.real, abs(r.imag))
-            if all(abs(r - r0) > 1e-6 * S for r0 in roots):
-                roots.append(r)
-    roots.sort(key=lambda z: -z.real)
-    return roots
+    return _dispersion_roots(f, S)
 
 
 def two_fluid_omega_beta_2d(
@@ -584,21 +626,8 @@ def two_fluid_omega_beta_2d(
     not overdamped like the single-fluid Lamb mapping (beta 25,
     omega 12.91, slow rate 3.59 1/s).
     """
-    roots = two_fluid_dispersion_roots_2d(
-        l, gamma, mu, rho, R0, mu_outer, rho_outer)
-    if not roots:
-        raise RuntimeError("no dispersion roots found")
-    s1 = roots[0]
-    if abs(s1.imag) > 1e-8 * abs(s1):
-        return float(abs(s1)), float(-s1.real)
-    reals = [r for r in roots if abs(r.imag) <= 1e-8 * abs(r)]
-    if len(reals) < 2:
-        raise RuntimeError(
-            f"least-damped root {s1} is real but no second real root "
-            "was found to form the aperiodic (omega, beta) pair"
-        )
-    lam1, lam2 = -reals[0].real, -reals[1].real
-    return float(np.sqrt(lam1 * lam2)), float(0.5 * (lam1 + lam2))
+    return _omega_beta_from_roots(two_fluid_dispersion_roots_2d(
+        l, gamma, mu, rho, R0, mu_outer, rho_outer))
 
 
 def kinetic_energy_envelope(

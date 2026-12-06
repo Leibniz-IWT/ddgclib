@@ -908,7 +908,19 @@ _AXES: list[MethodAxis] = [
                  '-0.312 / -0.344 / -0.348) does not vanish under '
                  'refinement and does not depend on the time step (3/3: '
                  'l2 0.17439 / 0.17370 / 0.17361 at dt 6.2e-05 / 2.8e-05 '
-                 '/ 1.4e-05)'),
+                 '/ 1.4e-05). laneR 2026-12-06 (3D droplet, the default '
+                 'there; scored against the 3D two-fluid reference, '
+                 'docs_temp/debug_session/laneR-3d-two-fluid-reference.md): '
+                 'l2 0.10102577175913009, l2_two_fluid '
+                 '0.09160674675632004, KE max 1.1608 of the free energy of '
+                 'the perturbation (the unperturbed droplet alone: 1.0825; '
+                 'it settles at R_max +0.42 eps R0), KE monotone after the '
+                 'reference peak on 1x, 2x and 4x. With the eps = 0 run '
+                 'subtracted a one-signed over-decay against the two-fluid '
+                 'reference, last-quarter mean -0.505 at 2/2 and -0.529 at '
+                 '3/3 (l2 0.396 / 0.413): the 3D counterpart of the 2D '
+                 'over-decay. Refinement 1/1, 2/2, 3/3: l2 3.210 / 0.101 / '
+                 '0.438 (not converging; 2/2 is a sign change)'),
             _opt('N>1', 'Project every N-th call; off-cadence remap snapshots '
                  'are strain-advanced (evolve_snapshot_local_strain)', 'validated',
                  'ddgclib/operators/mass_redistribution.py:evolve_snapshot_local_strain',
@@ -985,7 +997,26 @@ _AXES: list[MethodAxis] = [
                  'dt do not carry it, the mesh spacing does (droplet and '
                  'outer). No cadence dominates N=2 on every mesh (N = 3, '
                  '5, 10 lose at 3/3 on both references and fail the gate '
-                 'at 2/2): no candidate',
+                 'at 2/2): no candidate. laneR 2026-12-06, 3D droplet '
+                 '(dual_only, shape legendre, 2/2) against the 3D two-fluid '
+                 'reference: N = 2 / 3 / 5 / 10 l2 0.10171 / '
+                 '0.09082237499135766 / 0.08303 / 0.07695, l2_two_fluid '
+                 '0.06479 / 0.06414144259537699 / 0.06573 / 0.06612 (N=1: '
+                 '0.10103 / 0.09161); N = 3, 5, 10 pass the laneT gate on '
+                 '1x and 2x. NOT ADOPTED in 3D: after the reference KE '
+                 'maximum their KE grows again, 3.12 / 3.45 / 3.32 / 3.23 '
+                 'times on 2x (N=1: 1.00), on 4x N=3 ends at a new KE '
+                 'maximum 1.12 E0 and N=5 at 1.73 E0 (N=1 decays to 0.056 '
+                 'E0), the pole leaves R_max (apex l2 on 2x 0.176 / 0.245 '
+                 '/ 0.298 / 0.335 against 0.127), and at 3/3 N=3 is worse '
+                 'than N=1 (0.552 / 0.523 against 0.438 / 0.403). The '
+                 'regrowth is in the unperturbed droplet as well (eps = 0, '
+                 'N=3). With the eps = 0 run subtracted N=3 reads l2 0.202 '
+                 '/ two-fluid 0.224 at 2/2 and 0.037 / 0.053 at 3/3 (N=1: '
+                 '0.366 / 0.396 and 0.383 / 0.413): it removes the '
+                 'over-decay of the mode and pumps the discrete shape of '
+                 'the cube-sphere. 3D rule: tail_gate_two_fluid(..., '
+                 'regrowth=True)',
                  phases='multi'),
         ),
     ),

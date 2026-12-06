@@ -603,11 +603,12 @@ def cmd_fullrun(args) -> None:
         if args.runner != '3d':
             raise SystemExit('--perturbation applies to the 3d runner')
         tag += f"_{shape}"
-    # laneT: 2D endurance horizon of the tail gate (score_h<N>.json)
+    # laneT: 2D endurance horizon of the tail gate (score_h<N>.json);
+    # laneR (2026-12-06): the 3D runner takes it as well
     horizon = getattr(args, 'horizon', None) or 1
     if horizon != 1:
-        if args.runner != '2d':
-            raise SystemExit('--horizon applies to the 2d runner')
+        if args.runner not in ('2d', '3d'):
+            raise SystemExit('--horizon applies to the 2d and 3d runners')
         tag += f"_h{horizon}"
     out = os.path.join(args.out, tag)
     mod._FIG = os.path.join(out, 'fig')
@@ -621,7 +622,8 @@ def cmd_fullrun(args) -> None:
           f"-> {out}")
     if args.runner == '3d':
         mod.main(retopo_policy=args.policy, box_shift=args.box_shift,
-                 **({'perturbation': shape} if shape else {}))
+                 **({'perturbation': shape} if shape else {}),
+                 **({'horizon': horizon} if horizon != 1 else {}))
     else:
         if args.policy:
             if args.runner != '2d':
@@ -658,8 +660,9 @@ def main() -> None:
                          "runner's, 'legendre' since laneE; 'cos' = every "
                          "earlier 3D pin)")
     ap.add_argument('--horizon', type=int, default=None,
-                    help="fullrun --runner 2d: run to N * t_end (laneT, the "
-                         "endurance horizon of the tail gate is 2)")
+                    help="fullrun --runner 2d / 3d: run to N * t_end "
+                         "(laneT, laneR: the endurance horizon of the tail "
+                         "gate is 2)")
     ap.add_argument('--no-anim', dest='no_anim', action='store_true')
     args = ap.parse_args()
     {'census': cmd_census, 'mesh': cmd_mesh, 'shearing': cmd_shearing,

@@ -33,6 +33,14 @@ Usage (repo root, ddg env python)::
 
 A ``score.json`` written before laneT (the laneD scratch tree) is
 completed from its ``diag_series.json``.
+
+laneR (2026-12-06): ``table --dim 3`` reads the 3D arms
+(``DIR/3d_<arm>[_h2]/``; the 3D runner writes the same channels against
+the 3D two-fluid reference, ``src/_two_fluid_3d.py``).  The 3D pin is
+the arm ``base``, so pass ``--pin base``.  In 3D the verdict includes
+the check ``regrowth`` (``tail_gate_two_fluid(..., regrowth=True)``: no
+KE rise after the reference's KE maximum that the pin does not have);
+the column is printed in 2D as well and is not part of the 2D verdict.
 """
 from __future__ import annotations
 
@@ -54,13 +62,15 @@ HORIZONS = (1, 2)
 
 
 REFINE = None       # --refine N: the arms run with --refine N (2d_<arm>_r<N>)
+DIM = 2             # --dim 3: the 3D arms (laneR)
 
 
 def _path(out: str, arm: str, horizon: int, name: str = 'score') -> str:
     sfx = '' if horizon == 1 else f'_h{horizon}'
     r = f'_r{REFINE}' if REFINE else ''
-    return os.path.join(out, f'2d_{arm}{r}{sfx}', 'results',
-                        f'{name}{sfx}.json')
+    rs = f'_r{REFINE}{REFINE}' if REFINE and DIM == 3 else ''
+    return os.path.join(out, f'{DIM}d_{arm}{r}{sfx}', 'results',
+                        f'{name}{rs}{sfx}.json')
 
 
 def load(out: str, arm: str, horizon: int) -> dict | None:
@@ -72,21 +82,23 @@ def load(out: str, arm: str, horizon: int) -> dict | None:
         return None
     with open(p) as f:
         score = json.load(f)
-    if 'tail_deviation_two_fluid' not in score:
+    if ('tail_deviation_two_fluid' not in score
+            or 'ke_regrowth_after_ref_peak' not in score):   # pre-laneR
         with open(_path(out, arm, horizon, 'diag_series')) as f:
             diags = json.load(f)['diags']
         tf = score['inputs_two_fluid']
         add_two_fluid_ke_gate(score, diags, R0=R0, epsilon=epsilon, l=l,
                               gamma=gamma, omega_two_fluid=tf['omega'],
-                              beta_two_fluid=tf['beta'])
+                              beta_two_fluid=tf['beta'], dim=DIM)
     return score
 
 
 def arms_found(out: str) -> list[str]:
     r = f'_r{REFINE}' if REFINE else ''
     names = (d[3:len(d) - len(r)] for d in os.listdir(out)
-             if d.startswith('2d_') and d.endswith(r))
+             if d.startswith(f'{DIM}d_') and d.endswith(r))
     return sorted(a for a in names if '_r' not in a and '_h' not in a
+                  and '_eps' not in a
                   and os.path.exists(_path(out, a, 1)))
 
 
@@ -109,14 +121,16 @@ def table(out: str, pin: str) -> str:
             '',
             '| arm | l2 | l2 two-fluid | tail (old) | old gate: tail <= '
             'pin | tail deviation | KE max / E0 | late growth | energy '
-            'bound | tail | late growth | new gate |',
-            '|---|---|---|---|---|---|---|---|---|---|---|---|',
+            'bound | tail | late growth | new gate | KE regrowth after '
+            'the reference peak | regrowth |',
+            '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
         ]
         for arm in arms_found(out):
             s = load(out, arm, h)
             if s is None:
                 continue
-            v = tail_gate_two_fluid(s, ref)
+            v = tail_gate_two_fluid(s, ref)         # laneT's three checks
+            reg = tail_gate_two_fluid(s, ref, regrowth=True)['regrowth']
             yn = lambda b: 'pass' if b else 'FAIL'   # noqa: E731
             lines.append(
                 f"| `{arm}` | {s['l2_error_normalized']!r} | "
@@ -127,11 +141,16 @@ def table(out: str, pin: str) -> str:
                 f"{s['ke_max_over_surface_energy']:.4e} | "
                 f"{s['ke_late_growth']:.6f} | {yn(v['energy_bound'])} | "
                 f"{yn(v['tail'])} | {yn(v['late_growth'])} | "
-                f"{yn(v['passed'])} |")
+                f"{yn(v['passed'])} | "
+                f"{s['ke_regrowth_after_ref_peak']:.4f} | {yn(reg)} |")
     # flip rule: better l2 on the scored horizon, gate on both horizons
     lines += ['', f'flip rule against the pin `{pin}`:', '',
               '| arm | l2 lower | l2 two-fluid lower | gate 1x | '
-              'gate 2x | verdict |', '|---|---|---|---|---|---|']
+              'gate 2x | verdict |'
+              + (' regrowth 1x | regrowth 2x | verdict with regrowth '
+                 '(the 3D rule) |' if DIM == 3 else ''),
+              '|---|---|---|---|---|---|' + ('---|---|---|' if DIM == 3
+                                             else '')]
     for arm in arms_found(out):
         if arm == pin:
             continue
@@ -144,7 +163,15 @@ def table(out: str, pin: str) -> str:
               else tail_gate_two_fluid(s2, pins[2])['passed'])
         verdict = ('no 2x run' if g2 is None else
                    'PASSES' if (l2 and l2tf and g1 and g2) else 'fails')
-        lines.append(f'| `{arm}` | {l2} | {l2tf} | {g1} | {g2} | {verdict} |')
+        row = f'| `{arm}` | {l2} | {l2tf} | {g1} | {g2} | {verdict} |'
+        if DIM == 3:
+            r1 = tail_gate_two_fluid(s1, pins[1], regrowth=True)['regrowth']
+            r2 = (None if g2 is None else tail_gate_two_fluid(
+                s2, pins[2], regrowth=True)['regrowth'])
+            v3 = ('no 2x run' if g2 is None else 'PASSES'
+                  if (l2 and l2tf and g1 and g2 and r1 and r2) else 'fails')
+            row += f' {r1} | {r2} | {v3} |'
+        lines.append(row)
     return '\n'.join(lines)
 
 
@@ -160,6 +187,9 @@ if __name__ == '__main__':
     ap.add_argument('--refine', type=int, default=None,
                     help='table of the arms run with --refine N (default: '
                          'the pinned refinement 3/3)')
+    ap.add_argument('--dim', type=int, choices=(2, 3), default=2,
+                    help='3: the 3D arms (laneR; pin arm: base)')
     a = ap.parse_args()
     REFINE = a.refine
+    DIM = a.dim
     print(table(a.out, a.pin))

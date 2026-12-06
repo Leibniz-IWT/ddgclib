@@ -24,6 +24,7 @@ from ._analytical import (
     perturbation_surface_energy_2d, radius_perturbation,
     radius_perturbation_two_fluid,
 )
+from ._two_fluid_3d import perturbation_surface_energy_3d
 
 
 def _as_arr(diags: Iterable[dict], key: str) -> np.ndarray:
@@ -136,6 +137,7 @@ def add_two_fluid_reference(
     omega_two_fluid: float,
     beta_two_fluid: float,
     beta_energy: float | None = None,
+    radius: str = 'apex',
 ) -> dict:
     """Attach the two-fluid-reference error to an oscillation score.
 
@@ -150,10 +152,23 @@ def add_two_fluid_reference(
     closed-form Lamb-method estimate
     (:func:`~._analytical.lamb_damping_rate_two_fluid`) for
     side-by-side reporting.  Mutates and returns *score*.
+
+    ``radius='R_max'`` (laneR, 2026-12-06, the 3D score): the error of
+    ``R_max(t)`` against the reference at theta = 0, the construction of
+    the primary metric of :func:`oscillation_score_3d`, with the 3D
+    ``(omega, beta)`` of
+    :func:`~._two_fluid_3d.two_fluid_omega_beta_3d`.  ``'apex'``
+    (default) is the 2D construction above.
     """
+    if radius not in ('apex', 'R_max'):
+        raise ValueError(f"radius must be 'apex' or 'R_max', got {radius!r}")
     t = _as_arr(diags, 't')
-    r_apex = _as_arr(diags, 'r_apex')
-    theta_apex = _as_arr(diags, 'theta_apex')
+    if radius == 'R_max':
+        r_apex = _as_arr(diags, 'R_max')
+        theta_apex = np.zeros_like(t)
+    else:
+        r_apex = _as_arr(diags, 'r_apex')
+        theta_apex = _as_arr(diags, 'theta_apex')
 
     r_ref = np.array([
         float(radius_perturbation_two_fluid(
@@ -195,10 +210,16 @@ def add_two_fluid_ke_gate(
     gamma: float,
     omega_two_fluid: float,
     beta_two_fluid: float,
+    dim: int = 2,
 ) -> dict:
-    """Attach the recalibrated KE channels to a 2D oscillation score
-    (laneT, 2026-12; the rule that reads them is
-    :func:`tail_gate_two_fluid`).
+    """Attach the recalibrated KE channels to an oscillation score
+    (laneT, 2026-12, for 2D; the rule that reads them is
+    :func:`tail_gate_two_fluid`).  ``dim=3`` (laneR, 2026-12-06): the
+    same channels on a 3D score, with the 3D ``(omega, beta)`` of
+    :func:`~._two_fluid_3d.two_fluid_omega_beta_3d` and the free energy
+    of the Legendre mode,
+    :func:`~._two_fluid_3d.perturbation_surface_energy_3d` (the energy
+    bound holds for ``perturbation='legendre'`` only).
 
     The pinned ``tail_growth`` (second-half KE max over first-half KE
     max) is left untouched.  It was gated at 1, which holds for a
@@ -214,7 +235,8 @@ def add_two_fluid_ke_gate(
       positive one that grows later than it.
     - ``ke_max_over_surface_energy``: ``max KE`` over the free energy of
       the initial perturbation
-      (:func:`~._analytical.perturbation_surface_energy_2d`).  A run
+      (:func:`~._analytical.perturbation_surface_energy_2d`, in 3D
+      :func:`~._two_fluid_3d.perturbation_surface_energy_3d`).  A run
       started from rest cannot exceed 1; this is the scale the half-split
       ratio cannot see (a KE pump with a flat noisy KE has an
       unremarkable ratio at 1e4 times the available energy).
@@ -232,6 +254,19 @@ def add_two_fluid_ke_gate(
       equals the l2 error for a run that passes those checks.  The
       ``tail`` check of the gate is relative to a pin and is not in it;
       ``summary`` itself is unchanged.
+    - ``ke_regrowth_after_ref_peak`` (laneR, 2026-12-06): over the frames
+      from the reference's KE maximum on, the largest ``KE(t)`` over the
+      smallest KE between that maximum and ``t``.  The reference decays
+      monotonically there, so its value is 1; a run reads 1 while its KE
+      falls and the factor of the rise once it grows again from a trough.
+      1 where the horizon ends before the reference's maximum (the 2D
+      scored horizon).  ``ke_late_growth`` compares with the largest KE
+      of the whole run and cannot see a regrowth below an early burst:
+      the 3D arms with ``projection_every > 1`` rise 3.1 to 3.4 times on
+      the 2x horizon under an early maximum that the unperturbed droplet
+      produces as well, with ``ke_late_growth`` 0.51 to 0.88.  Measured
+      2D, 2x horizon: default and previous default 1.0, cadence 3 / 5
+      1.0005 / 1.0010, bare Delaunay 2.22.
 
     Mutates and returns *score*.
     """
@@ -239,7 +274,11 @@ def add_two_fluid_ke_gate(
     KE = _as_arr(diags, 'KE')
     ref = np.asarray(kinetic_energy_shape_two_fluid(
         t, omega_two_fluid, beta_two_fluid), dtype=float)
-    E0 = float(perturbation_surface_energy_2d(R0, epsilon, l, gamma))
+    if dim not in (2, 3):
+        raise ValueError(f"dim must be 2 or 3, got {dim}")
+    energy = (perturbation_surface_energy_2d if dim == 2
+              else perturbation_surface_energy_3d)
+    E0 = float(energy(R0, epsilon, l, gamma))
     tail_ref = _half_ratio(ref)
     score['tail_growth_two_fluid_ref'] = tail_ref
     score['tail_deviation_two_fluid'] = _half_ratio(KE) / tail_ref - 1.0
@@ -247,6 +286,15 @@ def add_two_fluid_ke_gate(
     score['ke_late_growth'] = _late_ratio(KE)
     score['ke_late_growth_two_fluid_ref'] = _late_ratio(ref)
     score['surface_energy'] = E0
+    k = int(np.argmax(ref))
+    if k >= len(KE) - 1:
+        score['ke_regrowth_after_ref_peak'] = 1.0
+    else:
+        trough = np.minimum.accumulate(KE[k:])
+        with np.errstate(divide='ignore', invalid='ignore'):
+            rise = np.where(trough > 0, KE[k:] / trough,
+                            np.where(KE[k:] > 0, np.inf, 1.0))
+        score['ke_regrowth_after_ref_peak'] = float(np.max(rise))
     late_excess = (score['ke_late_growth'] - 1.0
                    if score['ke_late_growth_two_fluid_ref'] < 1.0 else 0.0)
     score['summary_two_fluid_gate'] = max(
@@ -256,7 +304,8 @@ def add_two_fluid_ke_gate(
     return score
 
 
-def tail_gate_two_fluid(score: dict, pin: dict) -> dict:
+def tail_gate_two_fluid(score: dict, pin: dict,
+                        regrowth: bool = False) -> dict:
     """Recalibrated tail gate of the 2D droplet (laneT, 2026-12): the
     verdict of *score* against *pin*, both scored on the SAME horizon
     with :func:`add_two_fluid_ke_gate`.
@@ -272,6 +321,14 @@ def tail_gate_two_fluid(score: dict, pin: dict) -> dict:
     The flip rule of the protocol (debugging_plan.md) asks for
     ``passed`` on the scored horizon AND on the 2x horizon, next to a
     better l2.
+
+    ``regrowth=True`` (laneR, 2026-12-06, the 3D rule) adds
+
+    - ``regrowth``: ``ke_regrowth_after_ref_peak`` at most the pin's (no
+      KE rise after the reference's KE maximum that the pin does not
+      have).  Relative to the pin like ``tail``; with a pin at exactly 1
+      it rejects any rise, which is why it is not part of the 2D rule
+      (2D cadence 3 / 5 read 1.0005 / 1.0010 on 2x).
     """
     out = {
         'energy_bound': score['ke_max_over_surface_energy'] <= 1.0,
@@ -280,6 +337,9 @@ def tail_gate_two_fluid(score: dict, pin: dict) -> dict:
         'late_growth': (score['ke_late_growth_two_fluid_ref'] >= 1.0
                         or score['ke_late_growth'] < 1.0),
     }
+    if regrowth:
+        out['regrowth'] = (score['ke_regrowth_after_ref_peak']
+                           <= pin['ke_regrowth_after_ref_peak'])
     out['passed'] = all(out.values())
     return out
 

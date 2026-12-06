@@ -238,7 +238,25 @@ PRESETS: dict[str, SolverMethods] = {
               '0.90868) are worse on both; redistribute_mass=False '
               '0.37542 / 0.01511 (tail better, l2 worse) and '
               'projection_every=5 0.08303 / 0.50490 (l2 better, tail '
-              'worse) fail the flip rule: preset unchanged.',
+              'worse) fail the flip rule: preset unchanged. laneR '
+              '2026-12-06: scored against the 3D two-fluid reference as '
+              'well (src/_two_fluid_3d.py, omega 9.8102 / beta 8.6004): '
+              'l2_two_fluid 0.09160674675632004, tail deviation -0.86223, '
+              'KE max 1.1608 of the free energy of the perturbation (the '
+              'pin FAILS the energy bound of the laneT gate; the '
+              'unperturbed droplet of this preset reaches 1.0825 alone and '
+              'settles at R_max +0.42 / R_min -0.99 eps R0), KE regrowth '
+              'after the reference peak 1.0 on 1x, 2x and 4x. With the eps '
+              '= 0 run subtracted the pin is a one-signed over-decay, l2 '
+              '0.366 (two-fluid 0.396), quarter means -0.06, -0.28, -0.45, '
+              '-0.50: the pinned l2 is a cancellation, as laneG read the '
+              'old shape. projection_every 3 / 5 / 10 pass the laneT gate '
+              'on 1x and 2x with a lower l2 on both references (0.09082 / '
+              '0.08303 / 0.07695; two-fluid 0.06414 / 0.06573 / 0.06612) '
+              'but regrow their KE 3.45 / 3.32 / 3.23 times on 2x and reach '
+              'a new KE maximum on 4x (cadence 3: 1.12 E0, cadence 5: 1.73 '
+              'E0): NOT adopted, preset unchanged; the 3D flip rule gains '
+              'the regrowth check. Refinement: see the laneR log.',
     ),
     'oscillating_droplet_3D_delaunay': SolverMethods(
         dim=3, phases='multi', integrator='symplectic_euler',
@@ -255,7 +273,12 @@ PRESETS: dict[str, SolverMethods] = {
               'shape since that date (perturbation="legendre") l2 '
               '1.5965356178174008 / tail 0.3588777054015333 / R_max_peak '
               '0.011543 against the dual_only pin 0.10103 / 0.15008 '
-              '(workstation); the numbers before are the shape "cos".',
+              '(workstation); the numbers before are the shape "cos". '
+              'laneR 2026-12-06 (3D two-fluid reference and KE gate): '
+              'l2_two_fluid 1.5697819633278447, KE max 129.84 times the '
+              'free energy of the perturbation, KE regrowth after the '
+              'reference peak 25.6 (2x: 31.2): the pump control, rejected '
+              'by the energy bound and by the regrowth check.',
     ),
     'static_droplet_floor_3D': SolverMethods(
         dim=3, phases='multi', integrator='euler',

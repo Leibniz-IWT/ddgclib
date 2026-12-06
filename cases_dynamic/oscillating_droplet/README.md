@@ -68,6 +68,24 @@ python cases_dynamic/oscillating_droplet/diagnose_box_shift.py fullrun --runner 
 python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 2 --arm p2 --horizon 2 --out <dir>
 python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 2 --arm p2 --refine 4 --out <dir>
 python cases_dynamic/oscillating_droplet/diagnose_lane_t_gate.py table --out <dir> [--refine 4]
+
+# 3D two-fluid reference and gate (lane R, 2026-12-06).  src/_two_fluid_3d.py
+# solves the viscous two-fluid dispersion relation of the l mode in 3D (root
+# -8.6004 + 4.7195i for the case; the 16.51 / 31.25 of the old channels are
+# the inviscid frequency and the single-fluid weak-viscosity rate).  The 3D
+# score.json carries l2_error_normalized_two_fluid and the KE channels of
+# the 2D gate, plus ke_regrowth_after_ref_peak (KE rise after the
+# reference's KE maximum; part of the 3D flip rule).  No 3D preset changed:
+# projection_every > 1 lowers the l2 and pumps the kinetic energy on longer
+# horizons.  The unperturbed droplet (--eps-setup 0) is not at rest on this
+# mesh (R_max +0.42 eps R0 at 2/2): read the 3D l2 with that run next to it.
+python cases_dynamic/oscillating_droplet/diagnose_lane_r_3d.py reference
+python cases_dynamic/oscillating_droplet/oscillating_droplet_3D.py --horizon 2
+python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 3 --arm p3 --horizon 2 --out <dir>
+python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 3 --arm base --eps-setup 0 --out <dir>
+python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 3 --arm base --refine 3 --out <dir>   # about 66 min
+python cases_dynamic/oscillating_droplet/diagnose_lane_t_gate.py table --dim 3 --pin base --out <dir>
+python cases_dynamic/oscillating_droplet/diagnose_lane_r_3d.py eps0 --out <dir> --arm base
 ```
 
 ## Outputs
