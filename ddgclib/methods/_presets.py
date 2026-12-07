@@ -183,7 +183,49 @@ PRESETS: dict[str, SolverMethods] = {
     'oscillating_droplet_3D': SolverMethods(
         dim=3, phases='multi', integrator='symplectic_euler',
         connectivity='dual_only', redistribute_mass=True,
+        force_balance='reference_residual', projection_every=2,
         label=_OD + "oscillating_droplet_3D.py (retopo_policy_3d='dual_only')",
+        notes='laneQ 2026-12-07 (docs_temp/debug_session/'
+              'laneQ-droplet-at-rest.md): THE 3D DEFAULT SINCE THAT DATE. '
+              'Every axis of the previous default '
+              '(oscillating_droplet_3D_unbalanced: dual_only, fan cache, '
+              'redistribution) plus force_balance="reference_residual" '
+              '(the residual force of the unperturbed droplet, recorded by '
+              'the setup after the first retopology, is subtracted) and '
+              'projection_every=2. Why: the unperturbed droplet of the '
+              'previous default moved by R_max +0.42 / R_min -0.99 eps R0 '
+              'with KE 1.08 E0 at 2/2 (+0.96 at 3/3), so its pinned l2 '
+              '0.10103 was a cancellation and no cadence could be judged. '
+              'With the balance the eps = 0 droplet is at rest to 1e-07 '
+              'eps R0 and 1e-22 E0 at 2/2 and 3/3. Pin (workstation, '
+              'refinement 2/2, shape legendre, 711 steps, '
+              'baselines/baseline_oscillation_3d.json): l2 '
+              '0.11752792572331776 / l2_two_fluid 0.13869840170920134 / '
+              'tail 0.9976551569898029 / tail deviation '
+              '-0.08419373023873267 / KE max 0.129891492269529 E0 / KE '
+              'regrowth after the reference peak 1.0 / signed last-quarter '
+              'error -0.2028 (two-fluid -0.2112) / mass drift 2.1e-14. '
+              'Refinement 3/3: l2 0.03946970072743623 / two-fluid '
+              '0.04743083076827058 / KE max 0.132 E0 at 0.104 s / late '
+              'error -0.068 (-0.076): the error falls by 3 from 2/2 to 3/3 '
+              '(the previous default: 0.101 -> 0.438). 2x horizon at 2/2: '
+              'l2 0.20524873587212128 / two-fluid 0.16534329310119547, '
+              'regrowth 1.0. Flip rule of the lane (lower l2 against both '
+              'references at 2/2 and 3/3 than the balance with the '
+              'every-step projection, 0.36325 / 0.39360 and 0.38524 / '
+              '0.41615; gate with regrowth on 1x and 2x; energy bound): '
+              'passed; cadence 3 / 5 / 10 are the same run to three digits '
+              'at 2/2 and the smallest cadence is kept. NOTE the l2 at 2/2 '
+              'is HIGHER than the old pin (0.1175 against 0.1010): the old '
+              'number was +0.42 against -0.50. What is left is a one-signed '
+              'over-decay that shrinks with the mesh. Not re-judged on it: '
+              'the exact dual faces (one run: 0.11530 / 0.13834), the '
+              'shape cos.',
+    ),
+    'oscillating_droplet_3D_unbalanced': SolverMethods(
+        dim=3, phases='multi', integrator='symplectic_euler',
+        connectivity='dual_only', redistribute_mass=True,
+        label=_OD + "oscillating_droplet_3D.py --retopo dual_only_unbalanced",
         notes='laneB (July) default: l2 0.24811340819647862 / tail 0.08410 '
               'on the lossy pre-2026-10-05 mesh (472 vertices, 96 walls, the '
               'box corner missing). laneB (2026-10-05, full outer mesh, 475 '
@@ -256,7 +298,18 @@ PRESETS: dict[str, SolverMethods] = {
               'but regrow their KE 3.45 / 3.32 / 3.23 times on 2x and reach '
               'a new KE maximum on 4x (cadence 3: 1.12 E0, cadence 5: 1.73 '
               'E0): NOT adopted, preset unchanged; the 3D flip rule gains '
-              'the regrowth check. Refinement: see the laneR log.',
+              'the regrowth check. Refinement: see the laneR log. laneQ '
+              '2026-12-07: THE DEFAULT UNTIL THAT DATE, kept under this name '
+              '(policy string dual_only_unbalanced; every sentence above '
+              'was written while it was oscillating_droplet_3D). Its pins '
+              'are reproduced to the bit through the policy string: '
+              'baselines/baseline_oscillation_3d_unbalanced.json (shape '
+              'legendre, l2 0.10102577175913009 / tail 0.1500827821684199 / '
+              'l2_two_fluid 0.09160674675632004 / KE max 1.160804791672578 '
+              'E0) and baselines/baseline_oscillation_3d_cos.json (shape '
+              'cos). Its unperturbed droplet is not at rest (R_max +0.4248 '
+              '/ R_min -0.9886 eps R0, KE max 1.0825 E0 at 2/2), which is '
+              'why it was replaced: see oscillating_droplet_3D.',
     ),
     'oscillating_droplet_3D_delaunay': SolverMethods(
         dim=3, phases='multi', integrator='symplectic_euler',

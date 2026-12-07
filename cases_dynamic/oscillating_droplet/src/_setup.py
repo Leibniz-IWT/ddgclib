@@ -126,6 +126,14 @@ def setup_oscillating_droplet(
         excludes the frozen walls ``bV``; on this case no vertex comes
         within the gap of a wall, so it is the identity (0 put-backs and
         a bit-identical score in 2D and 3D, laneD log).
+        ``methods.force_balance='reference_residual'`` (laneQ, 2026-12)
+        changes the order of the setup: the unperturbed droplet gets its
+        Young-Laplace masses, ``methods.record_reference_force`` stores
+        its residual force after the run's own first retopology
+        (``v.F_ref``, subtracted by ``dudt_fn``), and the perturbation
+        is applied last, as a displacement of that state
+        (``params['reference_force_max']``).  The unperturbed droplet is
+        then at rest under the scheme.
     perturbation : {'cos', 'legendre'} or None
         Shape of the initial deformation (laneD, 2026-12; a setup choice
         like ``box_shift``, recorded in ``params['perturbation']``, not a
@@ -240,10 +248,16 @@ def setup_oscillating_droplet(
     #    perturbed radius R(theta) = R0*(1 + epsilon*cos(l*theta))
     #    ('cos') or R0*(1 + epsilon*P_l(cos(theta))) ('legendre', 3D).
     #    They keep phase=1 — they represent the deformed droplet boundary.
-    _apply_perturbation(HC, R0, epsilon, l, dim, shape=perturbation)
+    #    With the axis force_balance the perturbation is applied to the
+    #    REFERENCE state instead (step 6): the unperturbed droplet with
+    #    its Young-Laplace masses, after the run's own first retopology
+    #    (laneQ, 2026-12).
+    balanced = methods.force_balance is not None
+    if not balanced:
+        _apply_perturbation(HC, R0, epsilon, l, dim, shape=perturbation)
 
-    # 3b. Merge near-duplicate vertices created by perturbation
-    mass_conserving_merge(HC, cdist=1e-10)
+        # 3b. Merge near-duplicate vertices created by perturbation
+        mass_conserving_merge(HC, cdist=1e-10)
 
     # 4. Apply Young-Laplace equilibrium: set inner-phase mass so that
     #    the EOS pressure at the equilibrium density equals the Laplace
@@ -300,6 +314,21 @@ def setup_oscillating_droplet(
     dudt_fn = methods.dudt_fn(HC, mps=mps, pressure_model=meos)
     retopo_fn = methods.retopologize_fn(mps=mps)
 
+    # 6. force_balance: record the residual force of the unperturbed
+    #    droplet (v.F_ref, subtracted by dudt_fn), then perturb.  The
+    #    perturbation is then a displacement of a state that is at rest
+    #    under the scheme.
+    if balanced:
+        params_f_ref = methods.record_reference_force(
+            HC, bV, dudt_fn, bc_set=bc_set, mps=mps)
+        _apply_perturbation(HC, R0, epsilon, l, dim, shape=perturbation,
+                            relative=True)
+        mass_conserving_merge(HC, cdist=1e-10)
+        mps.refresh(HC, dim, reset_mass=False, split_method=split_method,
+                    simplex_vote=methods.simplex_vote)
+    else:
+        params_f_ref = None
+
     # -- Collect params --
     params = {
         'dim': dim, 'R0': R0, 'epsilon': epsilon, 'l': l,
@@ -311,6 +340,7 @@ def setup_oscillating_droplet(
         'box_shift': box_shift,
         'clamp_gap': clamp.min_gap if clamp is not None else None,
         'perturbation': perturbation,
+        'reference_force_max': params_f_ref,
         'remesh_mode': 'delaunay',
         'remesh_kwargs': None,
     }
@@ -319,7 +349,7 @@ def setup_oscillating_droplet(
 
 
 def _apply_perturbation(HC, R0: float, epsilon: float, l: int, dim: int,
-                        shape: str = 'cos'):
+                        shape: str = 'cos', relative: bool = False):
     """Move interface vertices to perturbed ellipsoidal shape.
 
     For mode l=2, the perturbation is:
@@ -328,6 +358,11 @@ def _apply_perturbation(HC, R0: float, epsilon: float, l: int, dim: int,
     where theta is the polar angle from the x-axis (2D) or z-axis (3D).
     ``shape='legendre'`` (3D): ``cos(l * theta)`` is replaced by
     ``P_l(cos(theta))`` (see ``setup_oscillating_droplet``).
+    ``relative=True`` (laneQ, the ``force_balance`` start state): the
+    vertex radius ``r`` of the mesh takes the place of ``R0``, so the
+    perturbation is a displacement of the reference state and
+    ``epsilon = 0`` moves no vertex (the builder's interface radii
+    differ from ``R0`` by about 1e-9 ``R0``).
     """
     if shape not in ('cos', 'legendre'):
         raise ValueError(f"perturbation must be 'cos' or 'legendre', got "
@@ -356,7 +391,9 @@ def _apply_perturbation(HC, R0: float, epsilon: float, l: int, dim: int,
                 np.cos(theta), [0.0] * l + [1.0]))
         else:
             ang = np.cos(l * theta)
-        R_perturbed = R0 * (1.0 + epsilon * ang)
+        R_perturbed = (r if relative else R0) * (1.0 + epsilon * ang)
+        if relative and R_perturbed == r:
+            continue
 
         # Scale position to perturbed radius
         scale = R_perturbed / r

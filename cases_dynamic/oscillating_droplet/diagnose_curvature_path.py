@@ -92,12 +92,16 @@ FLOOR_PRESET = {2: 'static_droplet_floor_2D', 3: 'static_droplet_floor_3D'}
 # 2D default of the time, the projection every step; it is the preset
 # 'oscillating_droplet_2D_projection1' since laneT (the default carries
 # projection_every=2), with its baseline next to the default's.
+# laneQ (2026-12-07): likewise in 3D, 'oscillating_droplet_3D_unbalanced'
+# is the 3D default of the time (the default carries force_balance and
+# projection_every=2 since).
 RUN_PRESET = {2: 'oscillating_droplet_2D_projection1',
-              3: 'oscillating_droplet_3D'}
+              3: 'oscillating_droplet_3D_unbalanced'}
 MOVING_PRESETS = {
     2: ('oscillating_droplet_2D_projection1',
         'oscillating_droplet_2D_bare_delaunay'),
-    3: ('oscillating_droplet_3D', 'oscillating_droplet_3D_delaunay'),
+    3: ('oscillating_droplet_3D_unbalanced',
+        'oscillating_droplet_3D_delaunay'),
 }
 BASELINE = {2: 'baseline_oscillation_projection1.json',   # laneT: the old pin
             3: 'baseline_oscillation_3d_cos.json'}   # laneE: the 'cos' pin

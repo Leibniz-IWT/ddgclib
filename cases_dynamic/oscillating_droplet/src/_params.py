@@ -230,7 +230,9 @@ retopo_policy_2d = 'delaunay_remap'
 # within 20 steps; outer-phase EOS pressure clips fire on the Delaunay
 # path).  Keep 'dual_only'; see laneE-adoption-defaults.md.
 # Presets (ddgclib.methods.PRESETS, METHODS.md): 'dual_only' ->
-# 'oscillating_droplet_3D', 'delaunay' -> 'oscillating_droplet_3D_delaunay'.
+# 'oscillating_droplet_3D', 'delaunay' -> 'oscillating_droplet_3D_delaunay',
+# 'dual_only_unbalanced' -> 'oscillating_droplet_3D_unbalanced' (the default
+# until laneQ, 2026-12-07; every number of this block above that entry).
 # laneD (2026-12) re-tried the remap in 3D after lanes O, Q and B (full
 # outer mesh; fan cache and exact faces; projection cadence 2 and 5):
 # l2 1.21 to 1.87, still rejected.  It also found that the pinned initial
@@ -275,6 +277,46 @@ retopo_policy_2d = 'delaunay_remap'
 # late over-decay: it lies above the old pair by 0.057 / 0.047 eps R0 in
 # the middle quarters.  The 3D flip rule therefore carries a fourth check
 # (tail_gate_two_fluid(..., regrowth=True); debugging_plan.md rule 5).
+#
+# DEFAULT PRESET CHANGED 2026-12-07 (laneQ,
+# docs_temp/debug_session/laneQ-droplet-at-rest.md): the policy string
+# stays 'dual_only', its preset 'oscillating_droplet_3D' carries
+# force_balance='reference_residual' and projection_every=2.  The default
+# until then is the policy 'dual_only_unbalanced' -> preset
+# 'oscillating_droplet_3D_unbalanced' (baselines/
+# baseline_oscillation_3d_unbalanced.json; with --perturbation cos
+# baselines/baseline_oscillation_3d_cos.json).  Cause of the motion of the
+# unperturbed droplet: the discrete force of the round droplet with the
+# analytical Young-Laplace jump is not zero.  Per interface vertex its rms
+# radial part is 0.0753 gamma R0 at 2/2 and 0.0143 at 3/3, which is 2.9
+# and 2.2 times the restoring force of the 5 % perturbation, with the
+# pattern of the cube-sphere (no l = 2 part, 3 % l = 0; the best scalar
+# jump removes 8 %).  The axis records that force once (the setup, after
+# the run's own first retopology) and subtracts it:
+#     a_i = (F_i - F_i^ref) / m_i.
+# Unperturbed droplet over the scored horizon, before -> after (eps R0, E0):
+#   2/2  R_max +0.4248 -> +6.7e-08   R_min -0.9886 -> -3.4e-08   KE 1.0825 -> 2.5e-24
+#   3/3  R_max +0.9602 -> +1.0e-07   R_min -0.44   -> -9.2e-08   KE 0.2221 -> 4.3e-26
+# Arms with the droplet at rest (replace keywords on the previous default,
+# shape legendre, workstation):
+#
+#   arm                          l2 2/2   two-fluid  l2 3/3   two-fluid  KE_max/E0  regrowth 2x
+#   previous default             0.10103  0.09161    0.43832  0.40305    1.1608     1.00
+#   balance, projection_every=1  0.36325  0.39360    0.38524  0.41615    0.1626     1.00
+#   balance, projection_every=2  0.11753  0.13870    0.03947  0.04743    0.1299     1.00   <- default
+#   balance, projection_every=3  0.11815  0.13904    0.04023  0.04514    0.1302     1.00
+#   balance, projection_every=5  0.11826  0.13907    not run             0.1310     1.00
+#   balance, projection_every=10 0.11820  0.13899    not run             0.1315     1.00
+#
+# The second row is the over-decay of the every-step projection alone (last
+# quarter -0.50 eps R0 on both meshes); the old pin 0.10103 was that against
+# the +0.42 of the unperturbed droplet.  A cadence of 2 removes it, and with
+# the droplet at rest it no longer pumps: one KE maximum of 0.13 E0 near the
+# reference's (0.074 s at 2/2, 0.104 s at 3/3; reference 0.106 s).  The l2
+# at 2/2 is higher than the old pin and falls by 3 to 3/3.  2D: the option
+# brings the 2D droplet to rest as well and fails the 2D l2 rule (0.05418
+# against 0.03884 at 3/3, 0.06172 against 0.03323 at 4/4), so
+# retopo_policy_2d and its preset are unchanged.
 retopo_policy_3d = 'dual_only'
 
 # Initial shape of the 3D runner (oscillating_droplet_3D.py
@@ -288,10 +330,12 @@ retopo_policy_3d = 'dual_only'
 #   'cos' (old pin)       0.24811443122046267  0.08417379610321848  0.010790
 #   'legendre' (default)  0.10102577175913009  0.1500827821684199   0.010552
 #
-# (the workstation's numbers; baselines/baseline_oscillation_3d.json is
-# the 'legendre' run, baselines/baseline_oscillation_3d_cos.json the old
-# pin, reproduced by --perturbation cos).  2D has one shape: cos(l theta)
-# is the mode there.
+# (the workstation's numbers on the preset that was the default until laneQ,
+# 2026-12-07, now 'oscillating_droplet_3D_unbalanced' / --retopo
+# dual_only_unbalanced: baselines/baseline_oscillation_3d_unbalanced.json
+# is its 'legendre' run, baselines/baseline_oscillation_3d_cos.json its
+# 'cos' run; baselines/baseline_oscillation_3d.json is the default preset
+# on 'legendre').  2D has one shape: cos(l theta) is the mode there.
 perturbation_3d = 'legendre'
 
 # Domain size (outer box should be ≥ 5× droplet radius)

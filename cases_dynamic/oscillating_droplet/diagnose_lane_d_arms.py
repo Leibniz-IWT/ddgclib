@@ -99,7 +99,14 @@ from ddgclib.methods import PRESETS  # noqa: E402
 # against, the default until then (projection every step), so that every
 # number of both lane logs is reproduced by the same command; the arm
 # 'p2' IS the new default 'oscillating_droplet_2D'.
-BASE = {2: 'oscillating_droplet_2D_projection1', 3: 'oscillating_droplet_3D'}
+# laneQ (2026-12-07) did the same in 3D: the 3D arms stay replace keywords
+# on the default until then ('oscillating_droplet_3D_unbalanced': every
+# axis the preset 'oscillating_droplet_3D' had before that date), so the
+# 3D numbers of the laneD, laneE and laneR logs are reproduced by the
+# same command; the arm 'fb_p2' IS the new default
+# 'oscillating_droplet_3D'.
+BASE = {2: 'oscillating_droplet_2D_projection1',
+        3: 'oscillating_droplet_3D_unbalanced'}
 RUNNER = {2: 'oscillating_droplet_2D', 3: 'oscillating_droplet_3D'}
 REFINE = {2: (n_refine_outer, n_refine_droplet), 3: (2, 2)}
 MERGE_FRAC = 0.1
@@ -107,6 +114,7 @@ _MERGE = 'MERGE_FRAC * dx_min'      # placeholder resolved by arm_methods
 
 _REMAP3 = dict(connectivity='delaunay', remap='conservative')
 _VOTE = dict(simplex_vote='mass_fraction', split_method='simplex')
+_FB = dict(force_balance='reference_residual')      # laneQ (December)
 
 # dim -> arm name -> SolverMethods.replace(...) keywords
 ARMS: dict[int, dict[str, dict]] = {
@@ -143,6 +151,11 @@ ARMS: dict[int, dict[str, dict]] = {
                              projection_every=3),      # laneT neighbour
         'p5_dual_only': dict(connectivity='dual_only', remap=None,
                              projection_every=5),
+        # laneQ (December): the unperturbed droplet at rest
+        'fb': dict(_FB),
+        'fb_p2': dict(_FB, projection_every=2),
+        'fb_p3': dict(_FB, projection_every=3),
+        'fb_p5': dict(_FB, projection_every=5),
     },
     3: {
         'base': {},
@@ -192,6 +205,18 @@ ARMS: dict[int, dict[str, dict]] = {
             edge_area_source='p_ij_simplex', redistribute_mass=False),
         'legendre_p2': dict(_setup=dict(perturbation='legendre'),
                             projection_every=2),
+        # laneQ (December): the unperturbed droplet at rest
+        'fb': dict(_FB),
+        'fb_p2': dict(_FB, projection_every=2),
+        'fb_p3': dict(_FB, projection_every=3),
+        'fb_p5': dict(_FB, projection_every=5),
+        'fb_p10': dict(_FB, projection_every=10),
+        'fb_noredis': dict(_FB, redistribute_mass=False),
+        'fb_pij_simplex': dict(_FB, edge_area_source='p_ij_simplex'),
+        'fb_p2_pij_simplex': dict(_FB, projection_every=2,
+                                  edge_area_source='p_ij_simplex'),
+        'fb_p2_csf_dual': dict(_FB, projection_every=2,
+                               curvature_path='csf_dual'),
     },
 }
 

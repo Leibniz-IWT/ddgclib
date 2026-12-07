@@ -16,6 +16,10 @@ Usage
                              # (non-default policies write suffixed
                              # artifacts, e.g. score_delaunay.json)
     python cases_dynamic/oscillating_droplet/oscillating_droplet_3D.py \
+        --retopo dual_only_unbalanced   # the default until 2026-12-07
+                             # (laneQ): without the force balance and
+                             # with the projection every step
+    python cases_dynamic/oscillating_droplet/oscillating_droplet_3D.py \
         --perturbation cos   # the initial shape of every pin before
                              # 2026-12-04 (score_cos.json, ...)
     python cases_dynamic/oscillating_droplet/oscillating_droplet_3D.py \
@@ -67,6 +71,9 @@ _SNAPSHOTS = os.path.join(_RESULTS, 'snapshots')
 _POLICY_PRESETS = {
     'dual_only': 'oscillating_droplet_3D',
     'delaunay': 'oscillating_droplet_3D_delaunay',
+    # the default until laneQ (2026-12-07): no force balance, the
+    # projection every step (every 3D pin before that date)
+    'dual_only_unbalanced': 'oscillating_droplet_3D_unbalanced',
 }
 
 
@@ -302,6 +309,7 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
                'refinement_droplet': refinement_droplet,
                'box_shift': params['box_shift'],
                'clamp_gap': params['clamp_gap'],
+               'reference_force_max': params['reference_force_max'],
                'perturbation': params['perturbation'],
                'K_d': K_d, 'K_o': K_o},
     )
@@ -387,11 +395,13 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        '--retopo', choices=('delaunay', 'dual_only'),
+        '--retopo', choices=tuple(_POLICY_PRESETS),
         default=retopo_policy_3d,
         help="Retopology policy (default: retopo_policy_3d from "
              "src/_params.py). 'dual_only' skips per-step Delaunay "
-             "retriangulation (frozen connectivity, duals refreshed).",
+             "retriangulation (frozen connectivity, duals refreshed). "
+             "'dual_only_unbalanced' is the default until 2026-12-07 "
+             "(laneQ), written to suffixed artifacts.",
     )
     parser.add_argument(
         '--box-shift', choices=('move_all', 'evict'), default='move_all',

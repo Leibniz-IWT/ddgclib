@@ -320,8 +320,7 @@ class TestDualOnlyRetopoPolicy3D(unittest.TestCase):
         HC, bV, mps, bc_set, dudt_fn, _retopo_fn, params = \
             setup_oscillating_droplet(
                 dim=3, refinement_outer=1, refinement_droplet=1,
-                split_method=methods.split_method,
-                redistribute_mass=methods.redistribute_mass,
+                methods=methods,    # laneQ: records the force balance
             )
 
         m0 = sum(v.m for v in HC.V)

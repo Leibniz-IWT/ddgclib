@@ -524,13 +524,21 @@ class TestMultiphaseBuilders:
         from ddgclib.dynamic_integrators._integrators_dynamic import (
             _retopologize_multiphase,
         )
-        m = PRESETS['oscillating_droplet_3D']
+        # laneQ (2026-12-07): the 3D default projects every second call;
+        # the default until then is the hand-written partial
         mps = object()
-        fn = m.retopologize_fn(mps=mps)
+        fn = PRESETS['oscillating_droplet_3D_unbalanced'].retopologize_fn(
+            mps=mps)
         assert fn.func is _retopologize_multiphase
         assert fn.keywords == dict(mps=mps, split_method='neighbour_count',
                                    redistribute_mass=True,
                                    skip_triangulation=True)
+        m = PRESETS['oscillating_droplet_3D']
+        assert (m.force_balance, m.projection_every) == (
+            'reference_residual', 2)
+        fn2 = m.retopologize_fn(mps=mps)
+        assert fn2.func is _retopologize_multiphase
+        assert fn2.keywords == dict(fn.keywords, projection_every=2)
 
     def test_dam_break_bindings(self):
         """dam_break_2D.py: partial(_retopologize_multiphase, mps,

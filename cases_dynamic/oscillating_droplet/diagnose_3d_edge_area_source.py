@@ -249,7 +249,9 @@ def run_static() -> dict:
     # Droplet meshes (task 2 / task 3 fixtures) after ONE preset retopology
     for tag, eps, preset in (
         ('droplet_eps0_static_floor_preset', 0.0, 'static_droplet_floor_3D'),
-        ('droplet_eps0.05_dual_only_preset', EPS_CASE, 'oscillating_droplet_3D'),
+        # laneQ (2026-12-07): the default until then (no force balance)
+        ('droplet_eps0.05_dual_only_preset', EPS_CASE,
+         'oscillating_droplet_3D_unbalanced'),
     ):
         methods = PRESETS[preset]
         HC, bV, mps, *_ = _setup(methods, eps)
@@ -365,7 +367,9 @@ def run_dynamic(arm: str, out_dir: str, snapshots: bool = False) -> dict:
     from ddgclib.data import StateHistory
 
     dim = 3
-    preset = 'oscillating_droplet_3D'
+    # laneQ (December, 2026-12-07): the default until then, the preset
+    # the October laneQ log measured
+    preset = 'oscillating_droplet_3D_unbalanced'
     suffix = f'_laneQ_{arm}'
     methods = arm_methods(preset, arm)
     omega = rayleigh_frequency(l, gamma, rho_d, R0, dim=dim, rho_outer=rho_o)

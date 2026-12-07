@@ -365,8 +365,11 @@ CASES: dict[str, tuple[int, Callable]] = {
     'droplet3d_remap': (40, lambda n, h, c: _droplet(
         3, 'oscillating_droplet_3D_delaunay', (2, 2), n, h, c,
         changes=dict(remap='conservative'))),
+    # laneQ (2026-12-07): the 3D default carries force_balance and
+    # projection_every=2 since; the rows of the laneT log were measured on
+    # the preset that is now 'oscillating_droplet_3D_unbalanced'
     'droplet3d': (40, lambda n, h, c: _droplet(
-        3, 'oscillating_droplet_3D', (2, 2), n, h, c)),
+        3, 'oscillating_droplet_3D_unbalanced', (2, 2), n, h, c)),
     # --- 1D and 2D ---
     'hydro1d': (300, lambda n, h, c: _column(
         'hydrostatic_1D', 3, 'preset', n, h, c)),
@@ -407,7 +410,7 @@ CASES: dict[str, tuple[int, Callable]] = {
     'droplet2d_dual_only': (100, lambda n, h, c: _droplet(
         2, 'oscillating_droplet_2D_dual_only', (2, 2), n, h, c)),
     'droplet3d_frozen': (40, lambda n, h, c: _droplet(
-        3, 'oscillating_droplet_3D', (2, 2), n, h, c,
+        3, 'oscillating_droplet_3D_unbalanced', (2, 2), n, h, c,
         changes=dict(connectivity='frozen'))),
     'droplet2d_workers': (40, lambda n, h, c: _droplet(
         2, 'oscillating_droplet_2D', (2, 2), n, h, c,

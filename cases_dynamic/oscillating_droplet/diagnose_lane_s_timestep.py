@@ -53,7 +53,11 @@ from ddgclib.operators.multiphase_stress import (  # noqa: E402
     explicit_viscous_dt, _close_fractions, _phase_present_at,
 )
 
-PRESET = {2: 'oscillating_droplet_2D', 3: 'oscillating_droplet_3D'}
+# laneQ (2026-12-07): the 3D default carries force_balance and
+# projection_every=2 since; the 3D numbers of this script's lane log were
+# measured on the preset that is now 'oscillating_droplet_3D_unbalanced'.
+PRESET = {2: 'oscillating_droplet_2D',
+          3: 'oscillating_droplet_3D_unbalanced'}
 
 
 def _mesh(dim: int, outer: int, droplet: int, eps: float = epsilon):

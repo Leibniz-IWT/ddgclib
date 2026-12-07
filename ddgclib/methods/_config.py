@@ -105,6 +105,7 @@ class SolverMethods:
     pressure_flux: str = 'centred'
     viscous_flux: str = 'two_point'
     area_orientation: str = 'primal_edge'
+    force_balance: str | None = None
     edge_area_source: str | None = None
     density_diffusion: float | None = None
     contact_line: str | None = None
@@ -141,6 +142,7 @@ class SolverMethods:
         self._check_choice('pressure_flux', self.pressure_flux)
         self._check_choice('viscous_flux', self.viscous_flux)
         self._check_choice('area_orientation', self.area_orientation)
+        self._check_choice('force_balance', self.force_balance)
         self._check_choice('backend', self.backend)
 
         if self.edge_area_source is not None:
@@ -717,6 +719,10 @@ class SolverMethods:
         .FreeSurface`, required by and only by
         ``contact_line='energy_gradient'``) adds its force as
         ``F / m`` (laneI).
+        ``force_balance='reference_residual'`` wraps the result (body
+        force included) as ``a - v.F_ref / v.m``
+        (:func:`ddgclib.operators.force_balance.balanced_dudt`); the
+        setup records ``v.F_ref`` with :meth:`record_reference_force`.
         """
         if (self.contact_line is not None) != (free_surface is not None):
             raise ValueError(
@@ -773,7 +779,7 @@ class SolverMethods:
                 kw['face_closure'] = self.face_closure
             fn = partial(multiphase_dudt_i, **kw)
         if body_force is None and free_surface is None:
-            return fn
+            return self._balanced(fn)
         _stress_fn = fn
         if free_surface is not None:
             _surface = free_surface.force
@@ -784,7 +790,7 @@ class SolverMethods:
             fn.stress_fn = _stress_fn            # type: ignore[attr-defined]
             fn.free_surface = free_surface       # type: ignore[attr-defined]
             if body_force is None:
-                return fn
+                return self._balanced(fn)
         g_vec = np.asarray(body_force, dtype=float)
         if g_vec.shape != (self.dim,):
             raise ValueError(f"body_force must have exactly {self.dim} "
@@ -798,7 +804,47 @@ class SolverMethods:
         dudt_with_body_force.body_force = g_vec     # type: ignore[attr-defined]
         if free_surface is not None:
             dudt_with_body_force.free_surface = free_surface  # type: ignore[attr-defined]
-        return dudt_with_body_force
+        return self._balanced(dudt_with_body_force)
+
+    def _balanced(self, fn: Callable) -> Callable:
+        """*fn* itself, or its well-balanced wrapper (axis force_balance)."""
+        if self.force_balance is None:
+            return fn
+        from ddgclib.operators.force_balance import balanced_dudt
+        return balanced_dudt(fn, self.dim)
+
+    def record_reference_force(self, HC, bV, dudt_fn, *, bc_set=None,
+                               mps=None, **integrate_kw: Any) -> float:
+        """Record the residual force of the state *HC* is in as the
+        reference of ``force_balance='reference_residual'``.
+
+        Call it in the setup while the mesh is in the reference state at
+        rest (the unperturbed droplet), with the *dudt_fn* of
+        :meth:`dudt_fn` and the arguments the run passes to
+        :meth:`integrate`.  One step of the configured integrator with
+        zero force and ``dt = 0`` applies the run's own retopology first
+        (duals, per-phase split, redistribution: the state the first
+        force evaluation of the run sees; in 3D the dual faces of the
+        setup and of the run differ, laneQ 2026-12); no vertex moves.
+        The unbalanced force of that state is then stored as
+        ``v.F_ref``.  Returns the largest ``|F_ref|``; a no-op returning
+        0.0 when the axis is ``None``.
+        """
+        if self.force_balance is None:
+            return 0.0
+        from ddgclib.operators.force_balance import record_reference_force
+        dim = self.dim
+        # the reference step must not use up a call of the projection
+        # cadence (the counter lives on mps): the run starts at call 0
+        idx = getattr(mps, '_projection_call_idx', None)
+        self.integrate(HC, bV, lambda v: np.zeros(dim), dt=0.0, n_steps=1,
+                       bc_set=bc_set, mps=mps, _reference_step=True,
+                       **integrate_kw)
+        if idx is not None:
+            mps._projection_call_idx = idx
+        elif hasattr(mps, '_projection_call_idx'):
+            del mps._projection_call_idx
+        return record_reference_force(HC, bV, dudt_fn.unbalanced, dim)
 
     def integrate(self, HC, bV, dudt_fn, *, dt: float,
                   n_steps: int | None = None, t_end: float | None = None,
@@ -816,6 +862,18 @@ class SolverMethods:
         """
         import ddgclib.dynamic_integrators as _di
         fn = getattr(_di, self.integrator)
+        # laneQ 2026-12: a force balance without a recorded reference
+        # would be the identity; the setup has to record it first
+        reference_step = extra.pop('_reference_step', False)
+        if self.force_balance is not None and not reference_step:
+            from ddgclib.operators.force_balance import REFERENCE_FORCE_ATTR
+            if not any(hasattr(v, REFERENCE_FORCE_ATTR) for v in HC.V):
+                raise ValueError(
+                    f"force_balance={self.force_balance!r} but no vertex "
+                    "carries a reference force: the setup must call "
+                    "methods.record_reference_force(HC, bV, dudt_fn, ...) "
+                    "in the reference state at rest (or run the "
+                    "configuration .replace(force_balance=None))")
         kw = self.integrator_kwargs(mps=mps, custom=custom,
                                     boundary_filter=boundary_filter,
                                     pressure_model=pressure_model,

@@ -290,10 +290,11 @@ class TestDropletRuns:
         from cases_dynamic.oscillating_droplet.src._setup import (
             setup_oscillating_droplet,
         )
+        # methods= since laneQ (2026-12-07): the 3D default carries
+        # force_balance, whose reference the setup records
         HC, bV, mps, bc_set, dudt_fn, _r, params = setup_oscillating_droplet(
             dim=3, refinement_outer=1, refinement_droplet=1,
-            split_method=methods.split_method,
-            redistribute_mass=methods.redistribute_mass)
+            methods=methods)
         m0 = sum(v.m for v in HC.V)
         x0 = {id(v): v.x for v in HC.V}
         methods.integrate(HC, bV, dudt_fn, dt=1e-5, n_steps=n_steps,

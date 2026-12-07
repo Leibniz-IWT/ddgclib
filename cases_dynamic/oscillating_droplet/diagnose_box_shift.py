@@ -236,9 +236,11 @@ def cmd_mesh(args) -> None:
         (2, 3, 3, 'oscillating_droplet_2D'),
         (2, 2, 2, 'oscillating_droplet_2D'),
         (2, 1, 2, 'oscillating_droplet_2D'),
-        (3, 2, 2, 'oscillating_droplet_3D'),
+        # laneQ (2026-12-07): the 3D default until then (the mesh rows
+        # of the laneB log; the default records a reference force since)
+        (3, 2, 2, 'oscillating_droplet_3D_unbalanced'),
         (3, 2, 2, 'oscillating_droplet_3D_delaunay'),
-        (3, 1, 1, 'oscillating_droplet_3D'),
+        (3, 1, 1, 'oscillating_droplet_3D_unbalanced'),
     ]
     if args.only:
         fixtures = [f for f in fixtures

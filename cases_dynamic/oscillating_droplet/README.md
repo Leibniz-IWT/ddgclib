@@ -86,6 +86,27 @@ python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 3 --a
 python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 3 --arm base --refine 3 --out <dir>   # about 66 min
 python cases_dynamic/oscillating_droplet/diagnose_lane_t_gate.py table --dim 3 --pin base --out <dir>
 python cases_dynamic/oscillating_droplet/diagnose_lane_r_3d.py eps0 --out <dir> --arm base
+
+# 3D default since lane Q (2026-12-07): the unperturbed droplet at rest.  The
+# discrete force of the round droplet is not zero on these meshes (a residual
+# with the pattern of the mesh, 2.9 times the restoring force of the 5 %
+# perturbation per interface vertex at 3D refinement 2/2), so the droplet
+# moved without any perturbation.  The method axis force_balance=
+# 'reference_residual' records that residual once, in the setup, and subtracts
+# it: a_i = (F_i - F_i^ref) / m_i (ddgclib/operators/force_balance.py).  The
+# preset oscillating_droplet_3D carries it together with projection_every=2
+# (baselines/baseline_oscillation_3d.json).  The default until then is the
+# preset oscillating_droplet_3D_unbalanced, policy string dual_only_unbalanced
+# (baselines/baseline_oscillation_3d_unbalanced.json; with --perturbation cos
+# baselines/baseline_oscillation_3d_cos.json).  The 3D arms of
+# diagnose_lane_d_arms.py are replace keywords on the PREVIOUS default (arm
+# base = the previous default, arm fb_p2 = the default).  The 2D default is
+# unchanged (the option works there and fails the 2D l2 rule; arms fb_p2, ...).
+python cases_dynamic/oscillating_droplet/oscillating_droplet_3D.py --retopo dual_only_unbalanced
+python cases_dynamic/oscillating_droplet/diagnose_lane_q_rest.py residual --dim 3 --refine 2
+python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 3 --arm fb_p2 --eps-setup 0 --out <dir>
+python cases_dynamic/oscillating_droplet/diagnose_lane_q_rest.py rest --out <dir>
+python cases_dynamic/oscillating_droplet/diagnose_lane_t_gate.py table --dim 3 --pin fb --out <dir>
 ```
 
 ## Outputs

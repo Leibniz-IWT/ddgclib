@@ -295,6 +295,7 @@ def main(box_shift: str = 'move_all', methods=None, horizon: int = 1,
                'refinement_droplet': n_refine_droplet,
                'box_shift': params['box_shift'],
                'clamp_gap': params['clamp_gap'],
+               'reference_force_max': params['reference_force_max'],
                'K_d': K_d, 'K_o': K_o},
     )
     # Raw diagnostic series alongside (scalar fields only — 'com' is an

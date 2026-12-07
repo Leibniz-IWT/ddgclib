@@ -317,5 +317,8 @@ class TestOscillatingDroplet:
                             bc_set=bc_set, mps=mps)
             out[key] = sorted((tuple(v.x_a[:dim]), tuple(v.u[:dim]),
                                float(v.m)) for v in HC.V)
-        assert len(put_backs) == n_steps and sum(put_backs) == 0
+        # laneQ: a preset with force_balance applies the bc_set once more,
+        # in the reference step of the setup (zero force, dt = 0)
+        n_calls = n_steps + (1 if preset.force_balance is not None else 0)
+        assert len(put_backs) == n_calls and sum(put_backs) == 0
         assert out['base'] == out['clamp']

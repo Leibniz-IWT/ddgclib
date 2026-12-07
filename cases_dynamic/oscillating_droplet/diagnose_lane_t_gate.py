@@ -41,6 +41,11 @@ the arm ``base``, so pass ``--pin base``.  In 3D the verdict includes
 the check ``regrowth`` (``tail_gate_two_fluid(..., regrowth=True)``: no
 KE rise after the reference's KE maximum that the pin does not have);
 the column is printed in 2D as well and is not part of the 2D verdict.
+
+laneQ (2026-12-07): the 3D default is the arm ``fb_p2`` (force balance,
+``projection_every=2``); ``base`` is the default until then and
+reproduces the tables of the laneR log, ``--pin fb`` (the force balance
+with the every-step projection) those of the laneQ log.
 """
 from __future__ import annotations
 
@@ -188,7 +193,8 @@ if __name__ == '__main__':
                     help='table of the arms run with --refine N (default: '
                          'the pinned refinement 3/3)')
     ap.add_argument('--dim', type=int, choices=(2, 3), default=2,
-                    help='3: the 3D arms (laneR; pin arm: base)')
+                    help='3: the 3D arms (laneR; pin arm: base until '
+                         'laneQ 2026-12-07, fb_p2 since)')
     a = ap.parse_args()
     REFINE = a.refine
     DIM = a.dim

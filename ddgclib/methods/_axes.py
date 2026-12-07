@@ -1080,7 +1080,22 @@ _AXES: list[MethodAxis] = [
                  '-0.087 (the compressibility carries about a quarter). N=1 subtracted: -0.390 / -0.411 / -0.432 at 2/2 '
                  '/ 3/3 / 4/4. Signed pin beside the l2 at 3/3 '
                  '(late_mean_error_normalized): N=2 +0.028874454098002, '
-                 'N=1 -0.28406242147974914',
+                 'N=1 -0.28406242147974914. laneQ 2026-12-07 (' + _LANE +
+                 'laneQ-droplet-at-rest.md): N=2 IS THE 3D DROPLET DEFAULT, '
+                 'together with force_balance="reference_residual". With the '
+                 'unperturbed droplet at rest the cadences 2 / 3 / 5 / 10 are '
+                 'one run at 3D 2/2 (l2 0.11753 / 0.11815 / 0.11826 / '
+                 '0.11820, two-fluid 0.13870 / 0.13904 / 0.13907 / 0.13899) '
+                 'against 0.36325 / 0.39360 for N=1 (last-quarter error '
+                 '-0.498, the every-step over-decay alone), their KE has one '
+                 'maximum (0.130 E0 near 0.08 s) and regrowth 1.0000 on 1x '
+                 'and 2x: the KE regrowth laneR measured (3.1 to 3.4 on 2x) '
+                 'was the unperturbed droplet under a cadence above 1, not '
+                 'the cadence. At 3/3: N=2 0.03947 / 0.04743, N=3 0.04023 / '
+                 '0.04514 (regrowth 1.0024), N=1 0.38524 / 0.41615. 2D with '
+                 'the balance at 3/3: N=1 0.27584 / 0.28722 (late error '
+                 '-0.418), N=2 0.05418 / 0.06441 (-0.092), N=3 0.05164 / '
+                 '0.06160, N=5 0.05037 / 0.06018',
                  phases='multi'),
         ),
     ),
@@ -2019,6 +2034,112 @@ _AXES: list[MethodAxis] = [
                  'and renormalise differ from step 778 on (digests '
                  'f309a551f5823e64 against 9b5c0fbfcf25b88c)',
                  phases='multi'),
+        ),
+    ),
+    MethodAxis(
+        name='force_balance',
+        title='Residual force of the reference state at rest',
+        group='forces', default=None,
+        control='SolverMethods.dudt_fn wraps the acceleration as a - '
+                'v.F_ref / v.m (ddgclib.operators.force_balance.balanced_dudt); '
+                'the setup calls SolverMethods.record_reference_force(HC, bV, '
+                'dudt_fn, bc_set=, mps=) while the mesh is in the reference '
+                'state at rest (one zero-force step of the configured '
+                'integrator with dt = 0 applies the run\'s own retopology, '
+                'then v.F_ref = m_i a_i is stored). Setups that call it: '
+                'cases_dynamic/oscillating_droplet/src/_setup.py (the '
+                'unperturbed droplet, before the perturbation is applied)',
+        notes='laneQ 2026-12-07 (' + _LANE + 'laneQ-droplet-at-rest.md). A state '
+              'that is an equilibrium of the continuous problem is not one '
+              'of the discrete operators: its discrete force has a residual '
+              'F_i^ref with the pattern of the mesh. The option integrates '
+              'a_i = (F_i - F_i^ref) / m_i, so the reference state is an '
+              'exact equilibrium of the scheme and the run is the DEVIATION '
+              'from it. F_i^ref is a force (N) per vertex, fixed in the '
+              'laboratory frame (v.F_ref; a vertex inserted later has none), '
+              'recorded for every non-frozen vertex, bulk included (the fan '
+              'cache leaves 6e-3 gamma R0 on bulk droplet vertices at 3D '
+              'refinement 3/3). It must be recorded in the state the '
+              'integrator evaluates the force in, i.e. AFTER the run\'s own '
+              'retopology of the reference positions: in 3D the dual faces '
+              'of the setup and of the run differ (force change 0.030 gamma '
+              'R0 at 2/2 across the first retopology, 3e-14 across the '
+              'second) and a reference recorded in the setup state leaves '
+              'the droplet moving. '
+              'record_reference_force restores the projection-cadence '
+              'counter of mps, so the run starts at call 0. It is the '
+              'residual of ONE state: a shape far from the reference or a '
+              'changed interface vertex set is not balanced by it, and a '
+              'case without a known state at rest has nothing to record. '
+              'Not wired into the hydrostatic or capillary-rise setups: no '
+              'case but the droplet calls record_reference_force, and '
+              'SolverMethods.integrate raises when the option is set and no '
+              'vertex carries v.F_ref.',
+        options=(
+            _opt(None, 'No correction: the discrete force as it is',
+                 'validated',
+                 'ddgclib/methods/_config.py:SolverMethods._balanced',
+                 'Every pinned case except the 3D droplet default. On the '
+                 'oscillating droplet the UNPERTURBED droplet moves under '
+                 'it (laneR, laneS, laneQ; eps = 0 runs of the presets, in '
+                 'units of the case amplitude eps R0 and of the free energy '
+                 'E0 of the case perturbation): 3D 2/2 R_max +0.4245 / '
+                 'R_min -0.9884 / KE max 1.0825 E0, 3D 3/3 R_max +0.96 '
+                 '(laneR), 2D 3/3 +0.1254 / -0.1477 / 0.0151 E0. The '
+                 'residual force behind it (diagnose_lane_q_rest.py '
+                 'residual, the state after the first retopology): rms '
+                 'radial part per interface vertex 0.0753 gamma R0 at 3D '
+                 '2/2 and 0.0143 at 3/3, which is 2.9 and 2.2 times the '
+                 'restoring force of the 5 % perturbation on a vertex; '
+                 '0.0211 gamma in 2D at 3/3 (0.72 times) and 0.0073 at 4/4. '
+                 'Its projection on the l = 2 mode is zero (1e-15: the '
+                 'cube-sphere and the 2D mesh have no l = 2 harmonic), on l '
+                 '= 0 it is 3 % of the surface tension sum, and the best '
+                 'scalar pressure jump (3D 2/2: 8.89 Pa for 10) removes 8 % '
+                 'of its rms: a pattern of the mesh (valence-4 vertices '
+                 '-0.143, valence-8 +0.133, valence-6 -0.048 to +0.057 at '
+                 '2/2), not an offset'),
+            _opt('reference_residual', 'a_i = (F_i - F_i^ref) / m_i with '
+                 'F_i^ref = the force of the reference state at rest, '
+                 'recorded by the setup after the run\'s own retopology',
+                 'validated',
+                 'ddgclib/operators/force_balance.py:balanced_dudt, '
+                 'record_reference_force; '
+                 'ddgclib/methods/_config.py:SolverMethods.record_reference_force',
+                 'laneQ 2026-12-07, THE 3D DROPLET DEFAULT (preset '
+                 'oscillating_droplet_3D, with projection_every=2; the '
+                 'default until then is oscillating_droplet_3D_unbalanced). '
+                 'AT REST: the eps = 0 droplet stays within 1e-07 eps R0 in '
+                 'R_max and R_min (the builder radii) with KE max below '
+                 '1e-22 E0 and mass drift at most 2e-16 over the scored '
+                 'horizon at 3D 2/2 and 3/3, with projection cadence 1, 2 '
+                 'and 3 and without redistribution, and in 2D at 3/3 and '
+                 '4/4 (acceptance 0.05 / 0.05 / 0.01 E0; '
+                 'diagnose_lane_q_rest.py rest). A reference recorded in '
+                 'the SETUP state instead leaves R_max +0.195 / R_min '
+                 '-0.353 / 0.067 E0 at 3D 2/2. PERTURBED, 3D, shape '
+                 'legendre, arms on the previous default '
+                 '(diagnose_lane_d_arms.py fb*): with the every-step '
+                 'projection l2 0.36324545246394424 / two-fluid '
+                 '0.39359607821678594 at 2/2 and 0.38523969638626115 / '
+                 '0.4161527161584767 at 3/3 (the over-decay that the bump '
+                 'of the unperturbed droplet cancelled in the old pin '
+                 '0.10103; laneR had 0.366 / 0.396 and 0.383 / 0.413 by '
+                 'subtraction); with projection_every=2 0.11752792572331776 '
+                 '/ 0.13869840170920134 at 2/2 and 0.03946970072743623 / '
+                 '0.04743083076827058 at 3/3 (the previous default: 0.10103 '
+                 '/ 0.09161 and 0.43832 / 0.40305), KE max 0.130 / 0.132 E0 '
+                 'at 0.074 / 0.104 s (previous default 1.161 E0 at 0.011 '
+                 's), regrowth 1.0000 on 1x and 2x, mass drift 2e-14. On 2x '
+                 'at 2/2: 0.20525 / 0.16534. 2D (the option on the 2D '
+                 'default, arm fb_p2): at rest as well, but l2 0.05418 / '
+                 '0.06441 at 3/3 and 0.06172 / 0.07164 at 4/4 against the '
+                 'default 0.03884 / 0.02306 and 0.03323 / 0.03970 (signed '
+                 'late error -0.092 / -0.105 against +0.029 / -0.062): it '
+                 'fails the 2D l2 rule on both meshes because the 2D pin is '
+                 'the cancellation of +0.116 against -0.087 (laneS); NOT '
+                 'the 2D default. Fast tests: '
+                 'ddgclib/tests/test_force_balance.py'),
         ),
     ),
     MethodAxis(
