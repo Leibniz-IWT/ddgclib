@@ -537,6 +537,22 @@ by the re-measured values.
 
 ## 11. How to reproduce
 
+**Since lane S (2026-12-06, fix round 2026-12-07;
+`laneS-viscous-time-step.md` section 11)** the 2D runner's own step has
+a viscous term, `0.5 min dx^2 / nu_k`, active on every mesh with droplet
+refinement 4 or finer. The `--dt` commands below are held to the
+acoustic and capillary step only, as here, and reproduce unchanged
+(re-run in the lane S fix round: `p2` at 4/4 with `--dt
+2.818782188250805e-05` and at 5/5 with `--dt 1.4093910941254026e-05`, equal to the bit in every common key of `score.json`; the 5/5 run prints a warning that its step exceeds the viscous one).
+The commands WITHOUT `--dt` at droplet refinement 4 or 5 need `--c-visc
+inf` to run at the step of this log: the 4/4 rows of sections 2 and 6
+(6.3598e-05 s; with the bound 5.1772e-05 s), the 5/5 rows of section 2
+(the unstable runs; with the bound they are stable) and the cell outer 5
+/ droplet 4 of section 4 (d) (6.8178e-06 s; with the bound 3.7185e-06
+s). Re-run with `--c-visc inf` in the fix round, equal to the bit in
+every common key: `p2` and `base` at 4/4, `p2` at outer 5 / droplet 4. The `stability` probes compute their own step and
+are not affected.
+
 Repo root, `PY=/home/stefan_endres/.anaconda3/envs/ddg/bin/python`,
 `D=cases_dynamic/oscillating_droplet`, `O` a scratch directory. One
 process per run; 5/5 at the half step takes 2.9 h, 4/4 at that step 40

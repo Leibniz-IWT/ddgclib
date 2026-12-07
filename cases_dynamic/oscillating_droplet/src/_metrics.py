@@ -68,6 +68,11 @@ def equilibrium_score(
     }
 
 
+def _late_mean(err: np.ndarray) -> float:
+    """Mean of the last quarter of the frames (``np.array_split`` in 4)."""
+    return float(np.mean(np.array_split(np.asarray(err), 4)[-1]))
+
+
 def oscillation_score(
     diags: list[dict],
     R0: float,
@@ -81,6 +86,12 @@ def oscillation_score(
     L2 error of r_apex(t) against Rayleigh–Lamb evaluated at the actual
     tracked apex angle theta_apex(t) (per-frame, not fixed to 0). Also
     returns mass drift and a flag for KE monotonic decay in the tail.
+
+    ``late_mean_error_normalized`` (laneS, 2026-12-06) is the SIGNED mean
+    of the same error over the last quarter of the frames, in units of
+    eps R0 (positive = the droplet decays too slowly).  The l2 of the 2D
+    default passes through a sign change of this error between
+    refinement 3/3 and 4/4, so it is pinned beside the l2.
     """
     t = _as_arr(diags, 't')
     r_apex = _as_arr(diags, 'r_apex')
@@ -95,6 +106,7 @@ def oscillation_score(
 
     l2_err = float(np.sqrt(np.mean((r_apex - r_analytical) ** 2)) / (epsilon * R0))
     linf_err = float(np.max(np.abs(r_apex - r_analytical)) / (epsilon * R0))
+    late_err = _late_mean(r_apex - r_analytical) / (epsilon * R0)
 
     # KE should be non-growing after the first relaxation; flag the
     # ratio of tail-max to overall-max. 1.0 means KE kept growing;
@@ -118,6 +130,7 @@ def oscillation_score(
         't_end': float(t[-1]) if len(t) else 0.0,
         'l2_error_normalized': l2_err,
         'linf_error_normalized': linf_err,
+        'late_mean_error_normalized': late_err,
         'tail_growth': tail_growth,
         'mass_drift': mass_drift,
         'summary': summary,
@@ -179,6 +192,8 @@ def add_two_fluid_reference(
         np.sqrt(np.mean((r_apex - r_ref) ** 2)) / (epsilon * R0))
     score['linf_error_normalized_two_fluid'] = float(
         np.max(np.abs(r_apex - r_ref)) / (epsilon * R0))
+    score['late_mean_error_normalized_two_fluid'] = (
+        _late_mean(r_apex - r_ref) / (epsilon * R0))
     score['inputs_two_fluid'] = {
         'omega': float(omega_two_fluid),
         'beta': float(beta_two_fluid),
@@ -403,6 +418,8 @@ def oscillation_score_3d(
     )
     l2_err = float(np.sqrt(np.mean((R_max - R_env) ** 2)) / (epsilon * R0))
     linf_err = float(np.max(np.abs(R_max - R_env)) / (epsilon * R0))
+    # laneS: the signed last-quarter error, as in the 2D score (on R_max)
+    late_err = _late_mean(R_max - R_env) / (epsilon * R0)
 
     # Secondary apex score (same construction as the 2D score).
     apex_l2 = apex_linf = None
@@ -450,6 +467,7 @@ def oscillation_score_3d(
         't_end': float(t[-1]) if len(t) else 0.0,
         'l2_error_normalized': l2_err,
         'linf_error_normalized': linf_err,
+        'late_mean_error_normalized': late_err,
         'apex_l2_error_normalized': apex_l2,
         'apex_linf_error_normalized': apex_linf,
         'tail_growth': tail_growth,

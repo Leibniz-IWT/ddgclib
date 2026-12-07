@@ -260,11 +260,54 @@ _AXES: list[MethodAxis] = [
         name='integrator', title='Time integrator', group='time',
         default='symplectic_euler',
         control='ddgclib.dynamic_integrators.<name>(HC, bV, dudt_fn, ...)',
+        notes='TIME STEP, NOT AN AXIS (laneS 2026-12-06, ' + _LANE
+              + 'laneS-viscous-time-step.md): dt is the input of '
+              'SolverMethods.integrate and is recorded in methods.json '
+              'under extra. The droplet runners take min(0.25 dx_min / c_s, '
+              '0.5 sqrt(rho dx_min^3 / gamma), c_visc min dx^2 / nu_k) with '
+              'ddgclib.operators.multiphase_stress.explicit_viscous_dt '
+              '(edges and the phases the two-point viscous flux sees on '
+              'each) and c_visc = 0.5 (src/_params.py); extra carries '
+              'dt_viscous, c_visc and viscous_number (max nu dt / dx^2 of '
+              'the step taken). An explicit dt of the 2D runner '
+              '(main(dt=), diagnose_lane_d_arms.py --dt) is held to the '
+              'acoustic and capillary terms only, so the fixed-step runs '
+              'made before laneS reproduce; diagnose_lane_d_arms.py run '
+              '--c-visc inf runs the step before laneS (the runner-step '
+              'runs made before laneS at droplet refinement 4 or finer). '
+              'The other cases still write the acoustic and capillary '
+              'terms by hand.',
         options=(
             _opt('symplectic_euler', 'u += dt a; x += dt u_new (Lagrangian)',
                  'validated',
                  'ddgclib/dynamic_integrators/_integrators_dynamic.py:symplectic_euler',
-                 'every pinned dynamic case'),
+                 'every pinned dynamic case. laneS 2026-12-06: explicit in '
+                 'the viscous term. The two-point viscous flux of the '
+                 'multiphase force is a graph Laplacian L (matrix equal to '
+                 'the shipped force to 3e-16); the step is stable for '
+                 'dt lambda_max(L) <= 2, which on the set-up meshes of the '
+                 '2D droplet is nu dt / dx^2 = 0.823 / 0.860 / 0.808 / 0.764 '
+                 'on the deciding edge at 2/2 / 3/3 / 4/4 / 5/5, but 11.25 '
+                 'on the stitched outer 5 / droplet 4 mesh, whose isolated '
+                 'short edge does not set the spectrum (there the edge form '
+                 'is 22.5 times stricter than the operator; the Gershgorin '
+                 'bound min_i m_i / sum_j w_ij is 0.48 to 0.56 of the edge '
+                 'number on the diagonal meshes and 6.8 on 5/4). Measured '
+                 'at 4/4: stable '
+                 'at 0.798 over 960 steps, lost at 0.829 by step 192 '
+                 '(laneC of December: 0.77 stable, 0.92 lost; 5/5 at 1.39 '
+                 'lost within 24 steps on every arm). The droplet runners '
+                 'bound the number at 0.5 (see the note above): no pinned '
+                 'run changes its step (2D 3/3 0.10, the 2/3 fast mirror '
+                 '0.25, 3D 2/2 0.17); the bound is active on every 2D mesh '
+                 'with droplet refinement 4 or finer (outer 2 to 5) and on '
+                 'none with 2 or 3; 4/4 runs at 5.1772e-05 s instead of '
+                 '6.3598e-05 s (l2 0.03322897667722985, was '
+                 '0.03325906484992221) and 5/5 at 1.0170e-05 s is stable '
+                 'over the full horizon (11238 steps, l2 0.048064407730066185 '
+                 '/ two-fluid 0.05708111014660309, KE max 0.194 E0, mass '
+                 'drift 2.0e-13; the previous default 0.28547495214777846 / '
+                 '0.2969368066528828)'),
             _opt('euler', 'x += dt u_old; u += dt a (forward Euler, Lagrangian)',
                  'opt-in',
                  'ddgclib/dynamic_integrators/_integrators_dynamic.py:euler',
@@ -1016,7 +1059,28 @@ _AXES: list[MethodAxis] = [
                  '0.366 / 0.396 and 0.383 / 0.413): it removes the '
                  'over-decay of the mode and pumps the discrete shape of '
                  'the cube-sphere. 3D rule: tail_gate_two_fluid(..., '
-                 'regrowth=True)',
+                 'regrowth=True). laneS 2026-12-06 (' + _LANE
+                 + 'laneS-viscous-time-step.md), 2D N=2, the late error '
+                 'separated by amplitude: e(eps) = a / eps + b + c eps in '
+                 'units of eps R0. a is the motion of the UNPERTURBED '
+                 'droplet (eps = 0 run of the same mesh: late apex offset '
+                 '+0.306 / +0.116 / +0.034 / +0.020 of the case eps R0 at 2/2 / 3/3 '
+                 '/ 4/4 / 5/5); with that run subtracted the late error at eps '
+                 '0.05 is -0.089 / -0.087 / -0.095 / -0.105, within 0.018 on '
+                 'the four meshes against a raw range of 0.30, so the mesh '
+                 'trend of laneC and the sign change '
+                 'next to the 3/3 pin are the shrinking offset of the '
+                 'unperturbed droplet. b (linear in the amplitude) carries '
+                 'the limit: -0.10 to -0.12 at 2/2, 3/3 and 4/4; at 4/4 '
+                 'the subtracted error is -0.081 / -0.095 / -0.103 / -0.110 '
+                 '/ -0.110 at eps 0.1 / 0.05 / 0.025 / 0.0125 / 0.00625. '
+                 'The nonlinear share c eps is +0.011 to +0.025 at eps '
+                 '0.05. Bulk moduli x 4 / 16 / 64 / 256 / 1024 at 3/3 '
+                 '(subtracted): -0.080 / -0.070 / -0.069 / -0.062 / -0.064 against '
+                 '-0.087 (the compressibility carries about a quarter). N=1 subtracted: -0.390 / -0.411 / -0.432 at 2/2 '
+                 '/ 3/3 / 4/4. Signed pin beside the l2 at 3/3 '
+                 '(late_mean_error_normalized): N=2 +0.028874454098002, '
+                 'N=1 -0.28406242147974914',
                  phases='multi'),
         ),
     ),

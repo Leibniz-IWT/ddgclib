@@ -67,6 +67,22 @@ c_s = max(10.0 * u_scale, 1.0)   # floor at 1 m/s
 K_d = rho_d * c_s**2             # bulk modulus (droplet)
 K_o = rho_o * c_s**2             # bulk modulus (outer)
 
+# Viscous restriction of the explicit time step of both dynamic runners
+# (laneS, 2026-12-06, docs_temp/debug_session/laneS-viscous-time-step.md):
+# dt <= c_visc * dx^2 / nu over the edges and phases the viscous flux
+# sees (ddgclib.operators.multiphase_stress.explicit_viscous_dt).  The
+# step had an acoustic and a capillary term only; nu_d dt / dx^2 was 0.61
+# at 2D refinement 4/4 and 1.39 at 5/5.  The explicit-Euler limit of the
+# viscous operator is 0.808 of this number at 4/4 (measured: stable at
+# 0.798, lost at 0.829; laneC's bracket was 0.77 to 0.92) and 0.764 at
+# 5/5, so 0.5 keeps a margin of 1.5 to 1.6; 0.75 was the alternative
+# that leaves the 4/4 step unchanged.  Inactive on every pinned mesh (2D 3/3: 0.10, the 2/3 fast
+# mirror: 0.25, 3D 2/2: 0.17); active on every 2D mesh with droplet
+# refinement 4 or finer.  float('inf') restores the step before laneS
+# (diagnose_lane_d_arms.py run --c-visc inf reproduces the runner-step
+# runs made before laneS on those meshes).
+c_visc = 0.5
+
 # Retopology policy for the 2D dynamic oscillation runner
 # (oscillating_droplet_2D.py).  Lane-5 dynamic configuration sweep
 # (2026-07-02, docs_temp/debug_session/lane5-dynamic-config-sweep.md)

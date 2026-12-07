@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 
 from cases_dynamic.oscillating_droplet.src._params import (
     R0, epsilon, l, rho_d, rho_o, mu_d, mu_o, gamma, K_d, K_o,
-    L_domain, beta_3d, t_end_3d, retopo_policy_3d, perturbation_3d,
+    L_domain, beta_3d, t_end_3d, retopo_policy_3d, perturbation_3d, c_visc,
 )
 from cases_dynamic.oscillating_droplet.src._analytical import (
     rayleigh_frequency, lamb_damping_rate, damped_frequency,
@@ -54,6 +54,7 @@ from cases_dynamic.oscillating_droplet.src._metrics import (
 )
 from ddgclib.data import StateHistory
 from ddgclib.methods import PRESETS, record_methods
+from ddgclib.operators.multiphase_stress import explicit_viscous_dt
 from ddgclib.visualization import dynamic_plot_fluid
 
 _CASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -188,6 +189,11 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
     )
     dt = min(0.25 * dx_min / c_s,
              0.5 * np.sqrt(rho_d * dx_min**3 / gamma) if gamma > 0 else 1.0)
+    # laneS (2026-12-06): the viscous restriction, as in the 2D runner
+    # (inactive at 2/2 and 3/3, see src/_params.py:c_visc)
+    dx2_nu = explicit_viscous_dt(HC, mps, dim=dim, c_visc=1.0)
+    dt_viscous = c_visc * dx2_nu
+    dt = min(dt, dt_viscous)
     t_end = min(t_end_3d, 5.0 / beta if beta > 0 else 0.01)
     n_steps = int(t_end / dt) + 1
     record_every = max(1, n_steps // 100)
@@ -288,6 +294,8 @@ def main(retopo_policy: str | None = None, box_shift: str = 'move_all',
     record_methods(
         os.path.join(_RESULTS, f'methods{suffix}.json'), methods, HC,
         extra={'retopo_policy': retopo_policy, 'dt': dt,
+               'dt_viscous': dt_viscous, 'c_visc': c_visc,
+               'viscous_number': dt / dx2_nu,
                'n_steps': n_steps, 't_end': t_end, 'horizon': horizon,
                'epsilon_setup': eps_setup,
                'refinement_outer': refinement_outer,

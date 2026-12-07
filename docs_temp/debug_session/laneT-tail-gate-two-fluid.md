@@ -363,6 +363,14 @@ The recalibration does not carry over, and no 3D gate is defined here.
 
 ## 9. How to reproduce
 
+**Since lane S (2026-12-06, fix round 2026-12-07;
+`laneS-viscous-time-step.md` section 11)** the 2D runner's step has a
+viscous term that is active at 4/4 (5.1772e-05 s instead of 6.3598e-05
+s). The `--refine 4` runs below reproduce this log's numbers with
+`--c-visc inf` added (re-run in the fix round: `p2` and `base` at 4/4,
+equal to the bit in every common key of `score.json`).
+The 3/3 and 2/2 runs are not affected.
+
 From the repo root, `PY=/home/stefan_endres/.anaconda3/envs/ddg/bin/python`,
 `D=cases_dynamic/oscillating_droplet`,
 `O=/home/stefan_endres/scratch/ddgclib-lanes-6/laneT` (any directory):

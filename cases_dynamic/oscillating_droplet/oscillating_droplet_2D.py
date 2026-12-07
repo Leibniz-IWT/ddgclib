@@ -32,7 +32,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 from cases_dynamic.oscillating_droplet.src._params import (
     R0, epsilon, l, rho_d, rho_o, mu_d, mu_o, gamma, K_d, K_o,
     L_domain, n_refine_outer, n_refine_droplet, beta_2d, t_end_2d,
-    retopo_policy_2d,
+    retopo_policy_2d, c_visc,
 )
 from cases_dynamic.oscillating_droplet.src._analytical import (
     rayleigh_frequency, lamb_damping_rate, damped_frequency,
@@ -53,6 +53,7 @@ from cases_dynamic.oscillating_droplet.src._metrics import (
 )
 from ddgclib.data import StateHistory
 from ddgclib.methods import PRESETS, record_methods
+from ddgclib.operators.multiphase_stress import explicit_viscous_dt
 from ddgclib.visualization import dynamic_plot_fluid
 
 _CASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -74,17 +75,28 @@ _POLICY_PRESETS = {
 
 
 def main(box_shift: str = 'move_all', methods=None, horizon: int = 1,
-         dt: float | None = None):
+         dt: float | None = None, epsilon_setup: float | None = None):
     """*methods*: an A/B arm (``preset.replace(...)``, laneD
     ``diagnose_lane_d_arms.py``); ``None`` = the preset of
     ``retopo_policy_2d``.  An arm is recorded as policy ``'arm'``.
     *horizon*: the run continues to ``horizon * t_end`` with the frame
     cadence of the standard run (laneT: 2 = the endurance horizon of the
     tail gate; its score is not comparable with a standard pin).
-    *dt*: a fixed time step in place of the CFL one (laneC of December:
-    the same physical dt on several meshes; it must not exceed the CFL
-    step of the mesh; recorded as ``dt_override`` in the score)."""
+    *dt*: a fixed time step in place of the runner's one (laneC of
+    December: the same physical dt on several meshes; recorded as
+    ``dt_override`` in the score).  It must not exceed the acoustic and
+    capillary (CFL) step of the mesh.  It is NOT held to the viscous
+    step of laneS, so that the fixed-step runs made before laneS
+    reproduce: a step above it prints a warning, and the score records
+    ``viscous_number`` = max nu dt / dx^2 (the explicit limit is 0.76
+    to 0.86 of it on the diagonal meshes, ``src/_params.py:c_visc``).
+    *epsilon_setup*: the amplitude the mesh is built with in place of
+    the case's ``epsilon``, as in the 3D runner (laneS: 0.0 = the
+    unperturbed droplet).  The time step is that of its own mesh and the
+    scores stay normalised by the case's ``epsilon``; suffixed
+    artifacts."""
     dim = 2
+    eps_setup = epsilon if epsilon_setup is None else epsilon_setup
     policy = retopo_policy_2d if methods is None else 'arm'
     print("=" * 60)
     print("2D Oscillating Droplet — Overdamped Case")
@@ -94,6 +106,8 @@ def main(box_shift: str = 'move_all', methods=None, horizon: int = 1,
     # lossy loop every number before laneB was produced on).  Non-default
     # arms write suffixed artifacts so an A/B never clobbers the baseline.
     suffix = '' if box_shift == 'move_all' else f'_{box_shift}'
+    if epsilon_setup is not None:
+        suffix += f'_eps{epsilon_setup:g}'
     if horizon != 1:
         suffix += f'_h{horizon}'
     snapshots_dir = _SNAPSHOTS + suffix
@@ -117,7 +131,7 @@ def main(box_shift: str = 'move_all', methods=None, horizon: int = 1,
     # the run (methods.integrate below): setup and runtime cannot drift.
     HC, bV, mps, bc_set, dudt_fn, _setup_retopo_fn, params = \
         setup_oscillating_droplet(
-            dim=dim, R0=R0, epsilon=epsilon, l=l,
+            dim=dim, R0=R0, epsilon=eps_setup, l=l,
             rho_d=rho_d, rho_o=rho_o, mu_d=mu_d, mu_o=mu_o,
             gamma=gamma, K_d=K_d, K_o=K_o, L_domain=L_domain,
             refinement_outer=n_refine_outer,
@@ -147,10 +161,24 @@ def main(box_shift: str = 'move_all', methods=None, horizon: int = 1,
     )
     dt_cfl = min(0.25 * dx_min / c_s,
                  0.5 * np.sqrt(rho_d * dx_min**3 / gamma) if gamma > 0 else 1.0)
+    # laneS (2026-12-06): the viscous restriction of the explicit step,
+    # c_visc * dx^2 / nu over the edges and phases the viscous flux sees.
+    # Inactive on the pinned meshes (3/3: 0.10 of dx^2 / nu), it decides
+    # on every mesh with droplet refinement 4 or finer (0.61 at 4/4, 1.39
+    # at 5/5 without it).  dx2_nu: the bound at c_visc = 1, so that
+    # c_visc = inf (no bound, the step before laneS) stays finite below.
+    dx2_nu = explicit_viscous_dt(HC, mps, dim=dim, c_visc=1.0)
+    dt_viscous = c_visc * dx2_nu
+    dt_runner = min(dt_cfl, dt_viscous)
     if dt is None:
-        dt = dt_cfl
+        dt = dt_runner
     elif dt > dt_cfl * (1 + 1e-12):
         raise ValueError(f"dt={dt!r} exceeds the CFL step {dt_cfl!r}")
+    viscous_number = dt / dx2_nu        # max nu dt / dx^2 of the step taken
+    if dt > dt_viscous * (1 + 1e-12):
+        print(f"WARNING: dt={dt!r} exceeds the viscous step "
+              f"{dt_viscous!r}: nu dt / dx^2 = {viscous_number:.4f} > "
+              f"c_visc = {c_visc} (explicit limit 0.76 to 0.86, laneS)")
     t_end = min(t_end_2d, 5.0 / beta if beta > 0 else 0.01)
     n_steps = int(t_end / dt) + 1
     record_every = max(1, n_steps // 200)
@@ -240,8 +268,11 @@ def main(box_shift: str = 'move_all', methods=None, horizon: int = 1,
         omega_two_fluid=omega_tf, beta_two_fluid=beta_tf,
     )
     score['horizon'] = horizon
-    if dt != dt_cfl:
+    if dt != dt_runner:
         score['dt_override'] = dt
+        score['viscous_number'] = viscous_number
+    if epsilon_setup is not None:
+        score['epsilon_setup'] = epsilon_setup
     # Setup choices the score depends on (laneB; baseline diffs ignore
     # non-numeric keys).
     score['refinement_outer'] = n_refine_outer
@@ -255,6 +286,9 @@ def main(box_shift: str = 'move_all', methods=None, horizon: int = 1,
     record_methods(
         os.path.join(_RESULTS, f'methods{suffix}.json'), methods, HC,
         extra={'retopo_policy': policy, 'dt': dt, 'dt_cfl': dt_cfl,
+               'dt_viscous': dt_viscous, 'c_visc': c_visc,
+               'viscous_number': viscous_number,
+               'epsilon': epsilon, 'epsilon_setup': eps_setup,
                'L_domain': L_domain,
                'n_steps': n_steps, 't_end': t_end, 'horizon': horizon,
                'refinement_outer': n_refine_outer,
@@ -278,6 +312,8 @@ def main(box_shift: str = 'move_all', methods=None, horizon: int = 1,
           f"{score['summary_two_fluid_gate']:.4e}")
     print(f"  l2_error_normalized      = {score['l2_error_normalized']:.4e}")
     print(f"  linf_error_normalized    = {score['linf_error_normalized']:.4e}")
+    print(f"  late_mean_error_norm     = "
+          f"{score['late_mean_error_normalized']:+.4e}")
     print(f"  tail_growth              = {score['tail_growth']:.4e}")
     print(f"  mass_drift               = {score['mass_drift']:.4e}")
     print(f"  -- two-fluid reference (omega={omega_tf:.4f}, "

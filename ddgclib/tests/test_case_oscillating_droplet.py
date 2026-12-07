@@ -389,6 +389,11 @@ class TestOscillationBaseline2D(unittest.TestCase):
     ``delaunay_remap_p1``; laneB, the dev PC): l2 0.17439096487276182 /
     tail 0.9998871416222597; the workstation gives 0.17439096487275688 /
     0.9998871416222583.  ``RTOL`` as in :class:`TestOscillationBaseline3D`.
+    Since laneS (2026-12-06) the signed last-quarter error is pinned
+    beside each l2 (``late_mean_error_normalized``, workstation):
+    +0.028874454098002 (two-fluid +0.026874196540750437) for the default
+    and -0.28406242147974914 (-0.28606267903700067) for the previous
+    default.
 
     ``test_default_endurance_2x`` is the endurance half of the
     recalibrated tail gate (``src/_metrics.py:tail_gate_two_fluid``):
@@ -451,6 +456,20 @@ class TestOscillationBaseline2D(unittest.TestCase):
         self.assertLess(score['mass_drift'], 1e-12)
         return score, base
 
+    def _check_late_error(self, score, pin, pin_two_fluid):
+        """laneS (2026-12-06): the SIGNED mean error of the last quarter
+        of the frames, in units of eps R0, pinned beside the l2.  On the
+        diagonal meshes the error of the default changes sign between
+        3/3 and 4/4 (+0.0289 here, -0.0616 at 4/4 with the step of that
+        time, laneC of December), so the 3/3 l2 sits next to a zero
+        crossing: a method change can lower it by moving the crossing.
+        The sign and the size of this channel show that."""
+        for key, value in (
+                ('late_mean_error_normalized', pin),
+                ('late_mean_error_normalized_two_fluid', pin_two_fluid)):
+            self.assertAlmostEqual(score[key] / value, 1.0, delta=self.RTOL,
+                                   msg=key)
+
     def test_default_projection_every_2(self):
         score, base = self._check(None, 'baseline_oscillation.json')
         self.assertEqual(score['methods']['projection_every'], 2)
@@ -465,6 +484,8 @@ class TestOscillationBaseline2D(unittest.TestCase):
                          score['l2_error_normalized'])
         self.assertAlmostEqual(score['summary'], 0.39367430694743244,
                                delta=1e-7)
+        self._check_late_error(score, 0.028874454098002,
+                               0.026874196540750437)
 
     def test_previous_default_every_step(self):
         score, _ = self._check('delaunay_remap_p1',
@@ -474,6 +495,8 @@ class TestOscillationBaseline2D(unittest.TestCase):
         # the flip rule compares the default's -0.16958 with)
         self.assertAlmostEqual(score['tail_deviation_two_fluid'],
                                -0.4042163817538761, delta=1e-7)
+        self._check_late_error(score, -0.28406242147974914,
+                               -0.28606267903700067)
 
     def test_default_endurance_2x(self):
         score = self._run(horizon=2)
@@ -916,6 +939,175 @@ class TestDualOnlyRetopoPolicy2D(unittest.TestCase):
         self.assertTrue(np.isfinite(diag1['KE']))
 
 
+class TestViscousTimeStep2D(unittest.TestCase):
+    """laneS (2026-12-06): the viscous restriction of the droplet
+    runners' explicit step,
+    ``ddgclib.operators.multiphase_stress.explicit_viscous_dt`` =
+    ``c_visc * min dx^2 / nu_k`` over the edges and the phases the
+    viscous flux sees, with ``c_visc`` of ``src/_params.py`` (0.5).
+
+    The runner's step before laneS was ``min(0.25 dx_min / c_s,
+    0.5 sqrt(rho_d dx_min^3 / gamma))``.  Measured ``max nu dt / dx^2``
+    of that step: 0.0911 at 2/2, 0.2473 at outer 2 / droplet 3 (the fast
+    mirror), 0.1005 at 3/3 (the pinned run), 0.6142 at 4/4 and 1.3858 at
+    5/5; the run is lost above about 0.81 (the explicit-Euler limit of
+    the viscous operator on the 4/4 mesh, 0.76 on 5/5; laneC bracket
+    0.77 to 0.92).  The bound is also active on 2/4, 3/4 and 5/4 (every
+    mesh with droplet refinement 4 or finer).
+    The bound must leave every pinned mesh at its step and must bite at
+    4/4."""
+
+    @staticmethod
+    def _steps(ro: int, rd: int) -> tuple[float, float, float]:
+        """(step before laneS, viscous step, shortest edge)."""
+        from cases_dynamic.oscillating_droplet.src._params import (
+            R0, epsilon, l, rho_d, rho_o, mu_d, mu_o, gamma, K_d, K_o,
+            L_domain, c_visc,
+        )
+        from ddgclib.operators.multiphase_stress import explicit_viscous_dt
+        HC, _bV, mps = setup_oscillating_droplet(
+            dim=2, R0=R0, epsilon=epsilon, l=l, rho_d=rho_d, rho_o=rho_o,
+            mu_d=mu_d, mu_o=mu_o, gamma=gamma, K_d=K_d, K_o=K_o,
+            L_domain=L_domain, refinement_outer=ro, refinement_droplet=rd,
+            methods=PRESETS['oscillating_droplet_2D'])[:3]
+        dx_min = min(float(np.linalg.norm(v.x_a[:2] - nb.x_a[:2]))
+                     for v in HC.V for nb in v.nn)
+        dt_old = min(0.25 * dx_min / float(np.sqrt(K_d / rho_d)),
+                     0.5 * float(np.sqrt(rho_d * dx_min ** 3 / gamma)))
+        dt_visc = explicit_viscous_dt(HC, mps, dim=2, c_visc=c_visc)
+        # linear in the constant
+        assert math.isclose(
+            explicit_viscous_dt(HC, mps, dim=2, c_visc=1.0),
+            dt_visc / c_visc, rel_tol=1e-14)
+        return dt_old, dt_visc, dx_min
+
+    def test_inactive_on_the_pinned_meshes(self):
+        from cases_dynamic.oscillating_droplet.src._params import c_visc
+        self.assertEqual(c_visc, 0.5)
+        for (ro, rd), number in (((2, 2), 0.0911), ((2, 3), 0.2473),
+                                 ((3, 3), 0.1005)):
+            dt_old, dt_visc, _dx = self._steps(ro, rd)
+            self.assertEqual(min(dt_old, dt_visc), dt_old, msg=(ro, rd))
+            self.assertAlmostEqual(c_visc * dt_old / dt_visc, number,
+                                   delta=5e-5, msg=(ro, rd))
+
+    def test_shortest_edge_and_its_phase(self):
+        from cases_dynamic.oscillating_droplet.src._params import (
+            c_visc, mu_d, mu_o, rho_d, rho_o,
+        )
+        # 2/2: the shortest edge lies on the interface and carries a
+        # droplet sub-face (nu_d = 6.25 nu_o)
+        _old, dt_visc, dx_min = self._steps(2, 2)
+        self.assertAlmostEqual(
+            dt_visc / (c_visc * dx_min ** 2 * rho_d / mu_d), 1.0, delta=1e-12)
+        # 3/3: the shortest edge is an outer one and it decides, although
+        # nu_o is the smaller viscosity
+        _old, dt_visc, dx_min = self._steps(3, 3)
+        self.assertAlmostEqual(
+            dt_visc / (c_visc * dx_min ** 2 * rho_o / mu_o), 1.0, delta=1e-12)
+
+    def test_active_at_4_4(self):
+        dt_old, dt_visc, _dx = self._steps(4, 4)
+        self.assertAlmostEqual(dt_old / 6.359767887466489e-05, 1.0,
+                               delta=1e-9)
+        self.assertAlmostEqual(dt_visc / 5.177170890553596e-05, 1.0,
+                               delta=1e-9)
+
+
+class _StopBeforeFirstStep(Exception):
+    pass
+
+
+class TestViscousTimeStepInRunners(unittest.TestCase):
+    """laneS (fix round, 2026-12-07): the shipped runners hand the
+    viscous step to ``methods.integrate``.  The bound is inactive on
+    every pinned mesh, so no pin shows that a runner applies it; here the
+    runner module's ``c_visc`` is set below the viscous number of the
+    2/2 mesh (2D 0.0911, 3D 0.1734), so the bound decides there, and the
+    step is caught at ``SolverMethods.integrate`` before the first step.
+    An explicit ``dt=`` of the 2D runner is held to the acoustic and
+    capillary step only (the fixed-step runs of laneC reproduce), and
+    the viscous number of the step taken is recorded."""
+
+    @staticmethod
+    def _old_step(HC, dim: int) -> float:
+        from cases_dynamic.oscillating_droplet.src._params import (
+            K_d, rho_d, gamma,
+        )
+        dx_min = min(float(np.linalg.norm(v.x_a[:dim] - nb.x_a[:dim]))
+                     for v in HC.V for nb in v.nn)
+        return min(0.25 * dx_min / float(np.sqrt(K_d / rho_d)),
+                   0.5 * float(np.sqrt(rho_d * dx_min ** 3 / gamma)))
+
+    def _caught(self, dim: int, c_visc: float | None, **kw) -> dict:
+        """Run the runner's ``main`` at 2/2 up to its first step."""
+        import importlib
+        import os
+        import tempfile
+        from unittest import mock
+        from ddgclib.methods import SolverMethods
+        mod = importlib.import_module(
+            f'cases_dynamic.oscillating_droplet.oscillating_droplet_{dim}D')
+        seen: dict = {}
+
+        def integrate(_self, HC, bV, dudt_fn, *, dt, **k):
+            seen.update(HC=HC, mps=k['mps'], dt=dt)
+            raise _StopBeforeFirstStep
+
+        names = ['c_visc', '_FIG', '_RESULTS', '_SNAPSHOTS']
+        if dim == 2:
+            names += ['n_refine_outer', 'n_refine_droplet']
+        saved = {k: getattr(mod, k) for k in names}
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                if c_visc is not None:
+                    mod.c_visc = c_visc
+                if dim == 2:
+                    mod.n_refine_outer = mod.n_refine_droplet = 2
+                mod._FIG = os.path.join(tmp, 'fig')
+                mod._RESULTS = os.path.join(tmp, 'results')
+                mod._SNAPSHOTS = os.path.join(mod._RESULTS, 'snapshots')
+                with mock.patch.object(SolverMethods, 'integrate',
+                                       integrate):
+                    with self.assertRaises(_StopBeforeFirstStep):
+                        mod.main(**kw)
+            finally:
+                for k, v in saved.items():
+                    setattr(mod, k, v)
+        return seen
+
+    def _viscous_step(self, seen: dict, dim: int, c: float) -> float:
+        from ddgclib.operators.multiphase_stress import explicit_viscous_dt
+        return c * explicit_viscous_dt(seen['HC'], seen['mps'], dim=dim,
+                                       c_visc=1.0)
+
+    def test_2d_runner_takes_the_viscous_step(self):
+        seen = self._caught(2, 0.05)
+        dt_visc = self._viscous_step(seen, 2, 0.05)
+        self.assertLess(dt_visc, self._old_step(seen['HC'], 2))
+        self.assertEqual(seen['dt'], dt_visc)
+
+    def test_2d_runner_default_is_the_old_step_at_2_2(self):
+        seen = self._caught(2, None)
+        self.assertTrue(math.isclose(
+            seen['dt'], self._old_step(seen['HC'], 2), rel_tol=1e-14))
+
+    def test_2d_explicit_dt_held_to_the_cfl_step_only(self):
+        seen = self._caught(2, 0.05)
+        dt_visc = self._viscous_step(seen, 2, 0.05)
+        dt_old = self._old_step(seen['HC'], 2)
+        dt_fixed = 0.5 * (dt_visc + dt_old)    # above the viscous step
+        self.assertEqual(self._caught(2, 0.05, dt=dt_fixed)['dt'], dt_fixed)
+        with self.assertRaises(ValueError):    # above the CFL step
+            self._caught(2, 0.05, dt=1.01 * dt_old)
+
+    def test_3d_runner_takes_the_viscous_step(self):
+        seen = self._caught(3, 0.1)
+        dt_visc = self._viscous_step(seen, 3, 0.1)
+        self.assertLess(dt_visc, self._old_step(seen['HC'], 3))
+        self.assertEqual(seen['dt'], dt_visc)
+
+
 class TestOscillationEnvelopeRegression2D(unittest.TestCase):
     """Fast (~9 s) shortened oscillating-droplet run pinning the
     production dynamic quality metrics.
@@ -1058,12 +1250,12 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
         units of eps R0."""
         from cases_dynamic.oscillating_droplet.src._params import (
             R0, epsilon, l, rho_d, rho_o, mu_d, mu_o, gamma, K_d, K_o,
-            L_domain, t_end_2d,
+            L_domain, t_end_2d, c_visc,
         )
         from cases_dynamic.oscillating_droplet.src._analytical import (
             rayleigh_frequency, lamb_damping_rate, two_fluid_omega_beta_2d,
-            radius_perturbation,
         )
+        from ddgclib.operators.multiphase_stress import explicit_viscous_dt
         from cases_dynamic.oscillating_droplet.src._metrics import (
             oscillation_score, add_two_fluid_reference,
             add_two_fluid_ke_gate,
@@ -1095,6 +1287,9 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
         )
         dt = min(0.25 * dx_min / c_s,
                  0.5 * float(np.sqrt(rho_d * dx_min ** 3 / gamma)))
+        # laneS: the runner's viscous restriction (inactive on the
+        # mirror fixtures: TestViscousTimeStep2D)
+        dt = min(dt, explicit_viscous_dt(HC, mps, dim=dim, c_visc=c_visc))
         t_end = min(t_end_2d, 5.0 / beta)
         n_steps = int(t_end / dt) + 1
         record_every = max(1, n_steps // 200)
@@ -1128,10 +1323,8 @@ class TestOscillationEnvelopeRegression2D(unittest.TestCase):
         add_two_fluid_reference(
             score, diag_list, R0=R0, epsilon=epsilon, l=l,
             omega_two_fluid=omega_tf, beta_two_fluid=beta_tf)
-        err = [(d['r_apex'] - float(radius_perturbation(
-                    d['t'], d['theta_apex'], R0, epsilon, l, omega, beta)))
-               / (epsilon * R0) for d in diag_list]
-        score['late_mean_error'] = float(np.mean(np.array_split(err, 4)[-1]))
+        # the score's own channel since laneS
+        score['late_mean_error'] = score['late_mean_error_normalized']
         return add_two_fluid_ke_gate(
             score, diag_list, R0=R0, epsilon=epsilon, l=l, gamma=gamma,
             omega_two_fluid=omega_tf, beta_two_fluid=beta_tf)

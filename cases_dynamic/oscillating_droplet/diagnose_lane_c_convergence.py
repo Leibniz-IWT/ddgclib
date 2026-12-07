@@ -213,7 +213,8 @@ def stability(refine: int, dt_factor: float, mu_factor: float,
 
     dx, c_s = dx_min(), float(np.sqrt(K_d / rho_d))
     dx_d = dx_min(droplet=True)     # the viscous phase (nu_d = 6.25 nu_o)
-    # the runner's step (oscillating_droplet_2D.main)
+    # the runner's step as it was until laneS (acoustic and capillary
+    # terms, no viscous one), so that --dt-factor can cross the limit
     dt = dt_factor * min(0.25 * dx / c_s,
                          0.5 * float(np.sqrt(rho_d * dx ** 3 / gamma)))
     E0 = perturbation_surface_energy_2d(R0, epsilon, l, gamma)

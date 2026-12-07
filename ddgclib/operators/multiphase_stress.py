@@ -459,3 +459,47 @@ def multiphase_stress_acceleration(
 
 # Canonical alias for integrator usage
 multiphase_dudt_i = multiphase_stress_acceleration
+
+
+def explicit_viscous_dt(HC, mps, dim: int = 3, c_visc: float = 0.5) -> float:
+    """Viscous restriction of an explicit time step on the mesh *HC*::
+
+        dt_visc = c_visc * min_{(i,j), k} |x_j - x_i|^2 / nu_k,
+        nu_k = mu_k / rho0_k
+
+    The minimum runs over the edges and, on each edge, over the phases
+    whose sub-face the two-point viscous flux of
+    :func:`multiphase_stress_force` books there
+    (``edge_phase_area_fractions``): a bulk edge sees its own phase, an
+    edge at the interface both.  ``inf`` when no phase is viscous.
+
+    The flux ``(mu_k / |d_ij|) (u_j - u_i) (d_hat . A_ij^(k))`` is a
+    weighted graph Laplacian ``a_i = (1 / m_i) sum_j w_ij (u_j - u_i)``;
+    explicit Euler in the velocity is stable for ``dt lambda_max <= 2``
+    of that operator.  ``|d|^2 / nu`` on the shortest edge is the cheap
+    stand-in for ``1 / lambda_max``; the constant is calibrated, not
+    derived (laneS, 2026-12-06, docs_temp/debug_session/
+    laneS-viscous-time-step.md: on the diagonal 2D droplet meshes 2/2 to
+    5/5 the limit ``dt lambda_max = 2`` is 0.823 / 0.860 / 0.808 / 0.764
+    of this number, and at 4/4 the run is stable at 0.798 and lost at
+    0.829; ``c_visc = 0.5`` keeps a margin of 1.5 to 1.7 there).  The
+    stand-in is conservative where the shortest edge is isolated: on the
+    stitched outer 5 / droplet 4 mesh the limit sits at 11.25 of this
+    number.
+    Call it on the set-up mesh (duals and phase split computed) and take
+    the minimum with the acoustic and capillary steps.
+    """
+    nu = [float(ph.mu) / float(ph.rho0) for ph in mps.phases]
+    limit = float('inf')
+    for v in HC.V:
+        x_i = v.x_a[:dim]
+        for v_j in v.nn:
+            d = v_j.x_a[:dim] - x_i
+            d2 = float(np.dot(d, d))
+            if d2 < 1e-30:
+                continue
+            for k, frac in edge_phase_area_fractions(
+                    v, v_j, dim=dim, interface=HC).items():
+                if frac > 0.0 and nu[k] > 0.0:
+                    limit = min(limit, d2 / nu[k])
+    return c_visc * limit

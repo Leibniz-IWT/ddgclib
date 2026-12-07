@@ -46,6 +46,25 @@ are normalised by the case's epsilon).  The verdicts are printed by
 ``diagnose_lane_t_gate.py table --dim 3`` and the eps = 0 subtraction
 by ``diagnose_lane_r_3d.py``.
 
+laneS (2026-12-06): ``run --dim 2 --arm NAME --eps E`` runs the case at
+the amplitude E in place of the case epsilon (the runner's module-level
+``epsilon``; every score is normalised by E R0, so a share of the error
+that is nonlinear in the amplitude scales with E and a discretisation
+share does not; ``DIR/2d_<arm>[_r<N>]_e<E>/``), and ``--eps-setup 0``
+applies to ``--dim 2`` as well (the unperturbed 2D droplet,
+``DIR/2d_<arm>[_r<N>]_eps0/``).  ``laneD.json`` carries ``excursion``:
+the largest R_max - R0, the smallest R_min - R0 and the largest
+abs(r_apex - R0) of the run in units of eps R0.  ``--k-factor F``
+(2D) multiplies both bulk moduli by F (sound speed times sqrt(F); the
+runner's acoustic step follows; ``DIR/2d_<arm>[_r<N>]_k<F>/``).
+``--c-visc C`` (2D and 3D) sets the constant of the runners' viscous
+step (``src/_params.py:c_visc``, 0.5) for the run; ``--c-visc inf`` is
+the runner's step before laneS and reproduces the runner-step runs made
+before laneS on the meshes where the bound is active (2D droplet
+refinement 4 or finer: laneT's and laneC's 4/4 rows, laneC's outer 5 /
+droplet 4 cell); ``DIR/<dim>d_<arm>..._cv<C>/``.  ``--dt`` runs are
+held to the acoustic and capillary step only and reproduce as before.
+
 ``merge_cdist`` cannot be carried by a preset (it is a length): the
 merge arms set it to :data:`MERGE_FRAC` of the smallest edge of the
 setup mesh (:func:`merge_cdist_for`).
@@ -230,7 +249,9 @@ def run_arm(dim: int, arm: str, out_root: str,
             perturbation: str | None = None, horizon: int = 1,
             refine: int | None = None, dt: float | None = None,
             box: int = 1, refine_outer: int | None = None,
-            eps_setup: float | None = None) -> dict:
+            eps_setup: float | None = None,
+            eps: float | None = None, k_factor: float = 1.0,
+            c_visc: float | None = None) -> dict:
     from cases_dynamic.oscillating_droplet.src._analytical import (
         max_radius_envelope, radius_perturbation,
         radius_perturbation_two_fluid,
@@ -247,6 +268,9 @@ def run_arm(dim: int, arm: str, out_root: str,
                        + (f'_o{refine_outer}' if refine_outer else '')
                        + (f'_box{box}' if box != 1 else '')
                        + ('_dt' if dt else '')
+                       + (f'_e{eps:g}' if eps is not None else '')
+                       + (f'_k{k_factor:g}' if k_factor != 1.0 else '')
+                       + (f'_cv{c_visc:g}' if c_visc is not None else '')
                        + (f'_eps{eps_setup:g}' if eps_setup is not None
                           else '')
                        + (f'_h{horizon}' if horizon != 1 else ''))
@@ -261,6 +285,13 @@ def run_arm(dim: int, arm: str, out_root: str,
         setup_kw['refinement'] = tuple(refinement)
     if eps_setup is not None:                   # laneR: the eps = 0 control
         setup_kw['epsilon_setup'] = eps_setup
+    if eps is not None:     # laneS: the 2D case at another amplitude
+        mod.epsilon = eps
+    eps_run = EPS_CASE if eps is None else eps
+    if k_factor != 1.0:     # laneS: the compressibility of both phases
+        mod.K_d, mod.K_o = k_factor * K_d, k_factor * K_o
+    if c_visc is not None:  # laneS: the viscous step (inf = before laneS)
+        mod.c_visc = c_visc
     if box != 1:            # laneC: the wall at box * 5 R0, the outer mesh
         k = int(np.log2(box))           # spacing kept (2^k times the box)
         if 2 ** k != box:
@@ -337,8 +368,9 @@ def run_arm(dim: int, arm: str, out_root: str,
     diags = seen['diags']
     t = np.array([float(d['t']) for d in diags])
     inp = score['inputs']
-    scale = EPS_CASE * R0
+    scale = eps_run * R0
     R_max = np.array([float(d['R_max']) for d in diags])
+    R_min = np.array([float(d['R_min']) for d in diags])
     KE = np.array([float(d['KE']) for d in diags])
     n_if = np.array([int(d['n_interface']) for d in diags])
     doc = {
@@ -347,7 +379,8 @@ def run_arm(dim: int, arm: str, out_root: str,
         'horizon': horizon,
         'refinement': (refinement if dim == 3 else
                        [mod.n_refine_outer, mod.n_refine_droplet]),
-        'eps_setup': eps_setup,
+        'eps_setup': eps_setup, 'eps': eps_run, 'k_factor': k_factor,
+        'c_visc': mod.c_visc,
         'box': box, 'dt_override': dt,
         'replace': {k: v for k, v in methods.to_dict().items()
                     if k not in ('label', 'notes')
@@ -360,6 +393,8 @@ def run_arm(dim: int, arm: str, out_root: str,
         'l2_two_fluid': score.get('l2_error_normalized_two_fluid'),
         'linf_two_fluid': score.get('linf_error_normalized_two_fluid'),
         'R_max_peak': float(R_max.max()), 'R_max_end': float(R_max[-1]),
+        'excursion': [float((R_max.max() - R0) / scale),
+                      float((R_min.min() - R0) / scale)],
         'KE_max': float(KE.max()), 't_KE_max': float(t[int(KE.argmax())]),
         'n_interface': [int(n_if[0]), int(n_if.min()), int(n_if.max()),
                         int(n_if[-1])],
@@ -373,12 +408,15 @@ def run_arm(dim: int, arm: str, out_root: str,
     if dim == 2:
         r_apex = np.array([float(d['r_apex']) for d in diags])
         th = np.array([float(d['theta_apex']) for d in diags])
+        doc['excursion'].append(float(np.abs(r_apex - R0).max() / scale))
+        doc['r_apex_late_over_scale'] = _quarter_means(
+            (r_apex - R0) / scale)[-1]
         ref = np.array([float(radius_perturbation(
-            ti, thi, R0, EPS_CASE, l, inp['omega'], inp['beta']))
+            ti, thi, R0, eps_run, l, inp['omega'], inp['beta']))
             for ti, thi in zip(t, th)])
         tf = score['inputs_two_fluid']
         ref_tf = np.array([float(radius_perturbation_two_fluid(
-            ti, thi, R0, EPS_CASE, l, tf['omega'], tf['beta']))
+            ti, thi, R0, eps_run, l, tf['omega'], tf['beta']))
             for ti, thi in zip(t, th)])
         doc['quarter_mean_err'] = _quarter_means((r_apex - ref) / scale)
         doc['quarter_mean_err_two_fluid'] = _quarter_means(
@@ -498,11 +536,23 @@ if __name__ == '__main__':
                          'outer spacing is kept; laneC), written to '
                          'DIR/2d_<arm>[_r<N>]_box<BOX>/')
     ap.add_argument('--eps-setup', type=float, default=None,
-                    help='3D run: build the mesh with this amplitude in '
+                    help='run: build the mesh with this amplitude in '
                          'place of the case epsilon (laneR: 0 = the '
-                         'unperturbed droplet; scores stay normalised by '
-                         'the case epsilon), written to '
-                         'DIR/3d_<arm>_eps<E>/')
+                         'unperturbed droplet; 2D since laneS; scores stay '
+                         'normalised by the case epsilon), written to '
+                         'DIR/<dim>d_<arm>_eps<E>/')
+    ap.add_argument('--k-factor', type=float, default=1.0,
+                    help='2D run: both bulk moduli times F (laneS), '
+                         'written to DIR/2d_<arm>[_r<N>]_k<F>/')
+    ap.add_argument('--eps', type=float, default=None,
+                    help='2D run: the case amplitude (laneS; the scores '
+                         'are normalised by this amplitude), written to '
+                         'DIR/2d_<arm>[_r<N>]_e<E>/')
+    ap.add_argument('--c-visc', type=float, default=None,
+                    help='run: the constant of the viscous step '
+                         '(src/_params.py:c_visc; laneS); inf = the '
+                         "runner's step before laneS, written to "
+                         'DIR/<dim>d_<arm>..._cv<C>/')
     a = ap.parse_args()
     if a.task == 'list':
         for dim in (2, 3):
@@ -525,11 +575,17 @@ if __name__ == '__main__':
          or a.eps_setup is not None) and a.task != 'run'):
         ap.error('--horizon, --refine, --refine-outer and --eps-setup '
                  'apply to run')
-    if a.eps_setup is not None and a.dim != 3:
-        ap.error('--eps-setup applies to run --dim 3')
+    if a.eps is not None and (a.dim != 2 or a.task != 'run'
+                              or a.eps <= 0):
+        ap.error('--eps (positive) applies to run --dim 2')
+    if a.k_factor != 1.0 and (a.dim != 2 or a.task != 'run'):
+        ap.error('--k-factor applies to run --dim 2')
+    if a.c_visc is not None and (a.task != 'run' or not a.c_visc > 0):
+        ap.error('--c-visc (positive) applies to run')
     if a.task == 'run':
         run_arm(a.dim, a.arm, a.out, a.perturbation, a.horizon, a.refine,
-                a.dt, a.box, a.refine_outer, a.eps_setup)
+                a.dt, a.box, a.refine_outer, a.eps_setup, a.eps,
+                a.k_factor, a.c_visc)
     else:
         doc = run_iface(a.dim, a.arm, a.n_steps, a.perturbation)
         path = os.path.join(
