@@ -963,7 +963,34 @@ _AXES: list[MethodAxis] = [
                  'reference, last-quarter mean -0.505 at 2/2 and -0.529 at '
                  '3/3 (l2 0.396 / 0.413): the 3D counterpart of the 2D '
                  'over-decay. Refinement 1/1, 2/2, 3/3: l2 3.210 / 0.101 / '
-                 '0.438 (not converging; 2/2 is a sign change)'),
+                 '0.438 (not converging; 2/2 is a sign change). laneP '
+                 '2026-12-07 (' + _LANE + 'laneP-projection-over-decay.md): '
+                 'THE MECHANISM. A projected call re-targets the masses to '
+                 'the pre-call pressures, so of the elastic response of its '
+                 'cells to the step, K dV / V, the call retains the '
+                 'fraction 0.0000 (regression slope over the bulk cells, '
+                 'phase mean removed; 2D 3/3 and 3D 2/2): with N=1 the '
+                 'phases have no bulk modulus except for their mean '
+                 'pressure, at any K and any time step (2D with the force '
+                 'balance: l2 0.27584 / 0.27572 at dt 6.2e-05 / 4.4e-05, '
+                 '0.27590 with both bulk moduli x 16). No sub-step of the '
+                 'projection removes the energy (the redistribution changes '
+                 'KE by +0.0006 E0 over the 2D run, -0.0007 E0 in 3D). The '
+                 'velocity field is not solenoidal (rms rate of cell volume '
+                 'change 0.21 / 0.29 1/s in the outer / droplet phase '
+                 'against 0.012 / 0.017 with the projection at the first '
+                 'call only; max|u| / R0 is 0.34 1/s) and the viscous flux '
+                 'dissipates it: viscous work -0.944 E0 against -0.515 E0 '
+                 'in 2D, -1.234 against -1.126 in 3D. The other presets '
+                 'that ship N=1, one run each against the Laplace jump '
+                 '(N=1 / N=2): cube_to_droplet_2D +6.99 % / +8.67 % (first '
+                 'call only +16.94 %), cube_to_droplet_3D +9.86 % / +68.3 % '
+                 '(+139.5 %), shearing plate 2D short window 6.0181 / '
+                 '6.0628 Pa for 6 (quiescent 6.0182 / 6.0716), electrolysis '
+                 'static bubble 3D 2/2 165.41 / 162.10 Pa for 144, 2D 2/3 '
+                 '72.83 / 72.62 Pa for 72: N=1 holds the pressure level '
+                 'that the unprojected calls let drift, and is not '
+                 'replaced in any of them'),
             _opt('N>1', 'Project every N-th call; off-cadence remap snapshots '
                  'are strain-advanced (evolve_snapshot_local_strain)', 'validated',
                  'ddgclib/operators/mass_redistribution.py:evolve_snapshot_local_strain',
@@ -1095,7 +1122,28 @@ _AXES: list[MethodAxis] = [
                  '0.04514 (regrowth 1.0024), N=1 0.38524 / 0.41615. 2D with '
                  'the balance at 3/3: N=1 0.27584 / 0.28722 (late error '
                  '-0.418), N=2 0.05418 / 0.06441 (-0.092), N=3 0.05164 / '
-                 '0.06160, N=5 0.05037 / 0.06018',
+                 '0.06160, N=5 0.05037 / 0.06018. laneP 2026-12-07 ('
+                 + _LANE + 'laneP-projection-over-decay.md): the fraction '
+                 'of the elastic response a run retains is (N - 1) / N '
+                 '(measured 0.5001 / 0.6668 / 0.8001 at N = 2 / 3 / 5 and '
+                 '1.0000 with the projection at the first call only, '
+                 'N=1000000, in 2D; 0.500 / 1.000 at N=2 / first call only '
+                 'in 3D): cadence N is the EOS with the bulk modulus '
+                 'K (N - 1) / N, which is why 2, 3, 5 and 10 are alike '
+                 '(all nearly incompressible) and 1 is not. Control at one '
+                 'time step 4.39e-05 s, 2D 3/3 with the force balance, '
+                 'pairs of equal K (N - 1) / N: N=2 with K x 2, N=3 with '
+                 'K x 1.5, N=5 with K x 1.25, first call only with K: l2 '
+                 '0.04984 / 0.04927 / 0.04910 / 0.04914, late error '
+                 'against the two-fluid reference -0.0887 / -0.0878 / '
+                 '-0.0875 / -0.0876; N=2 with K and first call only with '
+                 'K / 2: 0.05413 / 0.05438, -0.0938 / -0.0943. The first '
+                 'call only, with the force balance: 2D 0.04919 / 0.05883 '
+                 'at 3/3 and 0.05929 / 0.06879 at 4/4 (N=2: 0.05418 / '
+                 '0.06441 and 0.06172 / 0.07164), 3D 2/2 0.11811 / 0.13890 '
+                 '(N=2: 0.11753 / 0.13870, not better); without the '
+                 'balance 2D 3/3 0.04337 / 0.02780 (worse than the N=2 pin, '
+                 'which is a cancellation, laneS). No preset flipped',
                  phases='multi'),
         ),
     ),
@@ -1420,7 +1468,21 @@ _AXES: list[MethodAxis] = [
             _opt('neighbour_count', 'Interface vertex: fraction of 1-ring bulk '
                  'neighbours per phase times v.dual_vol', 'validated',
                  'ddgclib/multiphase.py:MultiphaseSystem.split_dual_volumes',
-                 'all pins', phases='multi'),
+                 'all pins. laneP 2026-12-07 (' + _LANE
+                 + 'laneP-projection-over-decay.md section 6; '
+                 'diagnose_lane_p_budget.py gradient): NOT energy-consistent '
+                 'with the pressure force. On the perturbed droplet with '
+                 'uniform phase pressures the pressure part of the force on '
+                 'an interface vertex is 1.98 to 2.00 times the gradient of '
+                 'sum p V over these sub-volumes in 2D (3/3, 32 vertices; '
+                 '3D 2/2: 1.35 to 2.44, median 1.84, 98 vertices), and on '
+                 'the bulk vertices next to the interface it is zero where '
+                 'that gradient is 0.27 to 0.32 (3D 0.35 to 0.71) of the '
+                 'mean interface force. In a run with the projection at '
+                 'the first call only the pressure flux does -0.278 E0 of '
+                 'work and the EOS stores +0.098 (2D 3/3; 3D 2/2: -0.802 / '
+                 '+0.270): the lead for the droplet over-decay that '
+                 'remains at any cadence above 1', phases='multi'),
             _opt('exact', '2D: clip the barycentric dual polygon by the interface '
                  'polyline (NOT rescaled to v.dual_vol); 3D: PCA tangent plane '
                  'clip of the dual polyhedron, rescaled to v.dual_vol',

@@ -107,6 +107,16 @@ python cases_dynamic/oscillating_droplet/diagnose_lane_q_rest.py residual --dim 
 python cases_dynamic/oscillating_droplet/diagnose_lane_d_arms.py run --dim 3 --arm fb_p2 --eps-setup 0 --out <dir>
 python cases_dynamic/oscillating_droplet/diagnose_lane_q_rest.py rest --out <dir>
 python cases_dynamic/oscillating_droplet/diagnose_lane_t_gate.py table --dim 3 --pin fb --out <dir>
+
+# laneP (2026-12-07): the energy budget of a run by sub-step (KE, surface
+# energy, compression energy; the velocity update split by force part) and
+# the fraction of the elastic pressure response a cadence retains: 0 with
+# projection_every=1 (the fluid has no bulk modulus, which is its
+# over-decay), (N - 1) / N at cadence N.  Arms fb_p1000 / p1000 = the
+# projection at the first call only.  Log:
+# docs_temp/debug_session/laneP-projection-over-decay.md
+python cases_dynamic/oscillating_droplet/diagnose_lane_p_budget.py run --dim 2 --arm fb --out <dir>
+python cases_dynamic/oscillating_droplet/diagnose_lane_p_budget.py table --out <dir>
 ```
 
 ## Outputs

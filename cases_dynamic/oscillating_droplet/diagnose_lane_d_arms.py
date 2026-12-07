@@ -156,6 +156,18 @@ ARMS: dict[int, dict[str, dict]] = {
         'fb_p2': dict(_FB, projection_every=2),
         'fb_p3': dict(_FB, projection_every=3),
         'fb_p5': dict(_FB, projection_every=5),
+        # laneP (December): the projection at the first call only (the
+        # counter never comes back to 0 within a run)
+        'p1000': dict(projection_every=1000000),
+        'fb_p10': dict(_FB, projection_every=10),
+        'fb_p1000': dict(_FB, projection_every=1000000),
+        'fb_p1000_dual_only': dict(_FB, connectivity='dual_only', remap=None,
+                                   projection_every=1000000),
+        # the static test of the laneP log only (the simplex split loses
+        # the droplet in a run, laneD)
+        'fb_p1000_dual_only_simplex': dict(
+            _FB, connectivity='dual_only', remap=None,
+            projection_every=1000000, split_method='simplex'),
     },
     3: {
         'base': {},
@@ -211,6 +223,7 @@ ARMS: dict[int, dict[str, dict]] = {
         'fb_p3': dict(_FB, projection_every=3),
         'fb_p5': dict(_FB, projection_every=5),
         'fb_p10': dict(_FB, projection_every=10),
+        'fb_p1000': dict(_FB, projection_every=1000000),    # laneP
         'fb_noredis': dict(_FB, redistribute_mass=False),
         'fb_pij_simplex': dict(_FB, edge_area_source='p_ij_simplex'),
         'fb_p2_pij_simplex': dict(_FB, projection_every=2,

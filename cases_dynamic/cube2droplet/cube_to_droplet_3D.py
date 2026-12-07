@@ -79,6 +79,11 @@ ARMS = {
     'base': PRESETS['cube_to_droplet_3D'],
     'bare': PRESETS['cube_to_droplet_3D'].replace(remap=None),
     'dual_only': PRESETS['cube_to_droplet_3D_dual_only'],
+    # laneP (2026-12): the projection every second call / at the first
+    # call only (the every-call projection has no pressure response)
+    'p2': PRESETS['cube_to_droplet_3D'].replace(projection_every=2),
+    'p_first': PRESETS['cube_to_droplet_3D'].replace(
+        projection_every=1000000),
 }
 
 
