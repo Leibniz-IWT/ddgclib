@@ -2,6 +2,12 @@
 make_fig1_variantB.py
 =====================
 
+NOTE (2026-09-15): this is the record of the PREVIOUS Figure 1 (vertical
+cathode inset).  The current Figure 1 generator is
+manuscript/make_fig1_pipeline.py.  This file only gained an explicit DejaVu
+Serif pin (see main()) so that it still reproduces the old figure exactly;
+its outputs stay in tex/figures/proposals/.
+
 Figure 1 (variant B) for the water-electrolysis single-bubble manuscript.
 
 Two stacked, visually connected panels:
@@ -488,6 +494,10 @@ def _draw_model(ax):
 # --------------------------------------------------------------------------- #
 def main() -> tuple[str, str]:
     apply_style()
+    # Font pin: the committed figure was rendered in DejaVu Serif.  fig_style
+    # prefers Nimbus Roman, which is now installed, and would silently change
+    # the look (about 5% of pixels), so pin DejaVu Serif explicitly.
+    matplotlib.rcParams["font.serif"] = ["DejaVu Serif"]
 
     W, H = 10.0, 13.4
     fig, ax = plt.subplots(figsize=(W, H), dpi=150)

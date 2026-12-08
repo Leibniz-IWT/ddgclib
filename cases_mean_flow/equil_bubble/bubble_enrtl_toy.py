@@ -59,11 +59,11 @@ ALPHA   = 0.2                    # NRTL non-randomness
 # Molar surface areas (m^2/mol) -- from f * N_A^(1/3) * V_i^(2/3), f = 1.091
 A_W     = 6.30e4                 # water
 A_KOH   = 8.40e4                 # approximate for "lumped" KOH salt
-A_H2SO4 = 1.31e5                 # approximate for "lumped" H2SO4 salt
+A_H2SO4 = 4.89e4                 # fitted, see bubble_enrtl_electrostatic_toy.py (was 1.31e5 until 2026-12-04)
 
 # Hypothetical pure-salt surface tensions (tune only to give right trend)
 SIGMA0_KOH_PURE   = 0.170
-SIGMA0_H2SO4_PURE = 0.155
+SIGMA0_H2SO4_PURE = 0.0551      # measured, see bubble_enrtl_electrostatic_toy.py (was 0.155 until 2026-12-04)
 
 # Henry's constant for H2 in pure water at 25 C, mol/(kg_water * Pa)
 # c_aq = kH0 * p_H2. Published: ~7.8e-9 mol/(kg*Pa)
@@ -227,78 +227,16 @@ def mean_ionic_activity_coeff(m_grid: np.ndarray, salt: Salt) -> np.ndarray:
 # ---------------------------------------------------------------------------
 def butler_surface_tension(m: float, salt: Salt) -> tuple[float, float]:
     """
-    Solve the Butler equation (binary form, bulk-eNRTL for surface activities).
-    Returns (sigma, x_s_surface).
+    Butler surface tension, returns (sigma, x_s_surface).
 
-        sigma = sigma_w0 + (RT/A_w) * ln(a_w^S / a_w^B)
-        sigma = sigma_s0 + (RT/A_s) * ln(a_s^S / a_s^B)
-
-    We solve for the surface salt mole fraction x_s^S by matching the two.
-    Activity coefficients evaluated with the same e-NRTL model at both compositions.
+    Since 2026-12-04 this predecessor module no longer carries its own copy of
+    the closure.  It calls the production function
+    ``bubble_enrtl_electrostatic_toy.butler_surface_tension`` (surface-phase
+    factor BETA_SURFACE, scan of the whole surface-composition range), so that
+    there is one surface-tension model in the case folder.
     """
-    # --- bulk composition and activities ---
-    n_w = 1.0 / M_W
-    n_s = m
-    x_w_B, x_c_B, x_a_B, n_t_B = _mole_fractions(n_w, n_s, salt)
-    x_s_B = x_c_B + x_a_B     # lumped salt mole fraction (ions)
-    mu_w_ex_B, mu_s_ex_B = chemical_potentials(n_w, n_s, salt)
-    a_w_B = x_w_B * np.exp(mu_w_ex_B)
-    # activity of lumped salt:  a_s = X_s * gamma_s where X_s = x_c + x_a
-    # Use excess mu_salt as approximation -- acceptable for a toy Butler.
-    a_s_B = max(x_s_B, 1e-15) * np.exp(mu_s_ex_B)
-
-    # --- residual: given candidate x_s^S, build surface composition,
-    #     evaluate a_w^S and a_s^S, and compare the two sigma values.
-    # Convert surface mole fraction back to (n_w^S, n_s^S) of same total (say 1 mol):
-    def residual(x_s_S: float) -> float:
-        # We need to pick n_c^S, n_a^S summing to x_s_S * n_total_S.
-        # Keep stoichiometry nu_c:nu_a; lumped x_s maps to:
-        #   x_c = x_s * nu_c/nu, x_a = x_s * nu_a/nu
-        x_w_S = 1.0 - x_s_S
-        # Equivalent n_w, n_s so that the *lumped* x_s matches:
-        # We have x_s = (nu_c + nu_a)*n_s / (n_w + nu*n_s)
-        # Solve: fix n_total_S = 1 mol (arbitrary scale).
-        # n_s_S * (nu_c + nu_a) = x_s_S * (n_w_S + nu * n_s_S)
-        # with n_w_S + nu * n_s_S = 1  =>  n_w_S = 1 - nu * n_s_S
-        # and  nu * n_s_S = x_s_S       =>  n_s_S = x_s_S / nu
-        n_s_S = x_s_S / salt.nu
-        n_w_S = 1.0 - salt.nu * n_s_S
-        if n_w_S <= 0:
-            return 1.0  # invalid
-        x_w_S_check, _, _, _ = _mole_fractions(n_w_S, n_s_S, salt)
-        # should match x_w_S within round-off
-        mu_w_ex_S, mu_s_ex_S = chemical_potentials(n_w_S, n_s_S, salt)
-        a_w_S = x_w_S_check * np.exp(mu_w_ex_S)
-        a_s_S = max(x_s_S, 1e-15) * np.exp(mu_s_ex_S)
-        sigma_from_w = SIGMA_W + (R_GAS * T_REF / A_W) * np.log(a_w_S / a_w_B)
-        sigma_from_s = salt.sigma0 + (R_GAS * T_REF / salt.A_s) * np.log(a_s_S / a_s_B)
-        return sigma_from_w - sigma_from_s
-
-    # Bracket: surface is enriched in water so x_s^S < x_s^B, and always > 0
-    lo = 1e-10
-    hi = max(x_s_B, 1e-8)
-    # Expand bracket if the root isn't between lo and hi (edge cases)
-    f_lo = residual(lo)
-    f_hi = residual(hi)
-    if f_lo * f_hi > 0:
-        # fall back: scan to bracket
-        xs = np.logspace(-10, np.log10(max(x_s_B * 0.999, 1e-9)), 50)
-        fs = np.array([residual(x) for x in xs])
-        sign_change = np.where(np.sign(fs[:-1]) * np.sign(fs[1:]) < 0)[0]
-        if len(sign_change) == 0:
-            # Butler cannot find a root -> fall back to sigma = sigma_w (pure water)
-            return SIGMA_W, 0.0
-        lo, hi = xs[sign_change[0]], xs[sign_change[0] + 1]
-    x_s_S = brentq(residual, lo, hi, rtol=1e-6)
-
-    # compute sigma at the solution
-    n_s_S = x_s_S / salt.nu
-    n_w_S = 1.0 - salt.nu * n_s_S
-    mu_w_ex_S, _ = chemical_potentials(n_w_S, n_s_S, salt)
-    x_w_S_check, _, _, _ = _mole_fractions(n_w_S, n_s_S, salt)
-    a_w_S = x_w_S_check * np.exp(mu_w_ex_S)
-    sigma = SIGMA_W + (R_GAS * T_REF / A_W) * np.log(a_w_S / a_w_B)
-    return sigma, x_s_S
+    from bubble_enrtl_electrostatic_toy import butler_surface_tension as _production
+    return _production(m, salt)
 
 
 # ---------------------------------------------------------------------------

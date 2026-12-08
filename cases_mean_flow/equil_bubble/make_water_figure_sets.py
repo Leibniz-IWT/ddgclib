@@ -21,22 +21,35 @@ identical, so any difference between the two folders is attributable to the
 thermodynamic parameters alone.  Note fig3 (salting-out) depends only on
 k_sech, so it is identical between the two sets by construction.
 
+A third, tagged set adds the KCl comparison electrolyte (fitted to Hamer & Wu
+1972 Table 28, full range to saturation at 4.803 mol/kg) on the SAME axes as
+the fitted KOH and H2SO4 curves:
+
+  fig/water_real_KCL/         -- data-fitted KOH + H2SO4 + KCl overlay.
+                                 There is no representative_KCL set: KCl has no
+                                 hand-tuned tau, its chain is data-fitted only.
+
 Run:  python make_water_figure_sets.py                # both sets
       python make_water_figure_sets.py representative # representative only
       python make_water_figure_sets.py real           # data-fitted only
+      python make_water_figure_sets.py real_kcl       # data-fitted + KCl (_KCL)
 """
 from __future__ import annotations
 import os
 import sys
 from dataclasses import replace
 
+import numpy as np
+
 import bubble_enrtl_electrostatic_toy as toy
 from detachment_fitted import fit_salt
+from fig_style import SALT_COLORS, SALT_LINESTYLES
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _DATA = os.path.join(_HERE, "enrtl_fit", "data")
 _CSV = {"KOH": os.path.join(_DATA, "koh_hamer_wu.csv"),
-        "H2SO4": os.path.join(_DATA, "h2so4_que2011_fig10.csv")}
+        "H2SO4": os.path.join(_DATA, "h2so4_que2011_fig10.csv"),
+        "KCl": os.path.join(_DATA, "kcl_hamer_wu.csv")}
 
 
 def representative_set() -> None:
@@ -47,10 +60,10 @@ def representative_set() -> None:
              out_dir_name="out/water_representative", citation_banner=banner)
 
 
-def fitted_salts():
-    """Fitted KOH / H2SO4 toy.Salt objects (canonical names), + fit metadata."""
+def fitted_salts(names=("KOH", "H2SO4")):
+    """Fitted toy.Salt objects (canonical names) for ``names``, + fit metadata."""
     salts, info = [], {}
-    for name in ("KOH", "H2SO4"):
+    for name in names:
         salt, p_fit, m_max = fit_salt(name, _CSV[name])
         salts.append(replace(salt, name=name))     # canonical name for demo()
         info[name] = (p_fit, m_max)
@@ -60,17 +73,32 @@ def fitted_salts():
 def real_set() -> None:
     """fig/water_real/ -- the data-fitted tau from enrtl_fit/."""
     salts, info = fitted_salts()
-    k, h = info["KOH"], info["H2SO4"]
-    banner = ("DATA-FITTED e-NRTL tau  "
-              f"[KOH tau_sw={k[0].tau_cw:+.2f}/tau_ws={k[0].tau_wc:+.2f} "
-              f"(Hamer&Wu 1972, m<={k[1]:.0f});  "
-              f"H2SO4 tau_sw={h[0].tau_cw:+.2f}/tau_ws={h[0].tau_wc:+.2f} "
-              f"(Que2011 Fig10, m<={h[1]:.0f})]")
+    # Empty banner: no redundant top suptitle on the water_real figures; each
+    # figure keeps its own axis / sub-panel titles.
     toy.demo(salts=salts, fig_dir_name="fig/water_real",
-             out_dir_name="out/water_real", citation_banner=banner)
+             out_dir_name="out/water_real", citation_banner="")
     print("Data-fitted tau used (standard convention):")
     for name, (p, mmax) in info.items():
         print(f"  {name:6s}: tau_sw={p.tau_cw:+.3f}  tau_ws={p.tau_wc:+.3f}  (fit m<={mmax:.0f})")
+
+
+def real_kcl_set(fig_dir_name: str = "fig/water_real_KCL",
+                 out_dir_name: str = "out/water_real_KCL",
+                 compact: bool = False) -> None:
+    """fig/water_real_KCL/ -- data-fitted KOH + H2SO4 + KCl on the same axes.
+
+    compact -- passed to ``toy.demo`` (final-size two-panel figures).
+    """
+    salts, info = fitted_salts(("KOH", "H2SO4", "KCl"))
+    m_grids = {name: np.linspace(0.01, mmax, 40)
+               for name, (_p, mmax) in info.items()}
+    toy.demo(salts=salts, m_grids=m_grids,
+             colors=SALT_COLORS, linestyles=SALT_LINESTYLES,
+             fig_dir_name=fig_dir_name,
+             out_dir_name=out_dir_name, citation_banner="", compact=compact)
+    print("Data-fitted tau used (standard convention):")
+    for name, (p, mmax) in info.items():
+        print(f"  {name:6s}: tau_sw={p.tau_cw:+.3f}  tau_ws={p.tau_wc:+.3f}  (fit m<={mmax:g})")
 
 
 def main() -> None:
@@ -81,6 +109,9 @@ def main() -> None:
     if which in ("both", "real"):
         print("== data-fitted set -> fig/water_real/ ==")
         real_set()
+    if which == "real_kcl":
+        print("== data-fitted + KCl set -> fig/water_real_KCL/ ==")
+        real_kcl_set()
 
 
 if __name__ == "__main__":

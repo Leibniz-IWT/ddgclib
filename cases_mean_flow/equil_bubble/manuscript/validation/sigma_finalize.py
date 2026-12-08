@@ -15,6 +15,7 @@ sys.path.insert(0, "/home/endres/projects/ddgclib/cases_mean_flow/equil_bubble")
 os.chdir("/home/endres/projects/ddgclib/cases_mean_flow/equil_bubble")
 
 import numpy as np
+import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -35,6 +36,15 @@ WP = {
               "dynamic": 0.59, "dynamic_sd": 0.08, "lit": 0.64},
 }
 WP_EXP_ERR = 0.1   # overall experimental error, Table 2 footnote a
+
+# --- W&P 1996 measured points digitised from their Fig. 3 (KOH, KCl) and
+# Fig. 4 (H2SO4) at the 1.5 s bubble interval: Delta gamma relative to water,
+# +/- WP_EXP_ERR per point.  See the CSV header for provenance and the caveat
+# that these are digitised from a scanned figure; the authors' tabulated
+# slopes are in the companion weissenborn1996_table2_dgamma_dc.csv.
+WP_POINTS = pd.read_csv(
+    "lit/data/surface_tension_weissenborn1996_fig3_fig4.csv", comment="#")
+WP_POINTS = WP_POINTS[WP_POINTS["bubble_interval_s"] == 1.5]
 
 salts, info = fitted_salts()
 salt_by_name = {s.name: s for s in salts}
@@ -90,6 +100,16 @@ for name in ("KOH", "H2SO4"):
 json.dump(results, open("manuscript/validation/sigma_results.json", "w"), indent=2)
 print("Wrote manuscript/validation/sigma_results.json")
 
+# Display names for plot labels: a bare "H2SO4" prints without
+# subscripts, so map it to mathtext.  KOH and KCl need no change.
+_DISP = {"H2SO4": r"H$_2$SO$_4$"}
+
+
+def disp(name: str) -> str:
+    """Salt name typeset for plot labels."""
+    return _DISP.get(name, name)
+
+
 # --- comparison figure -------------------------------------------------------
 apply_style()
 fig, axes = plt.subplots(1, 2, figsize=(11.0, 4.6))
@@ -118,10 +138,18 @@ for ax, name in zip(axes, ("KOH", "H2SO4")):
     ax.plot(c, s0 + w["dynamic"] * c, color="C3", ls=":", lw=1.8,
             label=f"W&P dynamic {w['dynamic']:.2f}$\\pm${w['dynamic_sd']:.2f}")
 
+    # the measured points behind the static slope line, anchored on the same
+    # pure-water value: sigma = sigma_w0 + Delta gamma
+    pts = WP_POINTS[WP_POINTS["salt"] == name]
+    ax.errorbar(pts["concentration_mol_L"], s0 + pts["delta_gamma_mN_m"],
+                yerr=WP_EXP_ERR, fmt="D", ms=4.5, mfc="white", mec="C3",
+                mew=1.1, ecolor="C3", elinewidth=1.0, capsize=2.5, ls="none",
+                zorder=5, label="W&P 1996 measured (1.5 s)")
+
     ax.set_xlim(0, cmax)
     ax.set_xlabel(r"Electrolyte concentration $c$ (mol L$^{-1}$)")
     ax.set_ylabel(r"Surface tension $\sigma_{lv}$ (mN m$^{-1}$)")
-    ax.set_title(f"({'a' if name=='KOH' else 'b'}) {name}")
+    ax.set_title(f"({'a' if name=='KOH' else 'b'}) {disp(name)}")
     ax.grid(alpha=0.3)
     ax.legend(fontsize=7.5, loc="upper left")
 

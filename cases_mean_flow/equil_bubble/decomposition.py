@@ -29,8 +29,14 @@ interfacial-geometry-governed, not bulk-force-governed, which is exactly why the
 mixture-thermodynamics model (setting sigma) and the electrowetting model
 (setting theta) are both required.
 
-Run:  python decomposition.py
+Run:  python decomposition.py                 # KOH (representative tau)
+      python decomposition.py --salt KCl      # KCl (Valverde2023 lit tau), _KCL tag
+      python decomposition.py --fitted --compact --suffix _r2
+                                              # data-fitted tau (manuscript Table of
+                                              # fitted parameters), page-width layout
 Out:  fig/detachment_decomposition.png
+      fig/detachment_decomposition_KCL.png    (--salt KCl)
+      fig/detachment_decomposition_r2.{png,pdf} + _r2_data.csv   (--compact)
 """
 from __future__ import annotations
 import os
@@ -58,15 +64,43 @@ def _Vd_field(sig0, dE, p, theta0=np.deg2rad(30.0)):
     return (r['V'], r['theta_eff']) if r['converged'] else (np.nan, np.nan)
 
 
-def main() -> None:
-    salt = toy.KOH
+# salt handle, molality sweep limit (KCl: Hamer & Wu saturation) and plot tag
+_SALTS = {'KOH': (toy.KOH, 10.0, ''),
+          'KCl': (toy.KCL, 4.8, '_KCL')}
+
+
+def _write_data_csv(path: str, rows: list[tuple]) -> None:
+    """Raw plotted data in long format: panel, series, x, y (+ names/units)."""
+    import csv
+    with open(path, 'w', newline='') as fh:
+        w = csv.writer(fh)
+        w.writerow(['panel', 'series', 'x_name', 'x', 'y_name', 'y'])
+        w.writerows(rows)
+
+
+def main(salt_name: str = 'KOH', fitted: bool = False, compact: bool = False,
+         suffix: str = '') -> None:
+    """Defaults reproduce the original figure (representative tau, wide layout).
+
+    fitted  -- use the data-fitted e-NRTL tau (enrtl_fit, as in the fitted
+               figure chain) instead of the hand-tuned ``toy`` salt.
+    compact -- layout drawn at the manuscript text width (6.5 in) so that the
+               fonts are not scaled down on inclusion, also writes the plotted
+               raw data to ``<figure>_data.csv``.
+    suffix  -- appended to the output file name (e.g. ``_r2``).
+    """
+    salt, m_max, tag = _SALTS[salt_name]
+    tag += suffix
+    if fitted:
+        from make_water_figure_sets import fitted_salts
+        salt = fitted_salts((salt_name,))[0][0]
     theta0 = np.deg2rad(30.0)
-    p = toy.ELECTROCHEM_PARAMS['KOH']
+    p = toy.ELECTROCHEM_PARAMS[salt_name]
     sig0 = toy.butler_surface_tension(1.0, salt)[0]
     Vref = _Vd_sigma(sig0, theta0)
 
     # --- composition lever: e-NRTL sigma(m) ---
-    m_grid = np.linspace(0.01, 10.0, 25)
+    m_grid = np.linspace(0.01, m_max, 25)
     sig_comp = np.array([toy.butler_surface_tension(m, salt)[0] for m in m_grid])
     Vd_comp = np.array([_Vd_sigma(s, theta0) for s in sig_comp])
 
@@ -91,7 +125,22 @@ def main() -> None:
     from fig_style import apply_style
     apply_style()
     plt.rcParams.update({'figure.dpi': 110})
-    fig, (axA, axB) = plt.subplots(1, 2, figsize=(13.5, 5.2))
+    if compact:
+        # drawn at final size: 6.5 in = achemso manuscript text width
+        plt.rcParams.update({'axes.labelsize': 9, 'axes.titlesize': 9,
+                             'xtick.labelsize': 8, 'ytick.labelsize': 8,
+                             'lines.linewidth': 1.3, 'lines.markersize': 3.5,
+                             'axes.titlepad': 4, 'axes.labelpad': 2})
+        figsize, leg_fs, ms_th, ms_x = (6.5, 4.0), 8, 2.0, 4.5
+        # legends go below the axes: inside, they would cover the curves at
+        # this size.  Panel (b) also lists the operating-point markers.
+        leg_a = leg_b = dict(loc='upper center', bbox_to_anchor=(0.5, -0.27),
+                             borderaxespad=0.0, handlelength=2.6)
+        n_b2 = 2
+    else:
+        figsize, leg_fs, ms_th, ms_x = (13.5, 5.2), 8, 3, 7
+        leg_a, leg_b, n_b2 = dict(loc='lower left'), dict(loc='upper left'), 1
+    fig, (axA, axB) = plt.subplots(1, 2, figsize=figsize)
 
     # -- Panel (a): which driver moves V_d? --
     axA.plot(m_grid, 100 * (Vd_comp - Vref) / Vref, 'o-', color='C2',
@@ -109,9 +158,17 @@ def main() -> None:
     axT.set_xlabel(r'Field drive $|E_{cell}-E_{pzc}|$ (V)', color='C0')
     axT.tick_params(axis='x', labelcolor='C0')
     lines = axA.get_lines()[:1] + axT.get_lines()
-    axA.legend(lines, [l.get_label() for l in lines], fontsize=8, loc='lower left')
-    axA.set_title('(a) Two large interfacial levers, one negligible force:\n'
-                  'composition (+29%), field ($-$99%), DEP ($\\equiv$0)')
+    axA.legend(lines, [l.get_label() for l in lines], fontsize=leg_fs, **leg_a)
+    comp_pct = 100 * (Vd_comp[-1] - Vref) / Vref
+    field_pct = 100 * (Vd_field[-1] - Vref) / Vref
+    if compact:
+        axA.set_title(f'(a) {salt.name}: two large interfacial levers,\n'
+                      f'one negligible force: composition ({comp_pct:+.0f}%),\n'
+                      f'field ({field_pct:+.0f}%), DEP ($\\equiv$0)')
+    else:
+        axA.set_title(f'(a) {salt.name}: two large interfacial levers, one negligible '
+                      f'force:\ncomposition ({comp_pct:+.0f}%), field '
+                      f'({field_pct:+.0f}%), DEP ($\\equiv$0)')
 
     # -- Panel (b): detachment is set by the interfacial PAIR (sigma, theta) --
     axB.plot(1e3 * sig_comp, 1e9 * Vd_comp, 'o-', color='C2',
@@ -120,29 +177,57 @@ def main() -> None:
     axB.tick_params(axis='x', labelcolor='C2')
     axB.set_ylabel(r'Detachment volume $V_d$ (mm$^3$)')
     axB2 = axB.twiny()
-    axB2.plot(np.rad2deg(th_grid), 1e9 * Vd_th, 's-', color='C0', ms=3,
+    axB2.plot(np.rad2deg(th_grid), 1e9 * Vd_th, 's-', color='C0', ms=ms_th,
               label='$V_d(\\theta)$: field / electrowetting lever')
-    axB2.plot(np.rad2deg(th_field), 1e9 * Vd_field, 'x', color='C0', ms=7,
+    axB2.plot(np.rad2deg(th_field), 1e9 * Vd_field, 'x', color='C0', ms=ms_x,
               label='Electrowetting operating points')
-    axB2.set_xlabel(r'Contact angle $\theta_{gas}$ (deg)', color='C0')
+    axB2.set_xlabel(r'Contact angle $\theta_{\mathrm{ls}}$ (deg)', color='C0')
     axB2.tick_params(axis='x', labelcolor='C0')
-    lb = axB.get_lines() + axB2.get_lines()[:1]
-    axB.legend(lb, [l.get_label() for l in lb], fontsize=8, loc='upper left')
-    axB.set_title('(b) $V_d$ is governed by the interfacial pair $(\\sigma,\\theta)$;\n'
-                  'the bulk force is not an interfacial coordinate')
+    lb = axB.get_lines() + axB2.get_lines()[:n_b2]
+    axB.legend(lb, [l.get_label() for l in lb], fontsize=leg_fs, **leg_b)
+    if compact:
+        axB.set_title('(b) $V_d$ is governed by the interfacial\n'
+                      'pair $(\\sigma,\\theta)$, the bulk force is not\n'
+                      'an interfacial coordinate')
+    else:
+        axB.set_title('(b) $V_d$ is governed by the interfacial pair $(\\sigma,\\theta)$;\n'
+                      'the bulk force is not an interfacial coordinate')
 
-    fig.suptitle('Pull-off is interfacial-geometry-governed, not force-governed '
-                 '(KOH, $m=1$, $\\theta_0=30^\\circ$)', y=1.02, fontsize=12)
-    fig.tight_layout()
-    out = os.path.join(_HERE, 'fig', 'detachment_decomposition.png')
+    if compact:
+        fig.tight_layout(pad=0.3, w_pad=1.0)
+    else:
+        fig.tight_layout()
+    out = os.path.join(_HERE, 'fig', f'detachment_decomposition{tag}.png')
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    fig.savefig(out, dpi=140, bbox_inches='tight', facecolor='white')
-    fig.savefig(out[:-4] + '.pdf', bbox_inches='tight', facecolor='white')
+    save_kw = dict(bbox_inches='tight', pad_inches=0.02) if compact else \
+        dict(bbox_inches='tight')
+    fig.savefig(out, dpi=300 if compact else 140, facecolor='white', **save_kw)
+    fig.savefig(out[:-4] + '.pdf', facecolor='white', **save_kw)
     plt.close(fig)
+    if compact:
+        dV = lambda V: 100 * (V - Vref) / Vref
+        rows = [('meta', 'tau_sw', '', salt.tau_sw, '', ''),
+                ('meta', 'tau_ws', '', salt.tau_ws, '', ''),
+                ('meta', 'sigma_ref_m1_N_per_m', '', sig0, '', ''),
+                ('meta', 'Vd_ref_m1_m3', '', Vref, '', '')]
+        rows += [('a', 'composition', 'm_mol_per_kg', x, 'dVd_percent', y)
+                 for x, y in zip(m_grid, dV(Vd_comp))]
+        rows += [('a', 'field_electrowetting', 'dE_V', x, 'dVd_percent', y)
+                 for x, y in zip(dE_grid, dV(Vd_field))]
+        rows += [('a', 'direct_DEP', 'j_A_per_m2', x, 'dVd_percent', y)
+                 for x, y in zip(j_grid, dV(Vd_dep))]
+        rows += [('b', 'Vd_of_sigma', 'sigma_lv_mN_per_m', 1e3 * x, 'Vd_mm3', 1e9 * y)
+                 for x, y in zip(sig_comp, Vd_comp)]
+        rows += [('b', 'Vd_of_theta', 'theta_ls_deg', np.rad2deg(x), 'Vd_mm3', 1e9 * y)
+                 for x, y in zip(th_grid, Vd_th)]
+        rows += [('b', 'electrowetting_operating_points', 'theta_ls_deg',
+                  np.rad2deg(x), 'Vd_mm3', 1e9 * y)
+                 for x, y in zip(th_field, Vd_field)]
+        _write_data_csv(out[:-4] + '_data.csv', rows)
 
-    print('reference (m=1): V_d = %.3e m^3' % Vref)
-    print('composition sigma-lever  m=0.01..10 : dV_d = %+.1f%% .. %+.1f%%'
-          % (100 * (Vd_comp[0] - Vref) / Vref, 100 * (Vd_comp[-1] - Vref) / Vref))
+    print('%s reference (m=1): V_d = %.3e m^3' % (salt.name, Vref))
+    print('composition sigma-lever  m=0.01..%g : dV_d = %+.1f%% .. %+.1f%%'
+          % (m_max, 100 * (Vd_comp[0] - Vref) / Vref, 100 * (Vd_comp[-1] - Vref) / Vref))
     print('field theta-lever (electrowetting) dE=0..0.4V : dV_d = %+.1f%% .. %+.1f%%'
           % (100 * (Vd_field[0] - Vref) / Vref, 100 * (Vd_field[-1] - Vref) / Vref))
     print('direct DEP force j=1..1e4 : dV_d span = %.2e%%'
@@ -151,4 +236,13 @@ def main() -> None:
 
 
 if __name__ == '__main__':
-    main()
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--salt', default='KOH', choices=sorted(_SALTS))
+    ap.add_argument('--fitted', action='store_true',
+                    help='use the data-fitted e-NRTL tau (enrtl_fit)')
+    ap.add_argument('--compact', action='store_true',
+                    help='text-width layout, also writes <figure>_data.csv')
+    ap.add_argument('--suffix', default='', help='output file name suffix')
+    a = ap.parse_args()
+    main(salt_name=a.salt, fitted=a.fitted, compact=a.compact, suffix=a.suffix)

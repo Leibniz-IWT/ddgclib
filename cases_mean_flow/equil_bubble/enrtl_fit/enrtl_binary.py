@@ -212,6 +212,58 @@ def residuals(theta: np.ndarray, data: dict, p0: ENRTLParams,
     return np.concatenate(res) if res else np.array([0.0])
 
 
+# Physical bounds for the SHGO global fit of each fittable parameter.
+_FIT_BOUNDS = {
+    "tau_cw": (-9.0, -1.0),   # salt->water interaction, negative
+    "tau_wc": (1.0, 16.0),    # water->salt interaction, positive
+    "alpha":  (0.05, 0.5),    # NRTL non-randomness
+    "A_phi":  (0.2, 0.6),     # Debye-Hueckel slope
+    "rho":    (8.0, 20.0),    # PDH closest-approach
+}
+
+
+def fit_tau(data, p0, fit=("tau_cw", "tau_wc"), use=None, bounds=None,
+            shgo_kwargs=None):
+    """
+    Fit the interaction parameters ``fit`` to ``data`` by SHGO global
+    optimisation of the sum-of-squared relative residuals, bounded to the
+    physical region (``_FIT_BOUNDS``; tau_cw < 0, tau_wc > 0).
+
+    SHGO (Endres et al. 2018) makes the fit solver-independent: it needs no
+    starting guess and cannot lodge in a non-physical basin. For the
+    2-parameter (tau_cw, tau_wc) objective it returns the same optimum as a
+    local least-squares solve (verified for KOH, KCl and H2SO4), so switching
+    to it leaves every fitted parameter and downstream figure unchanged; the
+    archived local fitter is ``enrtl_fit/_archive/lm_fit.py``.
+
+    Parameters
+    ----------
+    data : dict with 'm' and any of 'gamma_pm','phi','a_w' (experimental).
+    p0   : template ENRTLParams (salt stoichiometry + fixed constants).
+    fit  : parameter names to optimise (default ('tau_cw','tau_wc')).
+    use  : observables to fit against; if None, all present in ``data``.
+    bounds : optional list of (lo, hi) per fitted param (default ``_FIT_BOUNDS``).
+
+    Returns the fitted ``ENRTLParams`` (non-fit fields held at ``p0``).
+    """
+    from scipy.optimize import shgo
+    if use is None:
+        use = tuple(o for o in ("gamma_pm", "phi")
+                    if o in data and np.any(np.isfinite(np.asarray(data[o], float))))
+    if bounds is None:
+        bounds = [_FIT_BOUNDS[k] for k in fit]
+
+    def objective(theta):
+        r = residuals(theta, data, p0, fit=fit, use=use)
+        return float(np.dot(r, r))
+
+    kw = dict(n=256, iters=3, sampling_method="sobol")
+    if shgo_kwargs:
+        kw.update(shgo_kwargs)
+    res = shgo(objective, list(bounds), **kw)
+    return unpack(res.x, p0, fit)
+
+
 # ---------------------------------------------------------------------------
 # Ready-made salt templates (stoichiometry only; tau are the fit targets)
 # ---------------------------------------------------------------------------

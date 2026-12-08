@@ -149,15 +149,16 @@ class BulkDEP(PullOffModel):
 
         F_DEP = pi * eps * CM * R_d^2 * E_z^2 ,   CM = (eps_r-eps_g)/(eps_r+eps_g)
 
-    ``medium_eps=False`` (default) reproduces the original toy's prefactor
-    ``eps = eps_0`` exactly.  ``medium_eps=True`` uses the physically correct
-    Maxwell-stress prefactor ``eps = eps_0 * eps_r`` (~78x larger), which is
-    still negligible versus buoyancy -- the point of the comparison.
+    ``medium_eps=True`` (default since 2026-12-02) uses the permittivity of
+    the liquid, ``eps = eps_0 * eps_r``.  ``medium_eps=False`` reproduces the
+    earlier prefactor ``eps = eps_0`` (vacuum permittivity, ~78x smaller),
+    which was a mistake and is kept only to reproduce old numbers.  The term
+    is diagnostic under the ``max_volume`` criterion: it does not move V_d.
     """
     coupling = FORCE
     name = "dep_bulk"
 
-    def __init__(self, medium_eps: bool = False) -> None:
+    def __init__(self, medium_eps: bool = True) -> None:
         self.medium_eps = medium_eps
 
     def force(self, s: BubbleState, env: EnvState) -> float:
@@ -239,7 +240,7 @@ class Electrowetting(PullOffModel):
 
 def default_models() -> list[PullOffModel]:
     """Baseline FORCE budget used by ``detachment_volume``."""
-    return [Buoyancy(), CapillaryPinning(), BulkDEP(medium_eps=False)]
+    return [Buoyancy(), CapillaryPinning(), BulkDEP()]
 
 
 # ---------------------------------------------------------------------------

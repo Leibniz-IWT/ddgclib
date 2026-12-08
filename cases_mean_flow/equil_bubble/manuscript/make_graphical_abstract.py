@@ -141,19 +141,19 @@ def make(save_dir: str = _FIG_DIR) -> tuple[str, str]:
         shape = res["shape"]
         r = 1e3 * shape["r"]
         z = 1e3 * shape["z"]
-        axR.plot(r, z, color=c, lw=1.8, label=f"{lab}: {mi:.1f}")
+        axR.plot(r, z, color=c, lw=1.8, label=f"{lab}: {mi:.1f} mol kg$^{{-1}}$")
         axR.plot(-r, z, color=c, lw=1.8)
     axR.axhline(0.0, color="0.5", lw=1.0)
     axR.set_aspect("equal")
-    axR.set_ylim(-0.1, 2.65)
+    axR.set_ylim(-0.1, 3.0)
     axR.set_xlim(-1.75, 1.75)
     axR.set_xlabel(r"$r$ (mm)", fontsize=8.5)
     axR.set_ylabel(r"$z$ (mm)", fontsize=8.5)
-    axR.set_title(r"Detachment shapes ($\theta_{\mathrm{gas}}=30^\circ$)",
+    axR.set_title(r"Detachment shapes ($\theta_{\mathrm{ls}}=30^\circ$)",
                   fontsize=8.3, pad=4)
-    axR.legend(title=r"$m$ (mol kg$^{-1}$)", ncol=3, loc="upper center",
-               fontsize=6.2, title_fontsize=6.6, frameon=False,
-               handlelength=1.2, columnspacing=1.0, borderpad=0.2,
+    axR.legend(ncol=1, loc="upper left",
+               fontsize=6.2, frameon=False,
+               handlelength=1.2, labelspacing=0.35, borderpad=0.2,
                handletextpad=0.4)
     axR.tick_params(labelsize=7.5)
 

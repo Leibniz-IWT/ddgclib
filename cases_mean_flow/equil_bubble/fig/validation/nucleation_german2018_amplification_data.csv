@@ -1,0 +1,9 @@
+quantity,value
+m_H2SO4_mol_per_kg,0.5097045191931785
+sigma_ref_mN_per_m,72.0
+sigma_ours_mN_per_m,72.64291824968842
+sigma_ratio,1.0089294201345613
+barrier_ratio,1.0270281760187445
+rate_slowdown_Ea_14kT,1.4599387229575327
+rate_slowdown_Ea_20kT,1.7169741395298004
+rate_slowdown_Ea_26kT,2.0192629659428873

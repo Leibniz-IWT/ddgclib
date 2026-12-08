@@ -10,12 +10,17 @@ import bubble_enrtl_electrostatic_toy as toy
 from pulloff_models import EnvState, Buoyancy, CapillaryPinning, BulkDEP, Electrowetting
 from bubble_kinetics import (NernstDiffusionLayer, monte_carlo, UncertainParam,
                              detachment_rate, BubbleGrowth)
-from detachment_fitted import fitted_system
+from detachment_fitted import fitted_system, sigma_rel_uncertainty
 
 FIG = "fig/validation"
 os.makedirs(FIG, exist_ok=True)
 
-koh, _, _ = fitted_system("KOH", os.path.join("enrtl_fit", "data", "koh_hamer_wu.csv"))
+_KOH_CSV = os.path.join("enrtl_fit", "data", "koh_hamer_wu.csv")
+koh, _, _ = fitted_system("KOH", _KOH_CSV)
+# In-window sigma_lv uncertainty from the fit itself (base state m=6), used for
+# the sigma perturbation so the tornado is consistent with the concentration-
+# dependent uncertainty propagated in fig_uncertainty_vs_current.
+SIGMA_UNC_M6 = sigma_rel_uncertainty("KOH", _KOH_CSV)(6.0)
 
 # ---- base case -----------------------------------------------------------
 M_BULK = 6.0
@@ -64,7 +69,8 @@ print(f"BASE: m_surf={ms0:.4f}  D_d={D0:.5f} mm  V_d={V0:.4e} m^3  (dE={DE_BASE}
 # ---- one-at-a-time perturbations (tornado) -------------------------------
 # (label, key, low_value, high_value, human-readable range note)
 PERTS = [
-    (r"$\sigma$ level ($\tau$ proxy, $\pm$5%)", "sigma_scale", 0.95, 1.05, "+/-5%"),
+    (r"$\sigma$ level (in-window)", "sigma_scale",
+     1.0 - SIGMA_UNC_M6, 1.0 + SIGMA_UNC_M6, "in-window"),
     (r"$\theta_0$ (30$\pm$5$^\circ$)",          "theta_0_deg", 25.0, 35.0, "25-35 deg"),
     (r"$\delta$ Nernst layer ($\pm$40%)",       "delta", 0.6*koh.delta, 1.4*koh.delta, "+/-40%"),
     (r"$C_{dl}$ ($\pm$25%)",                    "C_dl", 0.75*koh.C_dl, 1.25*koh.C_dl, "+/-25%"),
@@ -83,6 +89,11 @@ for tag, D0b, rws in (("BIAS |dE|=0.3V", D0_bias, rows_bias),
               f"{r['span']:10.5f} {r['rel_span_pct']:7.2f}")
 
 # ---- tornado figure (two panels) -----------------------------------------
+# Shared manuscript style (2026-09-17): this script never called it, which is
+# why uncertainty_tornado was the only figure in DejaVu Sans while the rest of
+# the set was serif.  apply_style() brings it to CMU Serif with cm mathtext.
+from fig_style import apply_style
+apply_style()
 plt.rcParams.update({"figure.dpi": 120})
 fig, (axA, axB) = plt.subplots(1, 2, figsize=(15.0, 4.8))
 
@@ -161,6 +172,7 @@ raw = dict(base=dict(m_bulk=M_BULK, j=J_BASE, dE=DE_BASE, E_cell=E_CELL,
            trend=[dict(j_over_jlim=float(a), j=float(b), m_surf=float(c),
                        Dd_p50=float(dd), Dd_p05=float(e), Dd_p95=float(f),
                        rel90_pct=float(g)) for a,b,c,dd,e,f,g in trend])
-with open("/tmp/claude-1000/-home-endres-projects-ddgclib/40088a3e-090d-49c0-a0c1-8d711a972cc8/scratchpad/raw.json","w") as fh:
+_RAW = os.path.join("manuscript", "validation", "uncertainty_tornado_raw.json")
+with open(_RAW, "w") as fh:
     json.dump(raw, fh, indent=2)
-print("\nSaved raw.json")
+print("\nSaved", _RAW)

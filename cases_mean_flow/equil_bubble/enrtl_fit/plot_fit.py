@@ -20,7 +20,6 @@ import os
 
 import numpy as np
 import matplotlib.pyplot as plt
-from scipy.optimize import least_squares
 
 import enrtl_binary as eb
 from datasets import load_csv, available_datasets
@@ -52,9 +51,8 @@ def _fit(system, data, m_max=None):
                 for k, v in data.items()}
     use = tuple(o for o in ("gamma_pm", "phi")
                 if o in data and np.any(np.isfinite(data[o])))
-    sol = least_squares(eb.residuals, eb.pack(p0),
-                        args=(data, p0), kwargs=dict(use=use), method="lm")
-    return eb.unpack(sol.x, p0), use, data
+    p_fit = eb.fit_tau(data, p0, use=use)   # SHGO global fit
+    return p_fit, use, data
 
 
 def plot_system(system, path, m_max_fit=None):

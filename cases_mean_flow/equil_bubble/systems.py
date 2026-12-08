@@ -117,6 +117,20 @@ H2SO4_WATER = ElectrochemicalSystem(
     site_density=1e6, capture_eff=1.0,
 )
 
+# KCl comparison system for the *_KCL plot chain.  HER in near-neutral KCl:
+# same gas reaction and wetting as KOH so that any difference in the figures is
+# attributable to the electrolyte thermodynamics.  kappa_e/C_dl/E_pzc mirror
+# toy.ELECTROCHEM_PARAMS['KCl']; D is the Nernst-Hartley infinite-dilution
+# value for KCl(aq) at 298 K; polarization treated like KOH (salt enriched at
+# the cathode, 1 e- per formula event) as a toy-level proxy.
+KCL_WATER = ElectrochemicalSystem(
+    name="KCl/H2O (HER)", salt=toy.KCL, sigma_model=_ENRTL,
+    C_dl=0.20, E_pzc=-0.05, kappa_e=11.0, M_salt=0.07455,   # KCl 74.55 g/mol
+    D=1.99e-9, delta=1e-4, polar_sign=+1, polar_n=1,
+    n_electrons=2, gas_name="H2", theta_0_deg=30.0,
+    site_density=1e6, capture_eff=1.0,
+)
+
 # Literature-assumption twin: identical system but with a CONSTANT sigma_lv,
 # so a case can plot "e-NRTL vs fixed-sigma" for the same operating conditions.
 KOH_WATER_CONSTSIGMA = ElectrochemicalSystem(
@@ -153,5 +167,6 @@ def regolith_stub() -> ElectrochemicalSystem:
 SYSTEMS = {
     "KOH": KOH_WATER,
     "H2SO4": H2SO4_WATER,
+    "KCl": KCL_WATER,
     "KOH_const": KOH_WATER_CONSTSIGMA,
 }
