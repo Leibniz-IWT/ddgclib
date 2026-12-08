@@ -1,0 +1,618 @@
+perl: warning: Setting locale failed.
+perl: warning: Please check that your locale settings:
+	LANGUAGE = (unset),
+	LC_ALL = (unset),
+	LC_CTYPE = (unset),
+	LC_NUMERIC = (unset),
+	LC_COLLATE = (unset),
+	LC_TIME = "ksh_DE.UTF-8",
+	LC_MESSAGES = (unset),
+	LC_MONETARY = (unset),
+	LC_ADDRESS = (unset),
+	LC_IDENTIFICATION = (unset),
+	LC_MEASUREMENT = (unset),
+	LC_PAPER = (unset),
+	LC_TELEPHONE = (unset),
+	LC_NAME = (unset),
+	LANG = "en_US.UTF-8"
+    are supported and installed on your system.
+perl: warning: Falling back to a fallback locale ("en_US.UTF-8").
+Rc files read:
+  latexmkrc
+Latexmk: This is Latexmk, John Collins, 15 June 2025. Version 4.87.
+Latexmk: applying rule 'pdflatex'...
+Rule 'pdflatex':  Reasons for rerun
+Changed files or newly in use/created:
+  main.tex
+  sections/01_model.tex
+  sections/02_three_interface.tex
+  sections/03_literature.tex
+  sections/predictive_chain.tex
+Category 'changed_user':
+  main.tex
+  sections/01_model.tex
+  sections/02_three_interface.tex
+  sections/03_literature.tex
+  sections/predictive_chain.tex
+
+------------
+Run number 1 of rule 'pdflatex'
+------------
+------------
+Running 'pdflatex -interaction=nonstopmode -halt-on-error  -interaction=nonstopmode -recorder  "main.tex"'
+------------
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026/Arch Linux) (preloaded format=pdflatex)
+ restricted \write18 enabled.
+entering extended mode
+(./main.tex
+LaTeX2e <2025-11-01>
+L3 programming layer <2026-01-19>
+(/usr/share/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(/usr/share/texmf-dist/tex/latex/base/size11.clo))
+(/usr/share/texmf-dist/tex/latex/base/fontenc.sty)
+(/usr/share/texmf-dist/tex/latex/base/inputenc.sty)
+(/usr/share/texmf-dist/tex/latex/lm/lmodern.sty)
+(/usr/share/texmf-dist/tex/latex/amsmath/amsmath.sty
+For additional information on amsmath, use the `?' option.
+(/usr/share/texmf-dist/tex/latex/amsmath/amstext.sty
+(/usr/share/texmf-dist/tex/latex/amsmath/amsgen.sty))
+(/usr/share/texmf-dist/tex/latex/amsmath/amsbsy.sty)
+(/usr/share/texmf-dist/tex/latex/amsmath/amsopn.sty))
+(/usr/share/texmf-dist/tex/latex/amsfonts/amssymb.sty
+(/usr/share/texmf-dist/tex/latex/amsfonts/amsfonts.sty))
+(/usr/share/texmf-dist/tex/latex/tools/bm.sty)
+(/usr/share/texmf-dist/tex/latex/siunitx/siunitx.sty
+(/usr/share/texmf-dist/tex/latex/translations/translations.sty
+(/usr/share/texmf-dist/tex/latex/etoolbox/etoolbox.sty)
+(/usr/share/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+(/usr/share/texmf-dist/tex/generic/infwarerr/infwarerr.sty)
+(/usr/share/texmf-dist/tex/generic/iftex/iftex.sty)
+(/usr/share/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)))
+(/usr/share/texmf-dist/tex/latex/tools/array.sty))
+(/usr/share/texmf-dist/tex/latex/graphics/graphicx.sty
+(/usr/share/texmf-dist/tex/latex/graphics/keyval.sty)
+(/usr/share/texmf-dist/tex/latex/graphics/graphics.sty
+(/usr/share/texmf-dist/tex/latex/graphics/trig.sty)
+(/usr/share/texmf-dist/tex/latex/graphics-cfg/graphics.cfg)
+(/usr/share/texmf-dist/tex/latex/graphics-def/pdftex.def)))
+(/usr/share/texmf-dist/tex/latex/booktabs/booktabs.sty)
+(/usr/share/texmf-dist/tex/latex/xcolor/xcolor.sty
+(/usr/share/texmf-dist/tex/latex/graphics-cfg/color.cfg)
+(/usr/share/texmf-dist/tex/latex/graphics/mathcolor.ltx))
+(/usr/share/texmf-dist/tex/latex/geometry/geometry.sty
+(/usr/share/texmf-dist/tex/generic/iftex/ifvtex.sty))
+(/usr/share/texmf-dist/tex/latex/algorithms/algorithm.sty
+(/usr/share/texmf-dist/tex/latex/float/float.sty)
+(/usr/share/texmf-dist/tex/latex/base/ifthen.sty))
+(/usr/share/texmf-dist/tex/latex/algorithmicx/algpseudocode.sty
+(/usr/share/texmf-dist/tex/latex/algorithmicx/algorithmicx.sty
+Document Style algorithmicx 1.2 - a greatly improved `algorithmic' style
+)
+Document Style - pseudocode environments for use with the `algorithmicx' style
+) (/usr/share/texmf-dist/tex/latex/natbib/natbib.sty)
+(/usr/share/texmf-dist/tex/latex/hyperref/hyperref.sty
+(/usr/share/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)
+(/usr/share/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty)
+(/usr/share/texmf-dist/tex/generic/pdfescape/pdfescape.sty)
+(/usr/share/texmf-dist/tex/latex/hycolor/hycolor.sty)
+(/usr/share/texmf-dist/tex/latex/hyperref/nameref.sty
+(/usr/share/texmf-dist/tex/latex/refcount/refcount.sty)
+(/usr/share/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+(/usr/share/texmf-dist/tex/latex/kvoptions/kvoptions.sty)))
+(/usr/share/texmf-dist/tex/generic/stringenc/stringenc.sty)
+(/usr/share/texmf-dist/tex/latex/hyperref/pd1enc.def)
+(/usr/share/texmf-dist/tex/generic/intcalc/intcalc.sty)
+(/usr/share/texmf-dist/tex/latex/hyperref/puenc.def)
+(/usr/share/texmf-dist/tex/latex/url/url.sty)
+(/usr/share/texmf-dist/tex/generic/bitset/bitset.sty
+(/usr/share/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty)))
+(/usr/share/texmf-dist/tex/latex/hyperref/hpdftex.def
+(/usr/share/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+(/usr/share/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty)))
+(/usr/share/texmf-dist/tex/latex/lm/t1lmr.fd)
+(/usr/share/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)
+(/usr/share/texmf-dist/tex/latex/translations/translations-basic-dictionary-eng
+lish.trsl) (/usr/share/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+[Loading MPS to PDF converter (version 2006.09.02).]
+) (/usr/share/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+(/usr/share/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg))
+*geometry* driver: auto-detecting
+*geometry* detected driver: pdftex
+(./main.out) (./main.out) (/usr/share/texmf-dist/tex/latex/lm/ot1lmr.fd)
+(/usr/share/texmf-dist/tex/latex/lm/omllmm.fd)
+(/usr/share/texmf-dist/tex/latex/lm/omslmsy.fd)
+(/usr/share/texmf-dist/tex/latex/lm/omxlmex.fd)
+(/usr/share/texmf-dist/tex/latex/amsfonts/umsa.fd)
+(/usr/share/texmf-dist/tex/latex/amsfonts/umsb.fd)
+(/usr/share/texmf-dist/tex/latex/lm/t1lmtt.fd) (./main.toc)
+(./sections/01_model.tex
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 1.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `\ell' on input line 1.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `subscript' on input line 1.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 1.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 1.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `subscript' on input line 1.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 1.
+
+[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}{/usr/share/texmf-dist/fon
+ts/enc/dvips/lm/lm-ec.enc}{/usr/share/texmf-dist/fonts/enc/dvips/lm/lm-mathit.e
+nc}] [2{/usr/share/texmf-dist/fonts/enc/dvips/lm/lm-mathsy.enc}{/usr/share/texm
+f-dist/fonts/enc/dvips/lm/lm-rm.enc}{/usr/share/texmf-dist/fonts/enc/dvips/lm/l
+m-mathex.enc}]
+Underfull \hbox (badness 10000) in paragraph at lines 119--119
+[]|$\OML/lmm/b/it/10 g[] \OT1/lmr/m/n/10 =
+
+Underfull \hbox (badness 10000) in paragraph at lines 120--120
+[]|$\OML/lmm/m/it/10 `[]\OML/lmm/b/it/10 m[] \OT1/lmr/m/n/10 =
+
+Underfull \hbox (badness 10000) in paragraph at lines 121--121
+[]|$\OML/lmm/m/it/10 a[] \OT1/lmr/m/n/10 =
+
+Underfull \hbox (badness 10000) in paragraph at lines 123--124
+[]|$\OML/lmm/m/it/10 P[] \OT1/lmr/m/n/10 = 2\OML/lmm/m/it/10 ^^YR[]$ \T1/lmr/m/
+n/10 (level line);
+
+LaTeX Warning: `h' float specifier changed to `ht'.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 168.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `\ell' on input line 168.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `subscript' on input line 168.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 168.
+
+[3] [4 <../presentation/media2/fig_chord.png> <../presentation/media2/fig_load.
+png>]) (./sections/02_three_interface.tex [5 <../presentation/media2/fig_perime
+ter.png> <../presentation/media2/fig_selfcmp_static.png>]
+Underfull \hbox (badness 4832) in paragraph at lines 44--44
+\T1/lmr/m/n/10 free en-ergy per area
+
+Underfull \hbox (badness 1655) in paragraph at lines 45--45
+[]|\T1/lmr/m/n/10 solid en-ergy dif-fer-ence
+
+Underfull \hbox (badness 10000) in paragraph at lines 45--46
+[]|\T1/lmr/m/n/10 Young's equa-tion from
+
+Underfull \hbox (badness 10000) in paragraph at lines 45--46
+\T1/lmr/m/n/10 a static an-gle; com-
+
+Underfull \hbox (badness 10000) in paragraph at lines 45--46
+\T1/lmr/m/n/10 bin-ing rules (Fowkes,
+
+Underfull \hbox (badness 1472) in paragraph at lines 45--46
+\T1/lmr/m/n/10 Owens-Wendt) from the
+
+Underfull \hbox (badness 10000) in paragraph at lines 51--51
+[]|\T1/lmr/m/n/10 friction for mak-ing
+
+Underfull \hbox (badness 10000) in paragraph at lines 51--51
+[]|\T1/lmr/m/n/10 thermally ac-ti-vated dis-place-
+
+Underfull \hbox (badness 5274) in paragraph at lines 51--51
+\T1/lmr/m/n/10 lat-tice (molecular-kinetic the-
+
+Underfull \hbox (badness 10000) in paragraph at lines 51--52
+\OML/lmm/m/it/10 ^^R[]\OT1/lmr/m/n/10 (\OML/lmm/m/it/10 u\OT1/lmr/m/n/10 )$\T1/
+lmr/m/n/10 ; the free-energy
+
+Underfull \hbox (badness 10000) in paragraph at lines 51--52
+\T1/lmr/m/n/10 contact-line fluc-tu-a-tions
+
+Underfull \hbox (badness 10000) in paragraph at lines 52--52
+[]|\T1/lmr/m/n/10 friction for re-mov-ing
+
+Underfull \hbox (badness 1838) in paragraph at lines 52--52
+[]|\T1/lmr/m/n/10 desorption or dis-place-ment of
+
+Underfull \hbox (badness 10000) in paragraph at lines 52--53
+\T1/lmr/m/n/10 the ad-vanc-ing/receding
+
+Underfull \hbox (badness 3713) in paragraph at lines 53--54
+[]|\T1/lmr/m/n/10 the ``$\OML/lmm/m/it/10 ^^P$\T1/lmr/m/n/10 '' of the single-
+
+Underfull \hbox (badness 1337) in paragraph at lines 54--54
+[]|\T1/lmr/m/n/10 dissipation for mak-ing
+
+Underfull \hbox (badness 10000) in paragraph at lines 54--54
+\T1/lmr/m/n/10 or de-stroy-ing liquid-
+
+Underfull \hbox (badness 10000) in paragraph at lines 54--54
+\T1/lmr/m/n/10 in-ter-face (interface-formation
+
+Underfull \hbox (badness 10000) in paragraph at lines 57--57
+[]|\T1/lmr/m/n/10 solid-liquid ac-ti-va-tion
+
+Underfull \hbox (badness 4832) in paragraph at lines 57--57
+\T1/lmr/m/n/10 free en-ergy per area
+
+Underfull \hbox (badness 1067) in paragraph at lines 58--59
+\T1/lmr/m/n/10 ex-cess Gibbs en-ergy for
+[6] [7] (/usr/share/texmf-dist/tex/latex/lm/ts1lmr.fd) [8{/usr/share/texmf-dist
+/fonts/enc/dvips/lm/lm-ts1.enc}]
+Overfull \hbox (1.8487pt too wide) in paragraph at lines 202--209
+\T1/lmr/m/n/10.95 Algorithm []1[] is the time step of the case-local solver (me
+thod \T1/lmtt/m/n/10.95 MeniscusRise.step \T1/lmr/m/n/10.95 in $\T1/lmtt/m/n/10
+.95 src / _meniscus _
+) (./sections/03_literature.tex [9] [10] [11]) (./sections/predictive_chain.tex
+[12] [13] [14]
+Underfull \hbox (badness 1430) in paragraph at lines 299--299
+[]\T1/lmr/m/n/10.95 Table 5: []Molecular-kinetic fric-tion of the eight aque-ou
+s glyc-erol so-lu-tions of Blake and
+[15] [16]
+Overfull \hbox (0.81845pt too wide) in paragraph at lines 425--430
+[]\T1/lmr/m/n/10.95 Not com-puted any-where in the repos-i-tory. The nat-u-ral 
+model
+[17]
+Overfull \hbox (2.14685pt too wide) in paragraph at lines 553--561
+[]\T1/lmr/m/it/10.95 Our own pro-posal. \T1/lmr/m/n/10.95 The angle-free three-
+energy force $\OML/lmm/m/it/10.95 f$ \T1/lmr/m/n/10.95 in [] (THE-ORY.md 3b); t
+he reference-
+[18])
+Overfull \hbox (1.76814pt too wide) in paragraph at lines 616--88
+\T1/lmr/m/n/10.95 Fernández-Toledano, Blake and De Con-inck sim-u-late a Lennar
+d-Jones liq-uid bridge ($\OML/lmm/m/it/10.95 ^^M \OT1/lmr/m/n/10.95 = 2\OML/lmm
+/m/it/10.95 :\OT1/lmr/m/n/10.95 84$ \T1/lmr/m/n/10.95 mN/m,
+(./main.bbl [19] [20]) [21] (./main.aux)
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
+ )
+(see the transcript file for additional information)</usr/share/texmf-dist/font
+s/type1/public/lm/lmbx10.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmbx1
+2.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmex10.pfb></usr/share/texmf
+-dist/fonts/type1/public/lm/lmmi10.pfb></usr/share/texmf-dist/fonts/type1/publi
+c/lm/lmmi12.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmmi6.pfb></usr/sh
+are/texmf-dist/fonts/type1/public/lm/lmmi7.pfb></usr/share/texmf-dist/fonts/typ
+e1/public/lm/lmmi8.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmmib10.pfb
+></usr/share/texmf-dist/fonts/type1/public/lm/lmr10.pfb></usr/share/texmf-dist/
+fonts/type1/public/lm/lmr12.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lm
+r17.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmr6.pfb></usr/share/texmf
+-dist/fonts/type1/public/lm/lmr7.pfb></usr/share/texmf-dist/fonts/type1/public/
+lm/lmr8.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmr9.pfb></usr/share/t
+exmf-dist/fonts/type1/public/lm/lmri10.pfb></usr/share/texmf-dist/fonts/type1/p
+ublic/lm/lmsy10.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmsy7.pfb></us
+r/share/texmf-dist/fonts/type1/public/lm/lmsy8.pfb></usr/share/texmf-dist/fonts
+/type1/public/lm/lmtt10.pfb>
+Output written on main.pdf (21 pages, 778829 bytes).
+Transcript written on main.log.
+Latexmk: Getting log file 'main.log'
+Latexmk: Examining 'main.fls'
+Latexmk: Examining 'main.log'
+Latexmk: Found input bbl file 'main.bbl'
+Latexmk: References changed.
+Latexmk: Log file says output to 'main.pdf'
+Latexmk: Using bibtex to make bibliography file(s).
+  ===Source file 'main.bbl' for 'pdflatex'
+Latexmk: Found bibliography file(s):
+  ./references.bib
+  ./references_predictive.bib
+Latexmk: applying rule 'bibtex main'...
+Rule 'bibtex main':  Reasons for rerun
+Changed files or newly in use/created:
+  main.aux
+
+------------
+Run number 1 of rule 'bibtex main'
+------------
+------------
+Running 'bibtex  "main.aux"'
+------------
+This is BibTeX, Version 0.99e (TeX Live 2026/Arch Linux)
+The top-level auxiliary file: main.aux
+The style file: unsrtnat.bst
+Database file #1: references.bib
+Database file #2: references_predictive.bib
+Latexmk: applying rule 'pdflatex'...
+Rule 'pdflatex':  Reasons for rerun
+Changed files or newly in use/created:
+  main.aux
+  main.toc
+
+------------
+Run number 2 of rule 'pdflatex'
+------------
+------------
+Running 'pdflatex -interaction=nonstopmode -halt-on-error  -interaction=nonstopmode -recorder  "main.tex"'
+------------
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026/Arch Linux) (preloaded format=pdflatex)
+ restricted \write18 enabled.
+entering extended mode
+(./main.tex
+LaTeX2e <2025-11-01>
+L3 programming layer <2026-01-19>
+(/usr/share/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(/usr/share/texmf-dist/tex/latex/base/size11.clo))
+(/usr/share/texmf-dist/tex/latex/base/fontenc.sty)
+(/usr/share/texmf-dist/tex/latex/base/inputenc.sty)
+(/usr/share/texmf-dist/tex/latex/lm/lmodern.sty)
+(/usr/share/texmf-dist/tex/latex/amsmath/amsmath.sty
+For additional information on amsmath, use the `?' option.
+(/usr/share/texmf-dist/tex/latex/amsmath/amstext.sty
+(/usr/share/texmf-dist/tex/latex/amsmath/amsgen.sty))
+(/usr/share/texmf-dist/tex/latex/amsmath/amsbsy.sty)
+(/usr/share/texmf-dist/tex/latex/amsmath/amsopn.sty))
+(/usr/share/texmf-dist/tex/latex/amsfonts/amssymb.sty
+(/usr/share/texmf-dist/tex/latex/amsfonts/amsfonts.sty))
+(/usr/share/texmf-dist/tex/latex/tools/bm.sty)
+(/usr/share/texmf-dist/tex/latex/siunitx/siunitx.sty
+(/usr/share/texmf-dist/tex/latex/translations/translations.sty
+(/usr/share/texmf-dist/tex/latex/etoolbox/etoolbox.sty)
+(/usr/share/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+(/usr/share/texmf-dist/tex/generic/infwarerr/infwarerr.sty)
+(/usr/share/texmf-dist/tex/generic/iftex/iftex.sty)
+(/usr/share/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)))
+(/usr/share/texmf-dist/tex/latex/tools/array.sty))
+(/usr/share/texmf-dist/tex/latex/graphics/graphicx.sty
+(/usr/share/texmf-dist/tex/latex/graphics/keyval.sty)
+(/usr/share/texmf-dist/tex/latex/graphics/graphics.sty
+(/usr/share/texmf-dist/tex/latex/graphics/trig.sty)
+(/usr/share/texmf-dist/tex/latex/graphics-cfg/graphics.cfg)
+(/usr/share/texmf-dist/tex/latex/graphics-def/pdftex.def)))
+(/usr/share/texmf-dist/tex/latex/booktabs/booktabs.sty)
+(/usr/share/texmf-dist/tex/latex/xcolor/xcolor.sty
+(/usr/share/texmf-dist/tex/latex/graphics-cfg/color.cfg)
+(/usr/share/texmf-dist/tex/latex/graphics/mathcolor.ltx))
+(/usr/share/texmf-dist/tex/latex/geometry/geometry.sty
+(/usr/share/texmf-dist/tex/generic/iftex/ifvtex.sty))
+(/usr/share/texmf-dist/tex/latex/algorithms/algorithm.sty
+(/usr/share/texmf-dist/tex/latex/float/float.sty)
+(/usr/share/texmf-dist/tex/latex/base/ifthen.sty))
+(/usr/share/texmf-dist/tex/latex/algorithmicx/algpseudocode.sty
+(/usr/share/texmf-dist/tex/latex/algorithmicx/algorithmicx.sty
+Document Style algorithmicx 1.2 - a greatly improved `algorithmic' style
+)
+Document Style - pseudocode environments for use with the `algorithmicx' style
+) (/usr/share/texmf-dist/tex/latex/natbib/natbib.sty)
+(/usr/share/texmf-dist/tex/latex/hyperref/hyperref.sty
+(/usr/share/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)
+(/usr/share/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty)
+(/usr/share/texmf-dist/tex/generic/pdfescape/pdfescape.sty)
+(/usr/share/texmf-dist/tex/latex/hycolor/hycolor.sty)
+(/usr/share/texmf-dist/tex/latex/hyperref/nameref.sty
+(/usr/share/texmf-dist/tex/latex/refcount/refcount.sty)
+(/usr/share/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+(/usr/share/texmf-dist/tex/latex/kvoptions/kvoptions.sty)))
+(/usr/share/texmf-dist/tex/generic/stringenc/stringenc.sty)
+(/usr/share/texmf-dist/tex/latex/hyperref/pd1enc.def)
+(/usr/share/texmf-dist/tex/generic/intcalc/intcalc.sty)
+(/usr/share/texmf-dist/tex/latex/hyperref/puenc.def)
+(/usr/share/texmf-dist/tex/latex/url/url.sty)
+(/usr/share/texmf-dist/tex/generic/bitset/bitset.sty
+(/usr/share/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty)))
+(/usr/share/texmf-dist/tex/latex/hyperref/hpdftex.def
+(/usr/share/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+(/usr/share/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty)))
+(/usr/share/texmf-dist/tex/latex/lm/t1lmr.fd)
+(/usr/share/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def) (./main.aux)
+(/usr/share/texmf-dist/tex/latex/translations/translations-basic-dictionary-eng
+lish.trsl) (/usr/share/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+[Loading MPS to PDF converter (version 2006.09.02).]
+) (/usr/share/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+(/usr/share/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg))
+*geometry* driver: auto-detecting
+*geometry* detected driver: pdftex
+(./main.out) (./main.out) (/usr/share/texmf-dist/tex/latex/lm/ot1lmr.fd)
+(/usr/share/texmf-dist/tex/latex/lm/omllmm.fd)
+(/usr/share/texmf-dist/tex/latex/lm/omslmsy.fd)
+(/usr/share/texmf-dist/tex/latex/lm/omxlmex.fd)
+(/usr/share/texmf-dist/tex/latex/amsfonts/umsa.fd)
+(/usr/share/texmf-dist/tex/latex/amsfonts/umsb.fd)
+(/usr/share/texmf-dist/tex/latex/lm/t1lmtt.fd) (./main.toc)
+(./sections/01_model.tex
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 1.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `\ell' on input line 1.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `subscript' on input line 1.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 1.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 1.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `subscript' on input line 1.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 1.
+
+[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}{/usr/share/texmf-dist/fon
+ts/enc/dvips/lm/lm-ec.enc}{/usr/share/texmf-dist/fonts/enc/dvips/lm/lm-mathit.e
+nc}] [2{/usr/share/texmf-dist/fonts/enc/dvips/lm/lm-mathsy.enc}{/usr/share/texm
+f-dist/fonts/enc/dvips/lm/lm-rm.enc}{/usr/share/texmf-dist/fonts/enc/dvips/lm/l
+m-mathex.enc}]
+Underfull \hbox (badness 10000) in paragraph at lines 119--119
+[]|$\OML/lmm/b/it/10 g[] \OT1/lmr/m/n/10 =
+
+Underfull \hbox (badness 10000) in paragraph at lines 120--120
+[]|$\OML/lmm/m/it/10 `[]\OML/lmm/b/it/10 m[] \OT1/lmr/m/n/10 =
+
+Underfull \hbox (badness 10000) in paragraph at lines 121--121
+[]|$\OML/lmm/m/it/10 a[] \OT1/lmr/m/n/10 =
+
+Underfull \hbox (badness 10000) in paragraph at lines 123--124
+[]|$\OML/lmm/m/it/10 P[] \OT1/lmr/m/n/10 = 2\OML/lmm/m/it/10 ^^YR[]$ \T1/lmr/m/
+n/10 (level line);
+
+LaTeX Warning: `h' float specifier changed to `ht'.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 168.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `\ell' on input line 168.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `subscript' on input line 168.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 168.
+
+[3] [4 <../presentation/media2/fig_chord.png> <../presentation/media2/fig_load.
+png>]) (./sections/02_three_interface.tex [5 <../presentation/media2/fig_perime
+ter.png> <../presentation/media2/fig_selfcmp_static.png>]
+Underfull \hbox (badness 4832) in paragraph at lines 44--44
+\T1/lmr/m/n/10 free en-ergy per area
+
+Underfull \hbox (badness 1655) in paragraph at lines 45--45
+[]|\T1/lmr/m/n/10 solid en-ergy dif-fer-ence
+
+Underfull \hbox (badness 10000) in paragraph at lines 45--46
+[]|\T1/lmr/m/n/10 Young's equa-tion from
+
+Underfull \hbox (badness 10000) in paragraph at lines 45--46
+\T1/lmr/m/n/10 a static an-gle; com-
+
+Underfull \hbox (badness 10000) in paragraph at lines 45--46
+\T1/lmr/m/n/10 bin-ing rules (Fowkes,
+
+Underfull \hbox (badness 1472) in paragraph at lines 45--46
+\T1/lmr/m/n/10 Owens-Wendt) from the
+
+Underfull \hbox (badness 10000) in paragraph at lines 51--51
+[]|\T1/lmr/m/n/10 friction for mak-ing
+
+Underfull \hbox (badness 10000) in paragraph at lines 51--51
+[]|\T1/lmr/m/n/10 thermally ac-ti-vated dis-place-
+
+Underfull \hbox (badness 5274) in paragraph at lines 51--51
+\T1/lmr/m/n/10 lat-tice (molecular-kinetic the-
+
+Underfull \hbox (badness 10000) in paragraph at lines 51--52
+\OML/lmm/m/it/10 ^^R[]\OT1/lmr/m/n/10 (\OML/lmm/m/it/10 u\OT1/lmr/m/n/10 )$\T1/
+lmr/m/n/10 ; the free-energy
+
+Underfull \hbox (badness 10000) in paragraph at lines 51--52
+\T1/lmr/m/n/10 contact-line fluc-tu-a-tions
+
+Underfull \hbox (badness 10000) in paragraph at lines 52--52
+[]|\T1/lmr/m/n/10 friction for re-mov-ing
+
+Underfull \hbox (badness 1838) in paragraph at lines 52--52
+[]|\T1/lmr/m/n/10 desorption or dis-place-ment of
+
+Underfull \hbox (badness 10000) in paragraph at lines 52--53
+\T1/lmr/m/n/10 the ad-vanc-ing/receding
+
+Underfull \hbox (badness 3713) in paragraph at lines 53--54
+[]|\T1/lmr/m/n/10 the ``$\OML/lmm/m/it/10 ^^P$\T1/lmr/m/n/10 '' of the single-
+
+Underfull \hbox (badness 1337) in paragraph at lines 54--54
+[]|\T1/lmr/m/n/10 dissipation for mak-ing
+
+Underfull \hbox (badness 10000) in paragraph at lines 54--54
+\T1/lmr/m/n/10 or de-stroy-ing liquid-
+
+Underfull \hbox (badness 10000) in paragraph at lines 54--54
+\T1/lmr/m/n/10 in-ter-face (interface-formation
+
+Underfull \hbox (badness 10000) in paragraph at lines 57--57
+[]|\T1/lmr/m/n/10 solid-liquid ac-ti-va-tion
+
+Underfull \hbox (badness 4832) in paragraph at lines 57--57
+\T1/lmr/m/n/10 free en-ergy per area
+
+Underfull \hbox (badness 1067) in paragraph at lines 58--59
+\T1/lmr/m/n/10 ex-cess Gibbs en-ergy for
+[6] [7] (/usr/share/texmf-dist/tex/latex/lm/ts1lmr.fd) [8{/usr/share/texmf-dist
+/fonts/enc/dvips/lm/lm-ts1.enc}]
+Overfull \hbox (1.8487pt too wide) in paragraph at lines 202--209
+\T1/lmr/m/n/10.95 Algorithm []1[] is the time step of the case-local solver (me
+thod \T1/lmtt/m/n/10.95 MeniscusRise.step \T1/lmr/m/n/10.95 in $\T1/lmtt/m/n/10
+.95 src / _meniscus _
+) (./sections/03_literature.tex [9] [10] [11]) (./sections/predictive_chain.tex
+[12] [13] [14]
+Underfull \hbox (badness 1430) in paragraph at lines 299--299
+[]\T1/lmr/m/n/10.95 Table 5: []Molecular-kinetic fric-tion of the eight aque-ou
+s glyc-erol so-lu-tions of Blake and
+[15] [16]
+Overfull \hbox (0.81845pt too wide) in paragraph at lines 425--430
+[]\T1/lmr/m/n/10.95 Not com-puted any-where in the repos-i-tory. The nat-u-ral 
+model
+[17]
+Overfull \hbox (2.14685pt too wide) in paragraph at lines 553--561
+[]\T1/lmr/m/it/10.95 Our own pro-posal. \T1/lmr/m/n/10.95 The angle-free three-
+energy force $\OML/lmm/m/it/10.95 f$ \T1/lmr/m/n/10.95 in [] (THE-ORY.md 3b); t
+he reference-
+[18])
+Overfull \hbox (1.76814pt too wide) in paragraph at lines 616--88
+\T1/lmr/m/n/10.95 Fernández-Toledano, Blake and De Con-inck sim-u-late a Lennar
+d-Jones liq-uid bridge ($\OML/lmm/m/it/10.95 ^^M \OT1/lmr/m/n/10.95 = 2\OML/lmm
+/m/it/10.95 :\OT1/lmr/m/n/10.95 84$ \T1/lmr/m/n/10.95 mN/m,
+(./main.bbl [19] [20]) [21] (./main.aux) )
+(see the transcript file for additional information)</usr/share/texmf-dist/font
+s/type1/public/lm/lmbx10.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmbx1
+2.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmex10.pfb></usr/share/texmf
+-dist/fonts/type1/public/lm/lmmi10.pfb></usr/share/texmf-dist/fonts/type1/publi
+c/lm/lmmi12.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmmi6.pfb></usr/sh
+are/texmf-dist/fonts/type1/public/lm/lmmi7.pfb></usr/share/texmf-dist/fonts/typ
+e1/public/lm/lmmi8.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmmib10.pfb
+></usr/share/texmf-dist/fonts/type1/public/lm/lmr10.pfb></usr/share/texmf-dist/
+fonts/type1/public/lm/lmr12.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lm
+r17.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmr6.pfb></usr/share/texmf
+-dist/fonts/type1/public/lm/lmr7.pfb></usr/share/texmf-dist/fonts/type1/public/
+lm/lmr8.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmr9.pfb></usr/share/t
+exmf-dist/fonts/type1/public/lm/lmri10.pfb></usr/share/texmf-dist/fonts/type1/p
+ublic/lm/lmsy10.pfb></usr/share/texmf-dist/fonts/type1/public/lm/lmsy7.pfb></us
+r/share/texmf-dist/fonts/type1/public/lm/lmsy8.pfb></usr/share/texmf-dist/fonts
+/type1/public/lm/lmtt10.pfb>
+Output written on main.pdf (21 pages, 778810 bytes).
+Transcript written on main.log.
+Latexmk: Getting log file 'main.log'
+Latexmk: Examining 'main.fls'
+Latexmk: Examining 'main.log'
+Latexmk: Found input bbl file 'main.bbl'
+Latexmk: Log file says output to 'main.pdf'
+Latexmk: Using bibtex to make bibliography file(s).
+  ===Source file 'main.bbl' for 'pdflatex'
+Latexmk: Found bibliography file(s):
+  ./references.bib
+  ./references_predictive.bib
+Latexmk: All targets (main.pdf) are up-to-date
+

@@ -115,6 +115,7 @@ _MERGE = 'MERGE_FRAC * dx_min'      # placeholder resolved by arm_methods
 _REMAP3 = dict(connectivity='delaunay', remap='conservative')
 _VOTE = dict(simplex_vote='mass_fraction', split_method='simplex')
 _FB = dict(force_balance='reference_residual')      # laneQ (December)
+_EG = dict(pressure_force='energy_gradient')         # laneF (December)
 
 # dim -> arm name -> SolverMethods.replace(...) keywords
 ARMS: dict[int, dict[str, dict]] = {
@@ -168,6 +169,13 @@ ARMS: dict[int, dict[str, dict]] = {
         'fb_p1000_dual_only_simplex': dict(
             _FB, connectivity='dual_only', remap=None,
             projection_every=1000000, split_method='simplex'),
+        # laneF (December): the pressure force as the gradient of the
+        # stored compression energy
+        'p2_eg': dict(_EG, projection_every=2),
+        'fb_p2_eg': dict(_FB, **_EG, projection_every=2),
+        'fb_p1000_eg': dict(_FB, **_EG, projection_every=1000000),
+        'fb_p1000_dual_only_eg': dict(_FB, **_EG, connectivity='dual_only',
+                                      remap=None, projection_every=1000000),
     },
     3: {
         'base': {},
@@ -230,6 +238,11 @@ ARMS: dict[int, dict[str, dict]] = {
                                   edge_area_source='p_ij_simplex'),
         'fb_p2_csf_dual': dict(_FB, projection_every=2,
                                curvature_path='csf_dual'),
+        # laneF (December): the pressure force as the gradient of the
+        # stored compression energy
+        'p2_eg': dict(_EG, projection_every=2),
+        'fb_p2_eg': dict(_FB, **_EG, projection_every=2),
+        'fb_p1000_eg': dict(_FB, **_EG, projection_every=1000000),
     },
 }
 

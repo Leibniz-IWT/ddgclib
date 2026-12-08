@@ -98,6 +98,10 @@ PARTS = ('pressure', 'viscous', 'surface_tension', 'reference')
 # the first call of a run projects the setup state (every cadence); its
 # rows, with the step that follows it, are kept apart
 TAGS = ('first', 'projected', 'unprojected')
+# the functions of ddgclib.operators.multiphase_stress that carry the
+# pressure part (the second one under pressure_force='energy_gradient',
+# laneF 2026-12)
+_PRESSURE_PARTS = ('pressure_flux', 'pressure_force_energy_gradient')
 REMAP_STEPS = ('stage1', 'rebuild', 'eos', 'redistribute', 'eos2',
                'restore', 'anchor')
 
@@ -326,16 +330,18 @@ class Budget:
             total = {v: float(v.m) * np.asarray(raw(v), float)[:dim]
                      for v in verts}
 
-            def without(name):
-                saved = getattr(stress, name)
-                setattr(stress, name,
-                        lambda *a, **k: np.zeros(dim))
+            def without(*names):
+                saved = [getattr(stress, name) for name in names]
+                for name in names:
+                    setattr(stress, name,
+                            lambda *a, **k: np.zeros(dim))
                 try:
                     return {v: float(v.m) * np.asarray(raw(v), float)[:dim]
                             for v in verts}
                 finally:
-                    setattr(stress, name, saved)
-            no_p = without('pressure_flux')
+                    for name, fn in zip(names, saved):
+                        setattr(stress, name, fn)
+            no_p = without(*_PRESSURE_PARTS)
             no_v = without('viscous_flux')
             w = dict.fromkeys(PARTS, 0.0)
             ke_gain = 0.0
@@ -539,12 +545,14 @@ def gradient(dim: int, arm: str, n_bulk: int = 8,
 
     def pressure_force(v):
         total = float(v.m) * np.asarray(raw(v), float)[:dim]
-        saved = stress.pressure_flux
-        stress.pressure_flux = lambda *a, **k: np.zeros(dim)
+        saved = [getattr(stress, name) for name in _PRESSURE_PARTS]
+        for name in _PRESSURE_PARTS:
+            setattr(stress, name, lambda *a, **k: np.zeros(dim))
         try:
             rest = float(v.m) * np.asarray(raw(v), float)[:dim]
         finally:
-            stress.pressure_flux = saved
+            for name, fn in zip(_PRESSURE_PARTS, saved):
+                setattr(stress, name, fn)
         return total - rest
 
     verts = list(HC.V)          # a vertex hashes by position: key by id

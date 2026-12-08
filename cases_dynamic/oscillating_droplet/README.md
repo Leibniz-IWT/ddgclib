@@ -117,6 +117,18 @@ python cases_dynamic/oscillating_droplet/diagnose_lane_t_gate.py table --dim 3 -
 # docs_temp/debug_session/laneP-projection-over-decay.md
 python cases_dynamic/oscillating_droplet/diagnose_lane_p_budget.py run --dim 2 --arm fb --out <dir>
 python cases_dynamic/oscillating_droplet/diagnose_lane_p_budget.py table --out <dir>
+
+# laneF (2026-12-07): the pressure force as the gradient of the stored
+# compression energy (method axis pressure_force='energy_gradient',
+# arms *_eg).  It closes the energy budget (pressure work + stored
+# energy 2e-05 E0 against -0.17) and is measured worse than the centred
+# force in 3D and on the cube; not adopted.  reference = the size of the
+# force-balance reference force, closure = the budget table, ab = the
+# arm table, figure = trajectories against the two-fluid mode.  Log:
+# docs_temp/debug_session/laneF-energy-gradient-pressure.md
+python cases_dynamic/oscillating_droplet/diagnose_lane_p_budget.py run --dim 2 --arm fb_p1000_eg --out <dir>
+python cases_dynamic/oscillating_droplet/diagnose_lane_f_energy_gradient.py closure --out <dir>
+python cases_dynamic/oscillating_droplet/diagnose_lane_f_energy_gradient.py reference --dim 2 --arm fb_p2 --arm fb_p2_eg
 ```
 
 ## Outputs

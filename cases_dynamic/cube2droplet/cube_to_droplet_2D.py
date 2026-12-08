@@ -16,7 +16,7 @@ Produces:
 Usage
 -----
     python cases_dynamic/cube2droplet/cube_to_droplet_2D.py [--n-steps N]
-        [--n-refine R] [--no-anim] [--arm {base,bare,dual_only,p2,p_first}]
+        [--n-refine R] [--no-anim] [--arm {base,bare,dual_only,p2,p_first,eg,p2_eg}]
 """
 import argparse
 import os
@@ -122,6 +122,12 @@ ARMS = {
     'p2': PRESETS['cube_to_droplet_2D'].replace(projection_every=2),
     'p_first': PRESETS['cube_to_droplet_2D'].replace(
         projection_every=1000000),
+    # laneF (2026-12): the pressure force as the gradient of the stored
+    # compression energy, at the shipped cadence and at cadence 2
+    'eg': PRESETS['cube_to_droplet_2D'].replace(
+        pressure_force='energy_gradient'),
+    'p2_eg': PRESETS['cube_to_droplet_2D'].replace(
+        projection_every=2, pressure_force='energy_gradient'),
 }
 
 

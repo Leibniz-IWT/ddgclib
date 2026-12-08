@@ -1,0 +1,657 @@
+\section{From a Gibbs free energy model to a predictive contact-line friction}
+\label{sec:predictive-chain}
+
+The closure \texttt{mkt-energy} of this case (THEORY.md, Section~3b) computes
+the contact-line friction $\zeta$ of a pure liquid on a given solid from
+$\gamma_{LV}$, $\gamma_{SV}-\gamma_{SL}$, $\mu$, $\rho$, $M$, $T$ and one
+molecular length $\lambda$.  For a liquid mixture every one of these inputs
+except $\lambda$ becomes a function of composition $\mathbf{x}$ and
+temperature $T$, and the question of this section is which thermodynamic
+models can supply them and which links of the resulting chain are
+established, which are our own proposal, and which are untested.  All
+numbers below are either copied from a table of the three source papers
+(Blake and Batts~\cite{Blake2019}, % [PDF: pp. 109, 113] - Tables 1 and 2
+Blake and Shikhmurzaev~\cite{Blake2002}, % [PDF: pp. 197, 201] - Table 1 and the molecular-kinetic estimate
+Fern\'andez-Toledano, Blake and De~Coninck~\cite{FernandezToledano2019}) % [PDF: p. 325] - Table 1
+or computed from them by \texttt{doc/predictive\_chain\_numbers.py}.
+We write $\mu$ for the shear viscosity that Blake and Batts call $\eta_L$,
+$k_B$ and $h$ for the Boltzmann and Planck constants, and
+$v_L = M/(N_A\rho)$ for the molecular volume.
+
+\subsection{Where temperature enters the molecular-kinetic theory}
+\label{sec:pc-temperature}
+
+Blake and Batts write the molecular-kinetic theory in the form of their
+Eqs.~(1) to (6)~\cite{Blake2019}, % [PDF: pp. 111-112, Eqs. 1-6] - the MKT with the Eyring viscosity
+which we reproduce with their numbering in brackets.  The contact-line
+velocity is
+\begin{equation}
+  U = 2\kappa^0_w\lambda\,
+      \sinh\!\left[\frac{\gamma_{LV}(\cos\theta_0-\cos\theta_D)}{2nk_BT}\right]
+  \qquad\text{[their (1)]},
+  \label{eq:pc-mkt1}
+\end{equation}
+with $n$ the number of adsorption sites per unit area, $\lambda$ the
+displacement length ($\lambda\approx 1/\sqrt n$ for a uniform surface; the
+table of fitted parameters sets $n = 1/\lambda^2$), and
+\begin{equation}
+  \kappa^0_w = \frac{k_BT}{h}\exp\!\left(-\frac{\Delta g_w}{nk_BT}\right)
+  \qquad\text{[their (2)]},
+  \label{eq:pc-mkt2}
+\end{equation}
+where $\Delta g_w$ is the activation free energy of wetting per unit area.
+For a small argument of the hyperbolic sine
+\begin{equation}
+  U = \frac{\gamma_{LV}}{\zeta}(\cos\theta_0-\cos\theta_D),
+  \qquad
+  \zeta = \frac{nk_BT}{\kappa^0_w\lambda} = \frac{k_BT}{\kappa^0_w\lambda^3}
+  \qquad\text{[their (3)]}.
+  \label{eq:pc-mkt3}
+\end{equation}
+The barrier is then split into a solid-liquid part and a viscous part,
+$\Delta g_w = \Delta g_s + \Delta g_{vis}$, and the viscous part is
+eliminated with Eyring's expression for the viscosity,
+$\Delta g_{vis} = nk_BT\ln(\mu v_L/h)$, i.e.\
+$\mu = (h/v_L)\exp(\Delta g_{vis}/nk_BT)$.  This gives
+\begin{equation}
+  \kappa^0_w = \kappa^0_s\,\frac{h}{\mu v_L},
+  \qquad
+  \kappa^0_s = \frac{k_BT}{h}\exp\!\left(-\frac{\Delta g_s}{nk_BT}\right)
+  \qquad\text{[their (4), (5)]},
+  \label{eq:pc-mkt45}
+\end{equation}
+and, inserted in \eqref{eq:pc-mkt1}, the equation they fit,
+\begin{equation}
+  \gamma_{LV}(\cos\theta_0-\cos\theta_D)
+  = 2nk_BT\,\sinh^{-1}\!\left(\frac{U\mu v_L}{2\kappa^0_s\lambda h}\right)
+  \qquad\text{[their (6)]}.
+  \label{eq:pc-mkt6}
+\end{equation}
+
+\paragraph{The friction and its factors.}
+Combining \eqref{eq:pc-mkt3} and \eqref{eq:pc-mkt45} with $n=1/\lambda^2$,
+\begin{equation}
+  \zeta = \frac{k_BT}{\kappa^0_w\lambda^3}
+        = \frac{k_BT\,\mu v_L}{\kappa^0_s h\lambda^3}
+        = \frac{k_BT\,\mu v_L}{\lambda^3}\cdot\frac{h}{k_BT}
+          \exp\!\left(\frac{\lambda^2\Delta g_s}{k_BT}\right)
+        = \mu\,\frac{v_L}{\lambda^3}\,
+          \exp\!\left(\frac{\lambda^2\Delta g_s}{k_BT}\right).
+  \label{eq:pc-zeta}
+\end{equation}
+Three things happen in this algebra.  (i)~The explicit $k_BT$ of
+\eqref{eq:pc-mkt3} and the Eyring attempt frequency $k_BT/h$ of
+\eqref{eq:pc-mkt45} cancel exactly, so $\zeta$ carries no prefactor
+proportional to $T$.  (ii)~The viscous Boltzmann factor
+$\exp(\lambda^2\Delta g_{vis}/k_BT)$ is replaced by $\mu v_L/h$ exactly,
+because $\Delta g_{vis}$ is \emph{defined} from the measured viscosity by
+Eyring's relation; no approximation and no temperature law for $\mu$ is
+involved, and the measured $\mu(T)$ enters as it is.  (iii)~What survives is
+the solid-liquid factor.  The Arrhenius-like objects in the theory are the
+two frequencies, $\kappa^0_s$ and $\kappa^0_w$, each of Eyring form
+(attempt frequency $k_BT/h$ times a Boltzmann factor with a barrier per site
+$\lambda^2\Delta g_s$, respectively $\lambda^2\Delta g_w$), and the viscosity
+itself if Eyring's relation is read as a temperature law.  The factors that
+are not Arrhenius-like are the geometric prefactor $v_L/\lambda^3$ and the
+measured $\mu(T)$.  Dividing $\zeta$ by $\mu$ therefore leaves
+\begin{equation}
+  \Phi \equiv \frac{\zeta}{\mu} = \frac{v_L}{\lambda^3}
+      \exp\!\left(\frac{\lambda^2\Delta g_s}{k_BT}\right),
+  \label{eq:pc-Phi}
+\end{equation}
+which, if $\lambda$ and $\Delta g_s$ are constants of the solid-liquid pair,
+is still an Arrhenius factor in $T$ with barrier $\lambda^2\Delta g_s$.  The
+division by $\mu$ removes the viscous temperature dependence; it does not,
+by itself, remove the temperature dependence of the solid-liquid factor.
+Whether that factor depends on temperature is an empirical question.
+
+\paragraph{What the data of Blake and Batts say.}
+Table~\ref{tab:pc-blake2019} evaluates \eqref{eq:pc-mkt3} and
+\eqref{eq:pc-Phi} on the low-speed columns of their Table~2 and the fluid
+properties of their Table~1~\cite{Blake2019}. % [PDF: p. 109 Table 1; p. 113 Table 2] - mu, gamma, rho and kappa0_w, kappa0_s, lambda, dg_s at five temperatures
+At 55$^{\circ}$C we use $\lambda = 0.995$~nm in place of the printed
+1.060~nm: the printed value gives $\zeta = 1.62$~Pa\,s and, through
+\eqref{eq:pc-mkt45}, $\kappa^0_s = 4.3$~GHz, against the paper's own
+$\zeta = 1.96$~Pa\,s~$= 298\mu$ and $\kappa^0_s = 10.6$~GHz~\cite{Blake2019}, % [PDF: p. 114, Sec. 4.3; p. 113 Table 2] - zeta = 1.96 Pa s (298 eta_L) at 55 C low speed; kappa0_s = 10.6 GHz
+whereas 0.995~nm, which continues the 0.016~nm per 10~K progression of the
+column, reproduces both ($\zeta = 1.957$~Pa\,s, $\kappa^0_s = 10.4$~GHz).
+The molecular volume uses $M = 278.35$~g/mol for di-$n$-butyl phthalate
+(C$_{16}$H$_{22}$O$_4$), which reproduces the printed $\kappa^0_w$ from
+$\kappa^0_s$ through \eqref{eq:pc-mkt45} to within 1\% at all five
+temperatures.  The work of adhesion is
+$W_a = \gamma_{LV}(1+\cos\theta_0)$ with $\theta_0 = 12^{\circ}$, the
+intercept the paper reports for the low-speed branch~\cite{Blake2019}; % [PDF: p. 114, Sec. 4.3] - theta_0 intercept 12 deg for the low-speed data; W_a = 69.2 mJ/m2 at 15 C and 60.9 at 55 C (p. 115)
+this gives 69.2~mJ/m$^2$ at 15$^{\circ}$C as in the paper and 61.1 at
+55$^{\circ}$C against the paper's 60.9.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Linear-regime contact-line friction of di-$n$-butyl phthalate on
+    PET from the low-speed columns of Table~2 of Blake and
+    Batts~\cite{Blake2019}, % [PDF: p. 113, Table 2; p. 109, Table 1] - all inputs of this table
+    with $\zeta = k_BT/(\kappa^0_w\lambda^3)$, Table~1 viscosities, and
+    $\lambda = 0.995$~nm at 55$^{\circ}$C (printed: 1.060~nm, see text).  The
+    last column is the high-speed branch.  All entries computed by
+    \texttt{predictive\_chain\_numbers.py}.}
+  \label{tab:pc-blake2019}
+  \begin{tabular}{rrrrrrrrrr}
+    \hline
+    $T$ & $\mu$ & $\lambda$ & $\kappa^0_w$ & $\zeta$ & $\zeta/\mu$ &
+    $\dfrac{\lambda^2\Delta g_s}{k_BT}$ & $\dfrac{v_L}{\lambda^3}$ &
+    $\dfrac{\Delta g_s}{W_a}$ & $(\zeta/\mu)_{\rm high}$ \\
+    $[^{\circ}$C] & [mPa\,s] & [nm] & [MHz] & [Pa\,s] & & & & & \\
+    \hline
+    15 & 26.4 & 0.931 & 0.645 & 7.64 & 290 & 6.28 & 0.546 & 0.42 & 92 \\
+    25 & 16.7 & 0.947 & 0.992 & 4.89 & 293 & 6.32 & 0.523 & 0.43 & 93 \\
+    35 & 11.2 & 0.963 & 1.45  & 3.29 & 293 & 6.37 & 0.501 & 0.45 & 93 \\
+    45 &  8.1 & 0.979 & 1.95  & 2.40 & 296 & 6.44 & 0.480 & 0.47 & 94 \\
+    55 &  6.6 & 0.995 & 2.35  & 1.96 & 297 & 6.49 & 0.461 & 0.49 & 94 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+The table says the following.
+
+\begin{enumerate}
+\item \emph{$\zeta/\mu$ is constant.}  It rises from 290 to 297 (2.4\%)
+  while $\mu$ falls by a factor 4.0; on the high-speed branch from 92 to 94.
+  The remaining 2.4\% is the 3.0\% change of $v_L$ through the density:
+  $\zeta/(\mu v_L)$ is constant to 0.6\%.  This is the data collapse the
+  paper reports in the normalised variables $F_w$ versus
+  $U\mu v_L/h$~\cite{Blake2019}. % [PDF: p. 112, Sec. 4.2 and Fig. 4] - "the data do substantially collapse, though not to a single curve because of the discontinuity"
+\item \emph{Table~2 is one master curve, not five independent fits.}
+  The printed $\lambda$ satisfy $\lambda^2/T = 3.008$ to
+  $3.017\times10^{-21}$~m$^2$/K (0.3\%), i.e.\ $k_BT/\lambda^2 = 4.59$~mJ/m$^2$
+  at all five temperatures, and the printed $\kappa^0_s\lambda$ lie between
+  10.50 and 10.57~m/s (0.7\%).  These are exactly the two constants of
+  \eqref{eq:pc-mkt6} in the variables of their Fig.~4,
+  $2nk_BT = 2k_BT/\lambda^2$ and $2\kappa^0_s\lambda h$; the caption of
+  Table~2 states that the parameters were obtained by fitting the combined
+  data of Fig.~4, and the paper notes, from its separate fits, that
+  $nk_BT$ is "sensibly constant, as tacitly assumed in plotting Figs.~4
+  and~5", $(4.85\pm0.43)$~mJ/m$^2$ on the low-speed
+  branch~\cite{Blake2019}. % [PDF: p. 112, Sec. 4.2; p. 113, Table 2 caption] - combined fit; separate fits give n k_B T = (4.85 +- 0.43) mJ/m2 low-speed, (6.96 +- 0.13) high-speed
+  Consequently $\lambda\propto T^{1/2}$ and $\kappa^0_s\propto T^{-1/2}$ in
+  the table are consequences of the master curve, and
+  $\Delta g_s = (k_BT/\lambda^2)\ln\!\big(k_BT/(h\kappa^0_s)\big)$ rises by
+  $4.59\,\ln\!\big[(328.15/288.15)^{3/2}\big] = 0.9$~mJ/m$^2$, which is the
+  printed 28.8 to 29.7.
+\item \emph{$\Delta g_s$ is constant, $\kappa^0_s$ nearly so, and the
+  solid-liquid factor rises.}  Within the parametrisation of the paper,
+  $\Delta g_s$ per unit area is constant to 3\% by construction,
+  $\kappa^0_s$ falls by 6\%, and the Boltzmann factor
+  $\exp(\lambda^2\Delta g_s/k_BT)$ \emph{rises} from 531 to 659 (24\%)
+  because $\lambda^2$ grows faster than $T$ times the drift of $\Delta g_s$;
+  the prefactor $v_L/\lambda^3$ falls from 0.546 to 0.461 (16\%), and the
+  product $\Phi$ is constant to 3\%.  With one fixed $\lambda = 0.931$~nm and
+  a fixed $\Delta g_s = 28.8$~mJ/m$^2$ the factor would fall to 0.465 of its
+  15$^{\circ}$C value, i.e.\ $\zeta/\mu$ would drop by a factor 2.1; with
+  $\Delta g_s = 0.42\,W_a(T)$ and the measured $W_a(T)$ it would drop by a
+  factor 4.1.  Both are excluded by the collapse.
+\item \emph{The Arrhenius plot of the paper does not test an Arrhenius law.}
+  Their Eq.~(9) plots the quantity $nk_B\ln(h\kappa^0_s/k_BT)$, which
+  equals $-\Delta g_s/T$, against $1/T$; with $\Delta g_s$ constant this is
+  a straight line through the
+  origin whatever the temperature dependence of $\kappa^0_s$, and the paper
+  says of the agreement that "this is inevitable, given that the values all
+  derive from single fits to the data for each speed
+  range"~\cite{Blake2019}. % [PDF: p. 113, Sec. 4.2, Eq. 9 and Fig. 8] - Arrhenius plot and the quoted sentence
+  The empirical content of the paper for our purpose is the collapse of
+  item~1, nothing more and nothing less.
+\item \emph{Two readings, one measurement.}  The collapse fixes only the
+  two constants $k_BT/\lambda^2$ and $\kappa^0_s\lambda$.  Reading~A (the
+  paper): $n = 1/\lambda^2\propto 1/T$ and $\Delta g_s$ per unit area
+  constant, so that the barrier per site $\lambda^2\Delta g_s$ grows in
+  proportion to $k_BT$ and the Boltzmann factor is a constant
+  ($\Delta g_s\lambda^2/k_BT = 28.8/4.59 = 6.27$).  Reading~B
+  (ZETA\_SCALING.md, Section~4.2): $\lambda$ a constant of the pair and
+  $\Phi$ a constant of the pair, which is the reference-state form
+  $\Phi(T_{\rm ref},W_{a,{\rm ref}})$ of
+  \texttt{MolecularKineticEnergy} (\texttt{src/\_contact\_angle\_models.py},
+  lines 509 to 535).  The two readings are reparametrisations of the same two
+  numbers and cannot be told apart on this data set; what both exclude is a
+  fixed enthalpic barrier per site with a fixed $\lambda$.
+\item \emph{The 3\% is a property of the master curve.}  The only
+  independent per-temperature fits in the paper are the captions of Figs.~6
+  and~7 ($\kappa^0_s$, $\lambda$, $\kappa^0_w$, $\Delta g_s$ = 16.1~GHz,
+  0.862~nm, 1.18~MHz, 29.1~mJ/m$^2$ at 15$^{\circ}$C and 7.79~GHz, 1.01~nm,
+  2.05~MHz, 28.9~mJ/m$^2$ at 55$^{\circ}$C)~\cite{Blake2019}. % [PDF: p. 113, captions of Figs. 6 and 7] - separate fits at 15 C and 55 C
+  Inserted in \eqref{eq:pc-mkt3} they give $\zeta = 5.26$~Pa\,s~$= 199\mu$
+  and $\zeta = 2.15$~Pa\,s~$= 325\mu$, a factor 1.6 apart and, if anything,
+  increasing with $T$, which is the direction opposite to a fixed-barrier
+  Arrhenius law.  These caption values are not mutually consistent with
+  \eqref{eq:pc-mkt45} at $M = 278.35$~g/mol: from the printed $\kappa^0_s$
+  one obtains $\kappa^0_w = 0.92$ and 1.72~MHz (captions 1.18 and 2.05) and
+  $\Delta g_s = 31.7$ and 30.1~mJ/m$^2$ (captions 29.1 and 28.9), so we read
+  the factor 1.6 as the uncertainty of an independent per-temperature fit,
+  not as a trend.  The statement "$\zeta/\mu$ constant within 3\%" should
+  therefore be quoted as a statement about the master curve.
+\end{enumerate}
+
+\paragraph{Answer to the question "is the point that $\zeta/\mu$ cancels
+the temperature dependence?"}
+In the algebra, only partly: dividing by $\mu$ cancels the Eyring attempt
+frequency $k_BT/h$ and the viscous activation factor exactly (the latter
+because $\Delta g_{vis}$ is defined from $\mu$), and that is why
+$\zeta\propto\mu$ is the first-order truth; it leaves the solid-liquid
+factor $\Phi$ of \eqref{eq:pc-Phi}, which with constant $\lambda$ and
+$\Delta g_s$ would still fall by a factor 2.1 between 15 and
+55$^{\circ}$C.  In the data,
+yes: $\Phi$ did not change over 15 to 55$^{\circ}$C for this pair, so the
+whole measured temperature dependence of $\zeta$ is that of $\mu(T)$ (and
+3\% of $v_L(T)$).  The cancellation is a theorem; the constancy is a
+measurement on one solid-liquid pair over 40~K, obtained through a master
+curve, and it is what the reference-state option of the closure encodes.
+
+\subsection{The frictions of the water-glycerol series of Blake and
+Shikhmurzaev}
+\label{sec:pc-blake2002}
+
+Blake and Shikhmurzaev measured $\theta_d(U)$ on PET tape for eight aqueous
+glycerol solutions of 16 to 95~wt\% and 1.5 to 672~mPa\,s, whose
+properties are their Table~1~\cite{Blake2002}; % [PDF: p. 197, Table 1] - mu, sigma_1e, theta_s, rho, T of the eight solutions
+the raw $\theta_d(U)$ exist only as their Figs.~2 and~3.  Besides the
+interface-formation analysis that is the subject of the paper, they fit the
+molecular-kinetic law in the form
+\begin{equation}
+  U = 2lK\sinh\!\left[\frac{\sigma_{1e}l^2}{2kT}(\cos\theta_s-\cos\theta_d)\right]
+  \qquad\text{[their (15)]},
+  \label{eq:pc-blake2002-15}
+\end{equation}
+which is \eqref{eq:pc-mkt1} with $l=\lambda$, $K=\kappa^0_w$ and
+$n = 1/l^2$, keeping $l$ the same for all eight solutions, and report
+$l\approx 0.6$~nm and a $K$ "inversely proportional to the bulk viscosity"
+that "varies from approximately $3.3\times10^8$~s$^{-1}$ for
+$\mu = 1.5$~mPa\,s to $0.74\times10^6$~s$^{-1}$ for
+$\mu = 672$~mPa\,s"~\cite{Blake2002}. % [PDF: p. 201, Eq. 15 and the following paragraph] - l = 0.6 nm, K from 3.3e8 to 0.74e6 1/s inversely proportional to viscosity
+Only these two end points and the proportionality are given; no
+per-solution $K$ is tabulated.  The two end points give $K\mu = 4.95$ and
+$4.97\times10^{5}$~Pa, so we take $K = 4.96\times10^{5}\,\mathrm{Pa}/\mu$
+(geometric mean) and the linear limit of \eqref{eq:pc-blake2002-15},
+\begin{equation}
+  \zeta = \frac{kT}{Kl^3},\qquad
+  \frac{\zeta}{\mu} = \frac{kT}{(K\mu)\,l^3}
+  = \frac{k\,T}{4.96\times10^{5}\,\mathrm{Pa}\times(0.6\,\mathrm{nm})^3}
+  = 38.0 \ \text{at } 295.15\ \mathrm{K},
+  \label{eq:pc-blake2002-zeta}
+\end{equation}
+with the temperature of each solution from their Table~1
+(21.1 to 24.0$^{\circ}$C).  Table~\ref{tab:pc-blake2002} lists the result
+together with $W_a = \sigma_{1e}(1+\cos\theta_s)$ and the mole-average
+molecular volume $v_m = \bar M/(N_A\rho)$ ($M$ = 18.015 and 92.094~g/mol).
+Two facts matter for the chain: $\zeta/\mu$ is 38 for all eight solutions
+\emph{by the construction of the fit} ($l$ common, $K\propto 1/\mu$), with
+$W_a$ nearly constant (88 to 95~mN/m) while $v_m$ triples
+(3.3 to $10.2\times10^{-29}$~m$^3$).  The fitted parameters, not the
+angle-speed data, are what the paper makes available, so the series
+constrains the friction law only to the extent that the authors' two-parameter
+description of their Fig.~2 is adequate; they themselves use it only as an
+order-of-magnitude comparison with their relaxation time.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Molecular-kinetic friction of the eight aqueous glycerol solutions
+    of Blake and Shikhmurzaev~\cite{Blake2002} % [PDF: p. 197 Table 1; p. 201] - inputs
+    from \eqref{eq:pc-blake2002-zeta} with $l = 0.6$~nm and
+    $K = 4.96\times10^{5}\,\mathrm{Pa}/\mu$.  $W_a$ and $v_m$ from their
+    Table~1.  Computed by \texttt{predictive\_chain\_numbers.py}.}
+  \label{tab:pc-blake2002}
+  \begin{tabular}{rrrrrrr}
+    \hline
+    glycerol [wt\%] & $\mu$ [mPa\,s] & $T$ [$^{\circ}$C] & $K$ [s$^{-1}$] &
+    $\zeta$ [Pa\,s] & $\zeta/\mu$ & $W_a$ [mN/m] \\
+    \hline
+    16 &   1.5 & 22.0 & $3.3\times10^{8}$ &  0.057 & 38.0 & 90.7 \\
+    43 &   4.2 & 22.0 & $1.2\times10^{8}$ &  0.160 & 38.0 & 90.3 \\
+    59 &  10   & 21.1 & $5.0\times10^{7}$ &  0.379 & 37.9 & 93.4 \\
+    68 &  19   & 22.0 & $2.6\times10^{7}$ &  0.722 & 38.0 & 91.7 \\
+    70 &  23   & 24.0 & $2.2\times10^{7}$ &  0.881 & 38.3 & 88.3 \\
+    80 &  58   & 23.1 & $8.6\times10^{6}$ &  2.21  & 38.2 & 91.6 \\
+    86 & 104   & 22.3 & $4.8\times10^{6}$ &  3.96  & 38.1 & 93.6 \\
+    95 & 672   & 21.5 & $7.4\times10^{5}$ & 25.5   & 38.0 & 94.8 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{The chain from a Gibbs free energy model to the dynamic contact
+angle of a mixture}
+\label{sec:pc-chain}
+
+\paragraph{What the closure needs.}
+The force law of the angle-free closure (THEORY.md, Section~3b) is
+$U = 2\kappa^0_w\lambda\sinh(f\lambda^2/2k_BT)$ with $f$ the unbalanced
+Young force per unit length that the discrete energy gradient delivers, and
+$\kappa^0_w = k_BT/(\zeta\lambda^3)$.  Its inputs are the liquid-vapour
+tension $\gamma_{LV}$, the solid energy difference
+$\gamma_{SV}-\gamma_{SL}$ (equivalently the work of adhesion
+$W_a = \gamma_{LV}+\gamma_{SV}-\gamma_{SL}$), the viscosity $\mu$, the
+molecular volume $v_m = \bar M/(N_A\rho)$, the site spacing $\lambda$, the
+temperature $T$, and the fraction $c$ of the work of adhesion that acts as
+the solid-liquid barrier,
+\begin{equation}
+  \Delta g_s = c\,W_a,\qquad
+  \lambda^2\Delta g_s = c\,\lambda^2 W_a .
+  \label{eq:pc-c}
+\end{equation}
+For $c$ the sources read here give: 0.42 to 0.49 (low-speed) and 0.46 to
+0.54 (high-speed) for DBP on PET (Table~\ref{tab:pc-blake2019}, from
+Table~2 of~\cite{Blake2019}), % [PDF: p. 113, Table 2; p. 112, Sec. 4.2] - "dg_s is a little less than half the thermodynamic work of adhesion"
+and $\Delta g_s^*\approx 0.013$~J/m$^2$ for PDMS liquids on PET with
+$\gamma = 18.2$ to 21.5~mN/m and $\theta_0$ close to
+zero~\cite{Long2026}, % [PDF: p. 8, Sec. 4 and the paragraph on Fig. 8a; p. 6 for gamma = 18.2-21.5 mN/m] - dg_s* about 0.013 J/m2 regardless of molar mass; W_a0 = gamma(1 + cos theta_0) with theta_0 close to 0
+i.e.\ $W_a = 2\gamma = 36$ to 43~mJ/m$^2$ and $c = 0.30$ to 0.36.  The
+molecular-dynamics value is discussed in Section~\ref{sec:pc-md}; with a
+free intercept it is about 1, not 0.5.  In the present code $c$ is not a
+separate input: \texttt{MolecularKineticEnergy} and
+\texttt{LinearFriction.from\_molecular\_kinetic} use $c = 1$ with an
+effective $\lambda_{\rm eff} = 0.317$~nm in the exponent and the \emph{same}
+$\lambda_{\rm eff}$ in the prefactor $v_m/\lambda^3$ and in the argument
+of the hyperbolic sine (\texttt{src/\_contact\_angle\_models.py}, lines
+311 and 534 to 546).  Since $\lambda_{\rm eff}^2 = c\lambda^2$, a $c$ of
+0.3 to 0.5 means a physical $\lambda$ of 0.45 to 0.58~nm, and the prefactor
+and the sinh argument are then evaluated at the wrong length (a factor 3 to
+6 in $v_m/\lambda^3$, absorbed at present in the calibration of
+$\lambda_{\rm eff}$).  A predictive chain has to carry $c$ and $\lambda$
+separately.
+
+\paragraph{Which model supplies which input.}
+\begin{description}
+\item[Activity coefficients, $G^E(\mathbf x,T)$.]  The local-composition
+  models: NRTL for non-electrolytes~\cite{RenonPrausnitz1968} % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1002/aic.690140124] - the NRTL excess Gibbs energy model
+  and the electrolyte NRTL of Chen and Evans for aqueous
+  salts~\cite{ChenEvans1986}. % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1002/aic.690320311] - Pitzer-Debye-Hueckel long-range term plus NRTL short-range term
+  This repository already has a symmetric-reference, lumped-salt e-NRTL for
+  binary aqueous electrolytes,
+  \path{cases_mean_flow/equil_bubble/enrtl_fit/enrtl_binary.py},
+  function \texttt{g\_ex\_over\_RT} (lines 74 to 103), with the
+  Pitzer-Debye-H\"uckel term (lines 78 to 88) and the NRTL term (lines 90
+  to 101),
+  \begin{align*}
+    \frac{G^{\rm PDH}}{n_tRT} &= -\Big(\frac{1000}{M_w}\Big)^{1/2}
+      \frac{4A_\phi I_x}{\rho_{\rm PDH}}\,\ln\!\big(1+\rho_{\rm PDH}\sqrt{I_x}\big),\\
+    \frac{G^{\rm NRTL}}{n_tRT} &= x_wX_s\left[\frac{\tau_{cw}G_{cw}}{x_w+X_sG_{cw}}
+      + \frac{\tau_{wc}G_{wc}}{X_s+x_wG_{wc}}\right],\qquad
+      G = e^{-\alpha\tau},\quad \alpha = 0.2,
+  \end{align*}
+  with $\tau_{cw}$, $\tau_{wc}$ fitted by \texttt{fit\_tau}
+  (lines 225 to 264) to $\gamma_\pm(m)$ and $\phi(m)$; the fitted values for
+  KOH, H$_2$SO$_4$ and KCl are in
+  \texttt{enrtl\_fit/DOCUMENTATION.md}, lines 158 to 163.  The model is
+  isothermal: $A_\phi = 0.392$ and the $\tau$ are constants
+  (\texttt{ENRTLParams}, lines 43 to 61).  A temperature form
+  \begin{equation*}
+    \tau_{ij}(T) = \tau_1+\frac{\tau_2}{T}
+      +\tau_3\left[\frac{T_{\rm ref}-T}{T}+\ln\frac{T}{T_{\rm ref}}\right]
+  \end{equation*}
+  exists in \path{equil_bubble/lit/enrtl_parameters.py}
+  (\texttt{TauBinary.tau}, lines 119 to 127) but has no caller.
+\item[Surface tension of the mixture, $\gamma_{LV}(\mathbf x,T)$.]  The
+  Butler equation~\cite{Butler1932}, % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1098/rspa.1932.0040] - surface phase in equilibrium with the bulk, one equation per component
+  one equation per component $i$,
+  \begin{equation}
+    \gamma_{LV} = \gamma_i^0(T) + \frac{RT}{A_i}\ln\frac{a_i^S}{a_i^B},
+    \qquad A_i = f\,N_A^{1/3}V_i^{2/3},
+    \label{eq:pc-butler}
+  \end{equation}
+  solved for the surface composition $\mathbf x^S$ with the same activity
+  model at both compositions; the molar surface area from the molar
+  volume follows Sprow and Prausnitz~\cite{SprowPrausnitz1966}. % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1039/tf9666201105] - A_i from V_i^(2/3) N_A^(1/3) in the Butler-type treatment of mixtures
+  Implemented in \texttt{equil\_bubble/bubble\_enrtl\_electrostatic\_toy.py},
+  function \texttt{butler\_surface\_tension} (lines 370 to 466; the two
+  equations at lines 415 to 416 and 430; $A_i$ with $f = 1.091$ stated at
+  line 72 and the values hard-coded at lines 73 to 76), and wired into the
+  bubble systems through \texttt{systems.py} line 102.  It is evaluated at
+  $T_{\rm REF} = 298.15$~K only, with $\gamma_w^0 = 71.97$~mN/m
+  (line 66) and hypothetical pure-salt tensions (lines 78 to 84) that are
+  tuned, not measured; a $\gamma_i^0(T)$ exists only for the molten-oxide
+  variant (\texttt{regolith/melt\_butler\_sigma.py}, lines 62 to 69).
+\item[Density and molecular volume, $\rho(\mathbf x,T)$, $v_m$.]  Not
+  modelled in the repository: the aqueous density is the constant
+  $\rho_w = 997.05$~kg/m$^3$ (\texttt{bubble\_enrtl\_electrostatic\_toy.py},
+  line 64).  Apparent molar volumes $V_\phi$ are stored for the three salts
+  (lines 192 to 198 for KCl) and used only to convert molality to molarity
+  (\texttt{manuscript/validation/sigma\_finalize.py}, \texttt{m\_to\_c},
+  lines 53 to 56, with the solution volume per kg of water
+  $1/\rho_w + mV_\phi$); the same quantity gives the density,
+  $\rho(m) = (1+mM_s)/(1/\rho_w(T)+mV_\phi)$, and hence
+  $v_m = \bar M/(N_A\rho)$ with $\bar M = \sum_ix_iM_i$.  No $v_m$ is
+  computed anywhere in \texttt{equil\_bubble}; the only one in the
+  repository is in this case (\texttt{src/\_contact\_angle\_models.py},
+  lines 307 and 530).  Whether the Eyring "flow volume" of a
+  hydrogen-bonded mixture is its mole-average molecular volume is exactly
+  what Table~\ref{tab:pc-blake2002} puts in doubt (below).
+\item[Viscosity of the mixture, $\mu(\mathbf x,T)$.]  Not computed anywhere
+  in the repository.  The natural model is Eyring's own: the pure-liquid
+  relation $\mu = (h/v_L)\exp(\Delta G^*/RT)$ of the absolute-rate
+  theory~\cite{Eyring1936}, % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1063/1.1749836] - viscosity as an activated rate process, mu = (h N_A / V) exp(Delta G* / RT)
+  extended to mixtures with an excess free energy of activation,
+  \begin{equation}
+    \ln(\mu\bar V) = \sum_i x_i\ln(\mu_iV_i) + \frac{\Delta G^{*E}(\mathbf x,T)}{RT},
+    \label{eq:pc-eyring-mix}
+  \end{equation}
+  in which $\Delta G^{*E}$ is represented by a local-composition
+  expression of NRTL form (Wei and Rowley~\cite{WeiRowley1985}; % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1016/0009-2509(85)85102-2] - local composition (NRTL-type) model for multicomponent liquid mixture shear viscosity
+  the segment-based Eyring-NRTL of Novak, Chen and
+  Song~\cite{NovakChenSong2004}) % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1021/ie0401152] - Eyring-NRTL viscosity model, same lineage as the electrolyte NRTL
+  or of UNIQUAC form (Martins, Cardoso and
+  Barcia~\cite{MartinsCardosoBarcia2000}); % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1021/ie990398b] - excess Gibbs free energy (UNIQUAC-type) model for the viscosity of binary liquid mixtures
+  the mixing rule itself goes back to Powell, Roseveare and
+  Eyring~\cite{PowellRoseveareEyring1941}. % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1021/ie50376a003] - Eyring viscosity of liquids and mixtures
+  Two cautions.  First, in all of these the binary parameters of
+  $\Delta G^{*E}$ are fitted to viscosity data; they are not the
+  activity-coefficient parameters, and whether one parameter set can serve
+  both $G^E$ and $\Delta G^{*E}$ is a separate question that has been
+  examined (Cao et al.~\cite{CaoKnudsenFredenslundRasmussen1993}) % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1021/ie00021a033] - simultaneous correlation of viscosity and vapour-liquid equilibrium data
+  but is not something we can claim.  Second, for aqueous electrolytes the
+  excess-activation-energy route has been formulated with a
+  Debye-H\"uckel term (Esteves, Cardoso and
+  Barcia~\cite{EstevesCardosoBarcia2001}), % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1021/ie010392y] - Debye-Hueckel model for the viscosity of binary strong electrolyte solutions
+  but the simplest honest statement for the chain is that it needs
+  $\mu(\mathbf x,T)$ from a correlation fitted to viscosity data or from
+  measurement, and that \eqref{eq:pc-mkt45} then \emph{defines} the
+  mixture's $\Delta g_{vis}$ from $\mu$ and $v_m$; nothing in the
+  contact-line closure requires $\mu$ to come from a Gibbs energy model.
+\item[Work of adhesion, $W_a(\mathbf x,T)$.]  Either from a measured static
+  angle, $W_a = \gamma_{LV}(1+\cos\theta_e)$, or from a combining rule for
+  the surface-energy components of solid and liquid, the geometric-mean
+  rule of Fowkes~\cite{Fowkes1964} % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1021/ie50660a008] - dispersion-force contribution to the work of adhesion as a geometric mean
+  extended to a polar component by Owens and
+  Wendt~\cite{OwensWendt1969}, % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1002/app.1969.070130815] - W_a = 2(sqrt(g_s^d g_l^d) + sqrt(g_s^p g_l^p))
+  $W_a = 2\big(\sqrt{\gamma_s^d\gamma_l^d}+\sqrt{\gamma_s^p\gamma_l^p}\big)$
+  (\texttt{work\_of\_adhesion\_fowkes}, \texttt{src/\_contact\_angle\_models.py},
+  lines 469 to 476).  The combining rule needs the dispersive and polar
+  parts of the \emph{mixture's} tension, which no Gibbs energy model
+  provides; the Butler equation gives only the total $\gamma_{LV}$ and the
+  surface composition $\mathbf x^S$.  Any rule that builds
+  $(\gamma_l^d,\gamma_l^p)$ of a mixture from $\mathbf x^S$ and the
+  pure-component splits is a proposal without a source we have read
+  [Citation needed].  For the near-complete wetting of our capillary data
+  ($\theta_e \le 10^{\circ}$ on glass) the point is moot to within 1\%:
+  $W_a = \gamma_{LV}(1+\cos\theta_e)$ differs from $2\gamma_{LV}$ by
+  $\gamma_{LV}(1-\cos\theta_e) \le 0.015\,\gamma_{LV}$, so the Butler
+  equation alone supplies $W_a$, and the solid enters only through the
+  statement that $\theta_e$ is small.  For partial wetting the solid's
+  components (or $\theta_e(\mathbf x)$) are an empirical input.
+\item[Site spacing $\lambda$ and fraction $c$.]  Empirical.  Fitted values:
+  0.93 to 1.0~nm (DBP on PET, Table~\ref{tab:pc-blake2019}), 0.6~nm
+  (aqueous glycerol on PET, Section~\ref{sec:pc-blake2002}),
+  $\lambda_{\rm eff} = 0.317$~nm with $c = 1$ (water, Soltrol, glycerol on
+  glass, ZETA\_SCALING.md Section~3).  Whether $\lambda$ is a property of
+  the solid (the reading of~\cite{Blake2002}, % [PDF: p. 201, footnote 3] - "l is a characteristic of the solid substrate", 0.6 nm "close to the typical dimensions of functional groups at the surfaces of polymers"
+  who keep it common to all solutions) or of the liquid molecule is open;
+  in either case it is not supplied by a Gibbs energy model.
+\end{description}
+
+\paragraph{The closed chain.}
+With these inputs the chain from a Gibbs energy model to the contact-line
+speed on the complex reads
+\begin{align}
+  G^E(\mathbf x,T)
+  &\ \longrightarrow\ a_i^B(\mathbf x,T),\ a_i^S(\mathbf x^S,T)
+  && \text{\small (NRTL, e-NRTL)}
+  \label{eq:pc-chain1}\\
+  \gamma_{LV}(\mathbf x,T)
+  &= \gamma_i^0(T)+\frac{RT}{A_i}\ln\frac{a_i^S}{a_i^B}\quad\forall i
+  && \text{\small (Butler)}
+  \label{eq:pc-chain2}\\
+  \rho(\mathbf x,T)
+  &= \frac{1+mM_s}{1/\rho_w(T)+mV_\phi},
+  \qquad v_m = \frac{\sum_ix_iM_i}{N_A\rho}
+  && \text{\small (apparent molar volume)}
+  \label{eq:pc-chain3}\\
+  \ln\big(\mu\bar V\big)
+  &= \sum_ix_i\ln(\mu_iV_i)+\frac{\Delta G^{*E}(\mathbf x,T)}{RT}
+  && \text{\small (Eyring, fitted $\Delta G^{*E}$)}
+  \label{eq:pc-chain4}\\
+  W_a(\mathbf x,T)
+  &= \gamma_{LV}(1+\cos\theta_e)
+  \ \ \text{or}\ \ 2\big(\sqrt{\gamma_s^d\gamma_l^d}+\sqrt{\gamma_s^p\gamma_l^p}\big)
+  && \text{\small ($\theta_e$, or combining rule)}
+  \label{eq:pc-chain5}\\
+  \zeta(\mathbf x,T)
+  &= \mu\,\frac{v_m}{\lambda^3}\exp\!\left(\frac{c\lambda^2W_a}{k_BT}\right)
+  \ \ \text{or}\ \ \Phi_{\rm ref}\,\mu(\mathbf x,T)
+  && \text{\small (\eqref{eq:pc-zeta}; reference state)}
+  \label{eq:pc-chain6}\\
+  U_{cl}
+  &= \frac{2k_BT}{\zeta\lambda^2}\sinh\!\left(\frac{f\lambda^2}{2k_BT}\right)
+  \ \xrightarrow{\ f\lambda^2\ll k_BT\ }\ \frac{f}{\zeta}
+  && \text{\small (THEORY.md 3b)}
+  \label{eq:pc-chain7}
+\end{align}
+with $\sum_ix_i^S = 1$ closing \eqref{eq:pc-chain2},
+$f = \gamma_{LV}\,\mathbf g\cdot\mathbf m/\ell+(\gamma_{SV}-\gamma_{SL})$
+the unbalanced Young force of the discrete energy gradient,
+$\gamma_{SV}-\gamma_{SL} = W_a-\gamma_{LV}$, and the dynamic angle a
+derived quantity, $\cos\theta_d = \cos\theta_e - f/\gamma_{LV}$.  In the
+reference-state form the solid-liquid factor
+$\Phi_{\rm ref} = (v_m/\lambda^3)\exp(c\lambda^2W_a/k_BT)$ is evaluated
+once per pair at $(T_{\rm ref},W_{a,{\rm ref}})$, and temperature enters
+\eqref{eq:pc-chain6} only through $\mu(\mathbf x,T)$ and
+\eqref{eq:pc-chain7} through $k_BT$.
+
+\paragraph{Status of the links.}
+\begin{itemize}
+\item \emph{Established in the literature read here.}  The molecular-kinetic
+  law \eqref{eq:pc-mkt1} to \eqref{eq:pc-mkt3}
+  (Blake and Haynes~\cite{BlakeHaynes1969}, % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1016/0021-9797(69)90411-1; cited as ref. 38 of Blake2019 PDF p. 111 and ref. 5 of FernandezToledano2019 PDF p. 323 as the origin of the MKT] - the Blake-Haynes law
+  used in all three source papers); the viscous/solid-liquid split
+  \eqref{eq:pc-mkt45} (Blake and De~Coninck~\cite{BlakeDeConinck2002}, % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1016/S0001-8686(01)00073-2; cited as ref. 40 of Blake2019 PDF p. 111 for exactly this split] - the split of the activation free energy
+  as presented in~\cite{Blake2019}); % [PDF: pp. 111-112, Eqs. 4-6] - the split as used for the fits
+  $\zeta\propto\mu$ at fixed pair over 15 to 55$^{\circ}$C
+  (Section~\ref{sec:pc-temperature}) and along the viscosity series at
+  nearly constant $W_a$ (Section~\ref{sec:pc-blake2002}); the exponential
+  dependence of $\zeta$ on the solid-liquid interaction at fixed liquid
+  and temperature (Section~\ref{sec:pc-md}); $\Delta g_s$ a fixed fraction of
+  $W_a$ in the two experiments (0.42 to 0.54; about 0.3); the Butler
+  equation with activity coefficients for $\gamma_{LV}$ of mixtures
+  (standard; implemented in \texttt{equil\_bubble}); Eyring-type
+  $\mu(\mathbf x,T)$ correlations with their own parameters (standard in
+  chemical engineering, not implemented here).
+\item \emph{Our own proposal.}  The angle-free three-energy force $f$ in
+  \eqref{eq:pc-chain7} (THEORY.md 3b); the reference-state form of
+  \eqref{eq:pc-chain6}, i.e.\ reading the collapse of
+  Table~\ref{tab:pc-blake2019} as "$\Phi$ is a constant of the pair"
+  (ZETA\_SCALING.md 4.2); the use of one $\lambda_{\rm eff}$ with $c=1$ for
+  three liquids on glass; and the link \eqref{eq:pc-chain2} to
+  \eqref{eq:pc-chain5}, i.e.\ feeding a Butler surface tension into $W_a$
+  and then into $\zeta$.  Nothing in the papers read here does this.
+\item \emph{Untested.}  Every link of \eqref{eq:pc-chain1} to
+  \eqref{eq:pc-chain6} \emph{as a composition dependence}: no source read
+  here has measured $\zeta(\mathbf x)$ and compared it with
+  $v_m(\mathbf x)\exp(c\lambda^2W_a(\mathbf x)/k_BT)$.  The one series that
+  exists on PET (Table~\ref{tab:pc-blake2002}) contradicts the mole-average
+  $v_m$ prefactor as it stands: $v_m$ triples and $W_a$ rises by 4~mJ/m$^2$
+  from 16 to 95~wt\% glycerol, so \eqref{eq:pc-chain6} with a constant
+  $\lambda$ predicts a rise of $\zeta/\mu$ by a factor 3.3 to 3.6 (the
+  exponential contributes 1.1 to 1.2 for $c\lambda^2 = 0.07$ to
+  0.16~nm$^2$, the prefactor 3.1), where the fit of Blake and Shikhmurzaev
+  gives a constant 38.
+  Either the flow volume of a hydrogen-bonded mixture is not $v_m$, or
+  $\lambda$ varies with composition, or the fit with a common $l$ hides the
+  variation; the paper does not allow us to decide.  The combining rule
+  \eqref{eq:pc-chain5} for mixtures and any sharing of parameters between
+  $G^E$ and $\Delta G^{*E}$ are untested by us and, as far as we have read,
+  by anyone.
+\end{itemize}
+
+\paragraph{The alternative reading and what a composition series must
+show.}
+If $\Phi$ is a constant of the pair, as the temperature series says, then
+along a composition series on one solid $\Phi(\mathbf x)$ changes only
+because the \emph{liquid} changes: through $W_a(\mathbf x)$ (the
+exponential), $v_m(\mathbf x)$ (the prefactor), and possibly
+$\lambda(\mathbf x)$ if the site spacing is set by the molecule and not by
+the solid.  The two readings of the mixture problem are therefore
+\begin{equation}
+  \text{(I)}\ \ \frac{\zeta}{\mu} = \Phi_{\rm solid}\ \text{independent of }\mathbf x,
+  \qquad
+  \text{(II)}\ \ \frac{\zeta}{\mu} = \frac{v_m(\mathbf x)}{\lambda^3}
+  \exp\!\left(\frac{c\lambda^2W_a(\mathbf x)}{k_BT}\right),
+  \label{eq:pc-two-readings}
+\end{equation}
+and they differ by a factor 3 across water to 95\% glycerol
+(Table~\ref{tab:pc-blake2002}) and by a factor 2.5 in the water-glycerol
+prediction of ZETA\_SCALING.md Section~4 for glass, both far outside the
+$\pm25$\% scatter of the fitted frictions.  A decisive series needs, on one
+solid and with one cleaning protocol, $\theta_d(U)$ or $h(t)$ at five or
+more compositions with measured $\theta_e$, $\gamma_{LV}$, $\mu$ and $\rho$
+at each, and the same at a second temperature: the second temperature tests
+that $\Phi(\mathbf x,T)$ is $T$-independent at every $\mathbf x$ (the
+pair-constant reading, link by link), the composition scan separates (I)
+from (II), and if (II) holds the slope of $\ln(\zeta/\mu)-\ln v_m$ against
+$W_a/k_BT$ gives $c\lambda^2$ for the solid without any assumption about
+the molecule.  Such a series on glass exists in the literature (aqueous
+glycerol drops, Duvivier et al.~\cite{Duvivier2011}; % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1021/la202836q; the title states the subject; the paper has not been retrieved] - aqueous glycerol spreading on glass, the viscosity dependence of the MKT friction
+the predictive reading of $\kappa^0$ and $\lambda$ in terms of $W_a$ and
+viscosity is also the subject of Duvivier, Blake and
+De~Coninck~\cite{Duvivier2013}), % [Unverified: content from general knowledge, existence verified by Crossref DOI 10.1021/la4017917; cited as ref. 46 of Blake2019 PDF p. 112 and ref. 27 of FernandezToledano2019 PDF p. 323 for linking kappa0, lambda to the work of adhesion and viscosity] - toward a predictive MKT
+but it has not been retrieved and we make no claim about its result.
+
+\subsection{Molecular dynamics as the other predictive route}
+\label{sec:pc-md}
+
+Fern\'andez-Toledano, Blake and De~Coninck simulate a Lennard-Jones liquid
+bridge ($\gamma = 2.84$~mN/m, $\eta = 0.264$~mPa\,s, $T = 33$~K, lattice
+parameter 0.393~nm) between two solid plates at six solid-liquid couplings
+and obtain the friction per unit length of the contact line in two
+independent ways: from the Langevin damping of the equilibrium contact-line
+fluctuations ($\zeta_1$, $\zeta_2$) and from the molecular-kinetic fit of
+$\theta_d(U)$ in spreading-drop simulations ($\zeta_{\rm MKT}$); their
+Table~1 gives $\theta_0 = 137^{\circ}$ to 58$^{\circ}$ and
+$\zeta = 0.15$ to 0.68~mPa\,s with the three determinations agreeing within
+their uncertainties~\cite{FernandezToledano2019}. % [PDF: p. 325, Table 1; p. 324, Sec. 2 for gamma, eta, T, lattice] - theta_0 and zeta_1, zeta_2, zeta_MKT for C_SL = 0.4 to 0.9
+In their Section~4.2 they set $\lambda$ equal to the lattice spacing
+(0.393~nm, $n_s = 6.47\times10^{18}$~m$^{-2}$), obtain $\kappa^0$ from
+$\zeta = n_sk_BT/(\kappa^0\lambda)$ and reconstruct the full
+$\theta_d(U)$ from \eqref{eq:pc-mkt1}, and they note that the molecular
+jump distance at the contact line of this system is 0.43~nm; they propose
+that measuring the equilibrium fluctuations of a real contact line could
+give $\zeta$, $\kappa^0$ and $\lambda$ without any dynamic
+measurement~\cite{FernandezToledano2019}. % [PDF: p. 327, Sec. 4.2 and Sec. 4.1 last paragraph; p. 328, Sec. 4.3] - lambda = 0.393 nm, n_s = 6.47e18 /m2, jump distance 0.43 nm, prediction of theta_d(U), proposal of fluctuation measurements
+This is the second predictive route: $\lambda$ and $\zeta$ (hence $\Phi$ and
+$c$) directly from an atomistic model of the pair, with no $W_a$ and no
+viscosity model in between.  For the constant $c$ their table is a check at
+fixed liquid and temperature: a least-squares line of
+$\ln(\zeta_{\rm MKT}/\eta)$ against $W_a/k_BT$, $W_a = \gamma(1+\cos\theta_0)$,
+has slope $0.190$~nm$^2$ and intercept $-0.77$ (rms residual 0.10 in the
+logarithm), i.e.\ $\lambda_{\rm eff} = 0.435$~nm and $c = 1.23$ for
+$\lambda = 0.393$~nm or $c = 1.03$ for $\lambda = 0.43$~nm.  (The value
+$c = 0.48$ that ZETA\_SCALING.md Section~4.2(b), lit/README.md and the
+second deck quoted until 2026-10-05 was the slope of the same data with
+the intercept forced to zero, rms residual 0.37: an unscaled design matrix
+in \texttt{lit\_comparison.py} had dropped the intercept column below the
+least-squares cut-off.  The script and the three documents were corrected
+on that date; \texttt{results/lit\_comparison.json} keeps the old fit under
+\texttt{zero\_intercept\_fit}.)  So the simulation supports $\Delta g_s\approx\lambda^2W_a$
+with $\lambda$ the jump distance, while the two experiments give 0.3 to
+0.5; and its absolute level, $\zeta/\eta = 0.57$ to 2.6 with a fitted
+prefactor $e^{-0.77} = 0.46$, matches neither $v_{\rm atom}/\lambda^3 = 0.85$
+nor $v_{\rm chain}/\lambda^3 = 6.8$, so the prefactor of \eqref{eq:pc-Phi}
+is not confirmed by the simulation either.  What the simulation does
+establish, independently of any fit, is that the friction measured from
+equilibrium fluctuations is the friction that governs the dynamic angle,
+and that it grows exponentially with the solid-liquid interaction at fixed
+liquid.

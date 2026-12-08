@@ -72,7 +72,43 @@ def _savefig(fig, bn):
 
 def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
          c0_factor=10.0, H_res_frac=4.0, remesh_every=5, record_dt=None,
-         gif=False, tag='', debug=False, drive_mode='surface') -> dict:
+         gif=False, tag='', debug=False, drive_mode='surface',
+         ca_model=None, surface_bc='shave', contact_mode='slave',
+         tension='proj', init_arc=False, delta_diff=0.0,
+         quiescent=False, print_every=500, unfixed_corners=False,
+         pressure_flux='centred', contact_force='energy') -> dict:
+    """``ca_model``: optional dynamic contact-angle model
+    (``cases_dynamic/capillary_rise_energy_grad``).  When given (surface
+    drive only), the contact pull ``gamma cos theta`` and the kinematic
+    slaving angle use ``theta_d(U_cl)`` from the model instead of the
+    measured CA(t); ``U_cl`` is the contact vertices' velocity of the
+    previous step.
+
+    Free-surface options (2026-09, energy-gradient case):
+
+    ``surface_bc``  'shave' (default: clip compression spikes at 1.1 rho0)
+                    | 'yl' (prescribe the surface half-cell density from the
+                    discrete Young-Laplace pressure every step)
+    ``contact_mode`` 'slave' (default: kinematic slaving to the angle) |
+                    'mobility' (contact line moves with
+                    ``ca_model.contact_line_speed(theta_geom)``, the
+                    geometric angle read from the discrete energy gradient)
+    ``contact_force`` (mobility mode) 'energy' (default: wall-parallel
+                    gradient of the surface energy at the contact vertex) |
+                    'constrained' (adds the pressure jump on the contact
+                    vertex's share of the surface, ``p dV/dy_c``: the natural
+                    boundary condition of the volume-constrained discrete
+                    energy; removes the first-order chord error, see
+                    capillary_rise_energy_grad/run_mesh_independence.py)
+    ``tension``     'proj' (default: normal component of the polyline
+                    tension) | 'full' (exact length gradient)
+    ``init_arc``    bend the initial flat surface into the circular arc of
+                    the measured contact angle at ``t0``
+    ``delta_diff``  > 0: gradient-corrected density diffusion (delta-SPH
+                    type) on the free column cells, coefficient delta
+    ``quiescent``   diagnostic: zero initial velocity and zero capillary
+                    drive (column at rest; any pressure noise is scheme noise)
+    """
     dim, gravity_axis = 2, 1
     drive = ExperimentalDrive(fluid, R_mm)
     rho, mu, gamma = drive.rho, drive.mu, drive.gamma
@@ -82,7 +118,7 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
         t_end = drive.t_max
 
     h0 = float(drive.h_exp(t0))
-    hdot0 = float(drive.hdot_exp(t0))
+    hdot0 = 0.0 if quiescent else float(drive.hdot_exp(t0))
     h_jurin = 2.0 * gamma * np.cos(np.deg2rad(drive.theta_s_deg)) / (rho * G * drive.R)
 
     # Sound speed: 10x the fastest expected signal (rise velocity or
@@ -113,6 +149,32 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
     print(f"  mesh: {n_verts0} verts, dx = {dx0*1e6:.1f} um, band depth "
           f"{H_res*1e3:.2f} mm")
 
+    theta0_deg = float(drive.theta_exp_deg(t0))
+    if init_arc:
+        # bend the flat top into the circular arc of the measured contact
+        # angle at t0 (blended linearly down to the floor: no inversion)
+        from cases_dynamic.capillary_rise_energy_grad.src._meshes import arc_sag
+        th0 = np.deg2rad(theta0_deg)
+        for v in list(HC.V):
+            x, y = float(v.x_a[0]), float(v.x_a[1])
+            sag = float(arc_sag(np.array([x - a]), a, th0)[0])
+            frac = max(0.0, (y + H_res) / (h0 + H_res))
+            HC.V.move(v, (x, y - frac * sag))
+        print(f"  initial surface: circular arc at theta = {theta0_deg:.2f} deg")
+    print(f"  surface_bc = {surface_bc}, contact_mode = {contact_mode}, tension = {tension}")
+    if surface_bc == 'yl':
+        from cases_dynamic.capillary_rise_energy_grad.src._free_surface_bc import (
+            young_laplace_mass_reset)
+    if contact_mode == 'mobility':
+        if ca_model is None:
+            raise ValueError("contact_mode='mobility' needs a ca_model")
+        from cases_dynamic.capillary_rise_energy_grad.src._contact_line_force import (
+            SlitWalls2D, contact_line_force)
+        slit_wall = SlitWalls2D(a)
+        cos_e = float(np.cos(np.deg2rad(drive.theta_s_deg)))
+    n_cl_cap_events = 0
+    n_cl_guard_events = 0
+
     groups = tag_groups_2d(HC, width, -H_res, wall_tol)
     _recompute_duals(HC)
     cache_dual_volumes(HC, dim=dim)
@@ -122,9 +184,17 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
     band_mass_reset(HC, eos, rho, G, gravity_axis)
 
     state = {'t': t0, 'h': h0, 'p_cap': 0.0, 'F_surf': {}}
+    p_cap_fn = (lambda t: 0.0) if quiescent else drive.p_cap_slit
     dudt_fn, update_state = make_dudt_dynca(
-        dim, mu2, HC, eos, rho, G, drive.p_cap_slit, state,
-        drive_mode=drive_mode)
+        dim, mu2, HC, eos, rho, G, p_cap_fn, state,
+        drive_mode=drive_mode, pressure_flux=pressure_flux)
+    print(f"  pressure flux: {pressure_flux}")
+    if quiescent:
+        print("  QUIESCENT diagnostic: hdot0 = 0, P_cap = 0 (column at rest)")
+    if delta_diff > 0.0:
+        from cases_dynamic.capillary_rise_energy_grad.src._stabilisation import (
+            density_diffusion_step)
+        print(f"  density diffusion: delta = {delta_diff}")
     update_state(t0, h0)
     print(f"  drive mode: {drive_mode}"
           + (" (resolved meniscus line tension + data contact force)"
@@ -146,6 +216,19 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
     injected = 0.0
     inj_arr = [0.0]
     pcap_arr = [state['p_cap']]
+    # free-surface pressure diagnostics (EOS pressure of surface half-cells
+    # vs column interior), recorded with the height history
+    p_surf_max_arr, p_surf_min_arr, p_col_mean_arr = [0.0], [0.0], [0.0]
+    p_col_std_arr = [0.0]
+
+    def _pressure_diag(surf_set, frozen_set):
+        ps = [eos.pressure(v.m / v.dual_vol) for v in surf_set
+              if v not in frozen_set and getattr(v, 'dual_vol', 0.0) > 0.0]
+        pc = [eos.pressure(v.m / v.dual_vol) for v in HC.V
+              if v.x_a[1] > 0.0 and v not in surf_set and v not in frozen_set
+              and getattr(v, 'dual_vol', 0.0) > 0.0]
+        return (float(max(ps)) if ps else 0.0, float(min(ps)) if ps else 0.0,
+                float(np.mean(pc)) if pc else 0.0, float(np.std(pc)) if pc else 0.0)
     history.append(t0, HC)
 
     # ── Mesh maintenance: merge collapsing pairs + local remesh ────────
@@ -162,7 +245,20 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
         and boundary-adjacent remesh ops can leave torn-off vertices
         whose duals are degenerate."""
         n = 0
-        for v in [v for v in HC.V if len(list(v.nn)) <= 2]:
+        # Domain-boundary vertices (walls / floor, incl. the strip's top
+        # corners) legitimately have only two neighbours in the structured
+        # strip; merging them tears the free-surface chain at the walls
+        # (a permanent 45-deg kink in the polyline tension + a contact
+        # vertex slaved from one row below) -- diagnosed 2026-09-25 as the
+        # source of the free-surface "compression" pathology.
+        def _on_domain_boundary(v):
+            if unfixed_corners:          # diagnostic: reproduce the old bug
+                return False
+            return (v.x_a[0] < wall_tol or v.x_a[0] > width - wall_tol
+                    or v.x_a[1] < -H_res + wall_tol)
+
+        for v in [v for v in HC.V if len(list(v.nn)) <= 2
+                  and not _on_domain_boundary(v)]:
             nbs = list(v.nn)
             if not nbs:
                 HC.V.remove(v)
@@ -274,12 +370,19 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
         # early rise rate dropped to ~25% of experiment), and clamping
         # to p=0 outright inverts the pressure field of a column under
         # capillary suction.  Shave only clear compression spikes.
-        for v in surf:
-            vol = getattr(v, 'dual_vol', 0.0)
-            if vol > 0.0 and v not in frozen and v.m > 1.10 * rho * vol:
-                m_new = 1.10 * rho * vol
-                injected += m_new - v.m
-                v.m = m_new
+        if surface_bc == 'yl' and chain is not None and len(chain) >= 3:
+            # Dirichlet pressure BC through the EOS: surface half-cell
+            # density from the discrete Young-Laplace pressure (see
+            # capillary_rise_energy_grad/src/_free_surface_bc.py)
+            dm, _p_yl = young_laplace_mass_reset(chain, eos, gamma, frozen)
+            injected += dm
+        else:
+            for v in surf:
+                vol = getattr(v, 'dual_vol', 0.0)
+                if vol > 0.0 and v not in frozen and v.m > 1.10 * rho * vol:
+                    m_new = 1.10 * rho * vol
+                    injected += m_new - v.m
+                    v.m = m_new
 
         if debug:
             for v in HC.V:
@@ -307,6 +410,14 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
         # face of the missing mesh-independent contact force model.
         iv = [v for v in HC.V if v not in frozen and v not in contact]
         u_max = max((float(np.linalg.norm(v.u[:dim])) for v in iv), default=0.0)
+        v_umax = max(iv, key=lambda v: float(np.linalg.norm(v.u[:dim]))) if iv else None
+
+        def _loc(v):
+            if v is None:
+                return '-'
+            near_wall = v.x_a[0] < 1.5 * dx0 or v.x_a[0] > width - 1.5 * dx0
+            return (f"({v.x_a[0]*1e6:.0f}um,{v.x_a[1]*1e3:.2f}mm,"
+                    f"{'S' if v in surf else 'I'}{'W' if near_wall else ''})")
         dt_cap = 0.5 * np.sqrt(rho * dx_min ** 3 / gamma)
         dt = min(cfl * dx_min / (c0 + u_max), dt_cap, T_win - t_sim)
 
@@ -316,15 +427,43 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
         m_above = sum(v.m for v in HC.V if v.x_a[1] > 0.0)
         h_now = m_above / (rho * width)
         F_surf = None
+        u_cl_prev = 0.0
         if chain is not None:
             # surface mode: measured-CA contact pull drives the rise;
             # body mode: zero contact pull — tension only regularizes
-            cos_drive = (float(drive.cos_theta_exp(t0 + t_sim))
-                         if drive_mode == 'surface' else 0.0)
-            F_surf = surface_tension_forces(chain, gamma, cos_drive)
+            if ca_model is not None and drive_mode == 'surface':
+                u_cl_prev = 0.5 * float(chain[0].u[1] + chain[-1].u[1])
+                cos_drive = float(ca_model.cos_theta_d(u_cl_prev, t0 + t_sim))
+            else:
+                cos_drive = (float(drive.cos_theta_exp(t0 + t_sim))
+                             if drive_mode == 'surface' else 0.0)
+            F_surf = surface_tension_forces(chain, gamma, cos_drive,
+                                            project=(tension == 'proj'))
         update_state(t0 + t_sim, h_now, F_surf)
 
+        if delta_diff > 0.0:
+            # density diffusion among the free column cells (walls, floor
+            # and prescribed surface cells excluded); mass-conserving
+            diff_set = set(iv)
+            if surface_bc == 'yl' and chain is not None:
+                diff_set -= set(chain)
+            density_diffusion_step(HC, diff_set, delta_diff, c0, dt, dim=dim)
+
         acc = {v: dudt_fn(v) for v in iv}
+        if debug and step < 6:
+            from ddgclib.operators.stress import stress_force as _sf
+            va = max(iv, key=lambda v: float(np.linalg.norm(acc[v][:dim])))
+            Fs = _sf(va, dim=dim, mu=mu2, HC=HC, pressure_model=eos)
+            fsurf = state['F_surf'].get(id(va))
+            print(f"  DEBUG step {step}: max|acc| vertex x={va.x_a[:dim].tolist()} "
+                  f"acc={acc[va][:dim].tolist()} m={va.m:.3e} vol={va.dual_vol:.3e} "
+                  f"p={eos.pressure(va.m/va.dual_vol):.2f} F_stress={Fs.tolist()} "
+                  f"F_surf={None if fsurf is None else fsurf.tolist()} "
+                  f"in_chain={chain is not None and va in chain} nn={len(va.nn)}")
+            for w in va.nn:
+                print(f"      nb x={w.x_a[:dim].tolist()} p={eos.pressure(w.m/w.dual_vol) if w.dual_vol > 0 else float('nan'):.2f} "
+                      f"m={w.m:.3e} vol={w.dual_vol:.3e} u={w.u[:dim].tolist()} "
+                      f"frozen={w in frozen} contact={w in contact}")
         for v in iv:
             v.u[:dim] = v.u[:dim] + dt * acc[v][:dim]
             # failsafe: cap runaway vertices at 2*c0 (count occurrences)
@@ -341,11 +480,58 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
         # Kinematic contact-line slaving: place each contact vertex so
         # the first surface segment meets the wall at the MEASURED
         # dynamic contact angle theta_exp(t) (data-driven, no model).
-        if chain is not None and len(chain) >= 3:
+        if chain is not None and len(chain) >= 3 and contact_mode == 'mobility':
+            # Energy-gradient contact line: geometric angle of the end
+            # segment from the discrete energy gradient, contact-line
+            # speed from the model's mobility law (no angle prescribed)
+            P_ch = np.array([[v.x_a[0] - a, v.x_a[1], 0.0] for v in chain])
+            res_cl = contact_line_force(P_ch, list(range(len(chain))),
+                                        [0, len(chain) - 1], slit_wall, gamma,
+                                        cos_e, dim=2)
+            if contact_force == 'constrained':
+                from cases_dynamic.capillary_rise_energy_grad.src._free_surface_bc import (
+                    discrete_young_laplace_pressure as _p_yl_fn)
+                p_ch = _p_yl_fn(np.array([v.x_a[:2] for v in chain], float), gamma)
+            for k, (vc, vn, xw) in enumerate(((chain[0], chain[1], 0.0),
+                                              (chain[-1], chain[-2], width))):
+                # angle-free: speed from the unbalanced Young force per unit
+                # length (discrete three-energy gradient); identical to the
+                # angle form by the Young identity, native for MKT models
+                f_cl = float(res_cl.F_drive[k] / max(res_cl.ell[k], 1e-300))
+                if contact_force == 'constrained':
+                    # gradient of the volume-constrained energy: pressure
+                    # jump (discrete Young-Laplace pressure of the adjacent
+                    # surface cell, gas at gauge 0) on the contact vertex's
+                    # share of the surface, dV/dy_c = half the wall-normal
+                    # extent of the end segment
+                    f_cl += float(p_ch[1 if k == 0 else -2]) * 0.5 * abs(vn.x_a[0] - xw) \
+                        / max(res_cl.ell[k], 1e-300)
+                U_cl = float(ca_model.contact_line_speed_from_force(f_cl, t0 + t_sim))
+                dy = U_cl * dt
+                if abs(dy) > 0.3 * dx0:
+                    dy = float(np.clip(dy, -0.3 * dx0, 0.3 * dx0))
+                    n_cl_cap_events += 1
+                # attachment guard: the contact vertex may not run away from
+                # its chain neighbour (a degenerate end segment reads a flat
+                # angle and the mobility law then drives the line at the
+                # friction-limited speed, detaching it from the meniscus)
+                d_old = float(np.hypot(xw - vn.x_a[0], vc.x_a[1] - vn.x_a[1]))
+                d_new = float(np.hypot(xw - vn.x_a[0], vc.x_a[1] + dy - vn.x_a[1]))
+                if d_new > 1.5 * dx0 and d_new > d_old:
+                    dy = 0.0
+                    n_cl_guard_events += 1
+                vc.u[0] = 0.0
+                vc.u[1] = dy / dt
+                _move(vc, np.array([xw, vc.x_a[1] + dy]), HC, frozen)
+            state['theta_geom_deg'] = float(np.degrees(res_cl.theta_geom.mean()))
+        elif chain is not None and len(chain) >= 3:
             # body mode slaves the contact flat (90 deg): the surface is
             # a regularized free surface, the drive is the body force
-            th = (np.deg2rad(float(drive.theta_exp_deg(t0 + t_sim)))
-                  if drive_mode == 'surface' else 0.5 * np.pi)
+            if ca_model is not None and drive_mode == 'surface':
+                th = float(ca_model.theta_d(u_cl_prev, t0 + t_sim))
+            else:
+                th = (np.deg2rad(float(drive.theta_exp_deg(t0 + t_sim)))
+                      if drive_mode == 'surface' else 0.5 * np.pi)
             tan_th = max(np.tan(th), 1e-6)
             # contact-line speed limited to the physical scale (a few
             # times the measured rise rate) — the slaving velocity feeds
@@ -372,15 +558,22 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
             mass_arr.append(sum(v.m for v in HC.V))
             inj_arr.append(injected)
             pcap_arr.append(state['p_cap'])
+            _pm, _pn, _pc, _ps = _pressure_diag(surf, frozen)
+            p_surf_max_arr.append(_pm); p_surf_min_arr.append(_pn)
+            p_col_mean_arr.append(_pc); p_col_std_arr.append(_ps)
             history.append(t0 + t_sim, HC)
 
-        if step % 500 == 0:
+        if step % print_every == 0:
             rate = step / max(time.time() - wall_t0, 1e-9)
             eta = (T_win - t_sim) / max(dt, 1e-12) / max(rate, 1e-9) / 60.0
+            _dg = _pressure_diag(surf, frozen)
             print(f"  step {step}: t_exp={t0+t_sim:.4f}s h={h_arr[-1]*100:.3f}cm "
                   f"h_exp={float(drive.h_exp(t0+t_sim))*100:.3f}cm "
-                  f"u_max={u_max:.3f} dx_min/dx0={dx_min/dx0:.2f} "
+                  f"u_max={u_max:.3f}@{_loc(v_umax)} dx_min/dx0={dx_min/dx0:.2f} "
+                  f"p_col={_dg[2]:.0f}+-{_dg[3]:.0f}Pa p_surf=[{_dg[1]:.0f},{_dg[0]:.0f}] "
                   f"n={sum(1 for _ in HC.V)} caps={n_cap_events} "
+                  f"cl_caps={n_cl_cap_events} cl_guard={n_cl_guard_events} "
+                  f"theta={state.get('theta_geom_deg', float('nan')):.1f} "
                   f"[{rate:.1f} st/s, ETA {eta:.0f} min]")
 
         if u_max > 5.0 * c0 or not np.isfinite(u_max):
@@ -415,6 +608,7 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
         'case': 'capillary_rise_2d_dynCA', 'fluid': fluid, 'R_mm': R_mm,
         'matched_a_m': a, 'mu_2d': mu2, 't0': t0, 't_end': t_end,
         'nx': nx, 'cfl': cfl, 'c0': c0, 'steps': step,
+        'ca_model': (ca_model.params() if ca_model is not None else None),
         'wall_minutes': wall_min, 'aborted': aborted,
         'n_cap_events': n_cap_events,
         'l2_h_norm': l2, 'err_final_rel': err_final, 'mass_err': mass_err,
@@ -423,6 +617,14 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
         'h_exp': np.asarray(h_exp_i).tolist(),
         'KE': KE_arr.tolist(), 'mass': mass_arr.tolist(),
         'injected': inj_arr.tolist(), 'p_cap': pcap_arr.tolist(),
+        'c0_factor': c0_factor, 'K_eos': float(eos.K),
+        'surface_bc': surface_bc, 'contact_mode': contact_mode, 'tension': tension,
+        'contact_force': contact_force,
+        'init_arc': init_arc, 'theta0_deg': theta0_deg,
+        'n_cl_cap_events': n_cl_cap_events, 'n_cl_guard_events': n_cl_guard_events,
+        'p_surf_max': p_surf_max_arr, 'p_surf_min': p_surf_min_arr,
+        'p_col_mean': p_col_mean_arr, 'p_col_std': p_col_std_arr,
+        'delta_diff': delta_diff, 'quiescent': quiescent,
         't_ode': t_ode.tolist(), 'h_ode_dynCA': h_dyn.tolist(),
         'h_ode_static': h_sta.tolist(),
     }
@@ -430,9 +632,10 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
     with open(res_path, 'w') as f:
         json.dump(out, f)
     print(f"  results -> {res_path}")
+    final_path = os.path.join(_RESULTS, f'dynca_2d_{label}_final.json')
     save_state(HC, groups['frozen'], t=t_arr[-1], fields=['u', 'p', 'm'],
-               path=os.path.join(_RESULTS, f'dynca_2d_{label}_final.json'),
-               extra_meta={'case': 'capillary_rise_2d_dynCA'})
+               path=final_path, extra_meta={'case': 'capillary_rise_2d_dynCA'})
+    out['_final_state'] = final_path
 
     # ── Plots ───────────────────────────────────────────────────────────
     fig, ax = plt.subplots(figsize=(8, 5))
@@ -496,14 +699,33 @@ def main(fluid='water', R_mm=0.5, t0=0.01, t_end=None, nx=6, cfl=0.4,
         print(f"  (profile plot skipped: {e})")
 
     if gif and history.n_snapshots > 1:
+        # persist the recorded history so the animation can be re-rendered
+        # without rerunning (cases_dynamic/capillary_rise_energy_grad/
+        # animate_dynca_history.py)
+        import pickle
+        hist_path = os.path.join(_RESULTS, f'dynca_2d_{label}_history.pkl')
+        with open(hist_path, 'wb') as f:
+            pickle.dump({'snapshots': history._snapshots, 'fields': history.fields,
+                         'dim': dim, 'width': width, 'H_res': H_res,
+                         'label': label, 'fluid': fluid, 'R_mm': R_mm}, f)
+        print(f"  history -> {hist_path}")
         try:
+            import shutil
             from ddgclib.visualization import dynamic_plot_fluid
+            # mp4 through ffmpeg when available (same convention as the
+            # oscillating-droplet case), gif via pillow otherwise
+            fmt, writer = ('mp4', 'ffmpeg') if shutil.which('ffmpeg') else ('gif', 'pillow')
+            # explicit axis limits: dynamic_plot_fluid's default margin is
+            # 5 cm, which reduces a 0.5 mm slit to a dot
+            y_top = max(k[1] for _, snap, _ in history._snapshots for k in snap)
             dynamic_plot_fluid(
                 history, HC, groups['frozen'], scalar_field='p',
                 vector_field='u',
-                save_path=os.path.join(_FIG, f'dynca_2d_{label}.gif'),
-                fps=12, writer='pillow')
-            print(f"  -> fig/dynca_2d_{label}.gif")
+                save_path=os.path.join(_FIG, f'dynca_2d_{label}.{fmt}'),
+                fps=12, writer=writer,
+                xlim=(-0.15 * width, 1.15 * width),
+                ylim=(-H_res, y_top + 0.5 * width))
+            print(f"  -> fig/dynca_2d_{label}.{fmt}")
         except Exception as e:
             print(f"  animation failed: {e}")
     plt.close('all')
@@ -529,11 +751,61 @@ if __name__ == '__main__':
                     choices=['surface', 'body'],
                     help='surface: resolved meniscus line tension + data '
                          'contact force; body: Washburn-equivalent body force')
+    ap.add_argument('--ca-model', default=None,
+                    choices=['linear-friction', 'cox-voinov', 'kistler'],
+                    help='dynamic contact-angle model replacing the measured '
+                         'CA(t) (see cases_dynamic/capillary_rise_energy_grad)')
+    ap.add_argument('--zeta', type=float, default=None)
+    ap.add_argument('--ln-ratio', type=float, default=None)
+    ap.add_argument('--c0-factor', type=float, default=10.0,
+                    help='artificial sound speed / reference velocity')
+    ap.add_argument('--surface-bc', default='shave', choices=['shave', 'yl'])
+    ap.add_argument('--contact-mode', default='slave', choices=['slave', 'mobility'])
+    ap.add_argument('--contact-force', default='energy', choices=['energy', 'constrained'],
+                    help='mobility mode: force on the contact vertex from the surface '
+                         'energy alone or from the volume-constrained energy')
+    ap.add_argument('--tension', default='proj', choices=['proj', 'full'])
+    ap.add_argument('--init-arc', action='store_true')
+    ap.add_argument('--delta-diff', type=float, default=0.0,
+                    help='density diffusion coefficient (delta-SPH type), 0 = off')
+    ap.add_argument('--quiescent', action='store_true',
+                    help='diagnostic: column at rest (hdot0 = 0, P_cap = 0)')
+    ap.add_argument('--print-every', type=int, default=500)
+    ap.add_argument('--unfixed-corners', action='store_true',
+                    help='diagnostic: let the orphan cleanup delete the strip '
+                         'corners again (reproduces the pre-2026-09-25 stall)')
+    ap.add_argument('--pressure-flux', default='centred',
+                    choices=['centred', 'acoustic-riemann'],
+                    help='pressure flux of stress_force (method axis pressure_flux)')
     args = ap.parse_args()
+    ca_model = None
+    if args.ca_model is not None:
+        from cases_dynamic.capillary_rise_energy_grad.run_meniscus import build_model
+        ca_model = build_model(args.ca_model, ExperimentalDrive(args.fluid, args.R_mm),
+                               args.zeta, args.ln_ratio)
+        print(f"  contact-angle model: {ca_model!r}")
     kw = dict(fluid=args.fluid, R_mm=args.R_mm, t0=args.t0, t_end=args.t_end,
               nx=args.nx, cfl=args.cfl, remesh_every=args.remesh_every,
-              gif=args.gif, tag=args.tag, debug=args.debug,
-              drive_mode=args.drive_mode)
+              gif=args.gif, tag=args.tag + (f'_ca-{args.ca_model}' if args.ca_model else '')
+              + (f'_c0x{args.c0_factor:g}' if args.c0_factor != 10.0 else '')
+              + ('_yl' if args.surface_bc == 'yl' else '')
+              + ('_mob' if args.contact_mode == 'mobility' else '')
+              + ('_cfc' if args.contact_force == 'constrained' else '')
+              + ('_full' if args.tension == 'full' else '')
+              + ('_arc' if args.init_arc else '')
+              + (f'_dd{args.delta_diff:g}' if args.delta_diff > 0 else '')
+              + ('_quiet' if args.quiescent else '')
+              + (f'_cfl{args.cfl:g}' if args.cfl != 0.4 else '')
+              + (f'_rm{args.remesh_every}' if args.remesh_every != 5 else '')
+              + ('_unfixed' if args.unfixed_corners else '')
+              + ('_riemann' if args.pressure_flux == 'acoustic-riemann' else ''),
+              debug=args.debug, drive_mode=args.drive_mode, ca_model=ca_model,
+              c0_factor=args.c0_factor, surface_bc=args.surface_bc,
+              contact_mode=args.contact_mode, tension=args.tension,
+              init_arc=args.init_arc, delta_diff=args.delta_diff,
+              quiescent=args.quiescent, print_every=args.print_every,
+              unfixed_corners=args.unfixed_corners,
+              pressure_flux=args.pressure_flux, contact_force=args.contact_force)
     if args.smoke:
-        kw.update(nx=4, t_end=args.t0 + 0.02, tag=args.tag + '_smoke')
+        kw.update(nx=4, t_end=args.t0 + 0.02, tag=kw['tag'] + '_smoke')
     main(**kw)

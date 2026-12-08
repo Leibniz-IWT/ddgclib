@@ -1,0 +1,92 @@
+%% =====================================================================
+%%  The energy-gradient contact line on a simplicial complex:
+%%  model, three-interface extension, and what the literature says
+%%
+%%  Build:  cd doc && latexmk -pdf -interaction=nonstopmode main.tex
+%%  Figures: ../presentation/media2/ (house-style figures regenerated from
+%%           ../results/*.json by ../presentation/make_deck2_media.py)
+%%  Citations: every \cite carries a comment with the PDF page (lit/).
+%%  Style: no em dashes; no invented numbers (every number traces to a
+%%  results/*.json file, a test, or a page of a PDF in ../lit/).
+%% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{bm}
+\usepackage{siunitx}
+\sisetup{detect-all, per-mode=symbol}
+\usepackage{graphicx}
+\graphicspath{{../presentation/media2/}{../fig/}{figures/}}
+\usepackage{booktabs}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+% stubs: everything the author must confirm
+\newcommand{\stub}[1]{\textcolor{red}{[stub: #1]}}
+
+% notation (deck 1 and deck 2 conventions)
+\newcommand{\glv}{\gamma_{\mathrm{LV}}}
+\newcommand{\gsl}{\gamma_{\mathrm{SL}}}
+\newcommand{\gsv}{\gamma_{\mathrm{SV}}}
+\newcommand{\Alv}{A_{\mathrm{LV}}}
+\newcommand{\Asl}{A_{\mathrm{SL}}}
+\newcommand{\Asv}{A_{\mathrm{SV}}}
+\newcommand{\Uh}{U_h}
+\newcommand{\Vh}{V_h}
+\newcommand{\Ph}{P_h}
+\newcommand{\Acs}{A_{\mathrm{cs}}}
+\newcommand{\dvec}[1]{\bm{#1}}
+\newcommand{\up}{\dvec{e}_{\mathrm{up}}}
+\newcommand{\kB}{k_{\mathrm{B}}}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\Wa}{W_{\mathrm{a}}}
+
+\title{The energy-gradient contact line on a simplicial complex:\\
+the model, its three-interface extension, and what the literature says}
+\author{Stefan C. Endres\\ \small{Leibniz-IWT, Bremen} \\ \small{(working document, prepared with Claude Code)}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+This note explains, more slowly than the two slide decks, the contact-line
+model of the case \texttt{cases\_dynamic/capillary\_rise\_energy\_grad}.
+Section~\ref{sec:model} defines every discrete quantity, in particular the
+dual contact-line lengths $\ell_c$ and their sum $\Ph$, and derives the global
+balance that makes the equilibrium column height mesh independent to
+round-off.  Section~\ref{sec:three} is a self-contained description of the
+three-interface dissipation model: all its variables, their physical and
+chemical origin, its derivation from the Onsager principle, its reduction to
+the single-friction law, and the algorithm by which it propagates the mesh.
+Section~\ref{sec:lit} re-derives the friction values read from the papers of
+Blake and co-workers and the temperature dependence they imply.
+Section~\ref{sec:predictive-chain} re-derives from Blake and Batts' equations
+where temperature enters the friction, answers whether $\zeta/\mu$ cancels it,
+and follows the chain from a Gibbs free energy model of a mixture to a
+predictive contact-line friction, link by link.
+\end{abstract}
+
+\tableofcontents
+
+\input{sections/01_model.tex}
+\input{sections/02_three_interface.tex}
+\input{sections/03_literature.tex}
+\input{sections/predictive_chain.tex}
+
+\bibliographystyle{unsrtnat}
+\bibliography{references,references_predictive}
+
+\end{document}

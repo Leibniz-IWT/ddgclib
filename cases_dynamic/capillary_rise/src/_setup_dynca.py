@@ -354,7 +354,8 @@ def extract_surface_chain(HC, width: float, y_bot: float, tol: float):
     return [contacts[0]] + interior + [contacts[1]]
 
 
-def surface_tension_forces(chain, gamma: float, cos_theta: float):
+def surface_tension_forces(chain, gamma: float, cos_theta: float,
+                           project: bool = True):
     """Discrete line-tension forces on the free-surface polyline [N/m].
 
     Each surface edge pulls its endpoints together with tension
@@ -364,6 +365,10 @@ def surface_tension_forces(chain, gamma: float, cos_theta: float):
     three-phase contact force ``gamma * cos_theta`` directed up the
     wall — the measured dynamic contact angle imposed as a force, in
     place of a contact-line model.
+
+    ``project=True`` (default) keeps only the surface-normal component on
+    interior vertices; ``project=False`` applies the full length gradient,
+    whose tangential part equalises the segment lengths.
     """
     F = {}
     n = len(chain)
@@ -377,6 +382,8 @@ def surface_tension_forces(chain, gamma: float, cos_theta: float):
                     f += gamma * d / L
         if i == 0 or i == n - 1:
             f[1] += gamma * cos_theta      # wall-side contact-line pull
+        elif not project:
+            pass
         else:
             # Project onto the local surface normal: the tangential
             # component of polyline tension only bunches marker
@@ -396,7 +403,8 @@ def surface_tension_forces(chain, gamma: float, cos_theta: float):
 # ---------------------------------------------------------------------------
 
 def make_dudt_dynca(dim: int, mu: float, HC, eos, rho0: float, g: float,
-                    p_cap_fn, state: dict, drive_mode: str = 'surface'):
+                    p_cap_fn, state: dict, drive_mode: str = 'surface',
+                    pressure_flux: str = 'centred'):
     """dudt = stress/m + g + data-driven capillary drive.
 
     drive='surface' (resolved): line-tension forces on the free-surface
@@ -420,7 +428,7 @@ def make_dudt_dynca(dim: int, mu: float, HC, eos, rho0: float, g: float,
     g_vec = np.zeros(dim)
     g_vec[gravity_axis] = -g
     stress_fn = partial(stress_acceleration, dim=dim, mu=mu, HC=HC,
-                        pressure_model=eos)
+                        pressure_model=eos, pressure_flux=pressure_flux)
 
     def dudt_fn(v):
         a = stress_fn(v) + g_vec

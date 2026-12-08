@@ -1,0 +1,36 @@
+\contentsline {section}{\numberline {1}The model: forces from a discrete energy, and what $\ell _c$ and $P_h$ are}{2}{section.1}%
+\contentsline {subsection}{\numberline {1.1}The objects on the complex}{2}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}The force on a vertex}{2}{subsection.1.2}%
+\contentsline {paragraph}{Gradient of the liquid-gas area.}{2}{section*.2}%
+\contentsline {paragraph}{Gradient of the wetted area: $\ell _c$ and $\bm {m}_c$.}{2}{section*.3}%
+\contentsline {paragraph}{The other share: the volume gradient.}{3}{section*.4}%
+\contentsline {paragraph}{The total force on a contact vertex.}{3}{section*.5}%
+\contentsline {subsection}{\numberline {1.3}The contact-line law and the role of $\ell _c$}{4}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}The contact vertex of the volume-constrained problem}{4}{subsection.1.4}%
+\contentsline {subsection}{\numberline {1.5}The global balance and why the mesh drops out}{4}{subsection.1.5}%
+\contentsline {paragraph}{What this gives.}{5}{section*.6}%
+\contentsline {section}{\numberline {2}The three-interface model}{6}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Setting}{6}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Variables and their origin}{6}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Derivation from the Onsager principle}{6}{subsection.2.3}%
+\contentsline {paragraph}{Beyond the quadratic dissipation.}{8}{section*.7}%
+\contentsline {subsection}{\numberline {2.4}Reductions and checks}{8}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}How the model can be made predictive}{8}{subsection.2.5}%
+\contentsline {subsection}{\numberline {2.6}How the model moves the mesh (algorithm)}{9}{subsection.2.6}%
+\contentsline {section}{\numberline {3}The literature results of slide 16, re-derived}{10}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Where the friction values of Blake and Shikhmurzaev come from}{10}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Where temperature enters in Blake and Batts}{10}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}The glycerol bound and the mixture series}{12}{subsection.3.3}%
+\contentsline {section}{\numberline {4}From a Gibbs free energy model to a predictive contact-line friction}{12}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Where temperature enters the molecular-kinetic theory}{12}{subsection.4.1}%
+\contentsline {paragraph}{The friction and its factors.}{13}{section*.8}%
+\contentsline {paragraph}{What the data of Blake and Batts say.}{13}{section*.9}%
+\contentsline {paragraph}{Answer to the question "is the point that $\zeta /\mu $ cancels the temperature dependence?"}{14}{section*.10}%
+\contentsline {subsection}{\numberline {4.2}The frictions of the water-glycerol series of Blake and Shikhmurzaev}{15}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}The chain from a Gibbs free energy model to the dynamic contact angle of a mixture}{15}{subsection.4.3}%
+\contentsline {paragraph}{What the closure needs.}{15}{section*.11}%
+\contentsline {paragraph}{Which model supplies which input.}{16}{section*.12}%
+\contentsline {paragraph}{The closed chain.}{18}{section*.13}%
+\contentsline {paragraph}{Status of the links.}{18}{section*.14}%
+\contentsline {paragraph}{The alternative reading and what a composition series must show.}{19}{section*.15}%
+\contentsline {subsection}{\numberline {4.4}Molecular dynamics as the other predictive route}{19}{subsection.4.4}%

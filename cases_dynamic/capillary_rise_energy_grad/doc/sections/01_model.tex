@@ -1,0 +1,276 @@
+\section{The model: forces from a discrete energy, and what $\ell_c$ and $\Ph$ are}
+\label{sec:model}
+
+\subsection{The objects on the complex}
+
+The liquid-gas surface is a simplicial complex $\mathcal{M}_h$: in 3D a
+triangulated surface with vertex positions $\dvec{x}_i$, in the 2D slit a
+polyline.  Its boundary $\partial\mathcal{M}_h$ lies on the solid wall and is
+the discrete contact line: a closed polygon of \emph{contact vertices}
+$c\in C$ in the tube, the two end vertices of the polyline in the slit.
+The wall is described by developed coordinates $(s,z)$: $s$ is the arc
+length around the tube (so a segment between two contact vertices at
+azimuths $\varphi_k$ and $\varphi_{k+1}$ on the wall radius $R_w$ has
+$\Delta s_k = R_w(\varphi_{k+1}-\varphi_k)$) and $z$ is the axial
+coordinate along $\up$.  Developed means ``unrolled'': lengths and areas on
+the wall are measured along the wall, not as 3D chords across it.
+
+Three interfacial areas are functions of the vertex positions:
+\begin{align}
+\Alv(\dvec{x}) &= \sum_{\text{faces}} |T_f| \quad\text{(2D: the polyline length)},\\
+\Asl(\dvec{x}) &= \sum_{k} \tfrac12\,(z_k + z_{k+1})\,\Delta s_k ,
+\label{eq:Asl}\\
+\Asv &= A_{\mathrm{wall}} - \Asl .
+\end{align}
+Equation~\eqref{eq:Asl} is the shoelace (trapezoid) rule on the developed
+wall: the wetted region is the part of the wall below the contact polyline,
+and its area is the sum over the contact-line segments of the trapezoids
+under them.  It is exact for the polyline boundary.  The liquid volume
+$\Vh(\dvec{x})$ is the graph volume under the meniscus over the discrete
+cross-section $\Acs$ (the area of the boundary polygon), and the mean column
+height is $h = \Vh/\Acs$.
+
+The discrete wetting energy is the sum of the three interfacial energies
+(up to the constant $\gsv A_{\mathrm{wall}}$):
+\begin{equation}
+\Uh(\dvec{x}) = \glv\,\Alv + \gsl\,\Asl + \gsv\,\Asv
+ = \glv\,\Alv - (\gsv-\gsl)\,\Asl + \text{const}.
+\label{eq:Uh}
+\end{equation}
+No angle appears.  $\glv$, $\gsl$, $\gsv$ are the interfacial free energies
+per unit area; only $\glv$ and the difference $\gsv-\gsl$ enter the force.
+
+\subsection{The force on a vertex}
+
+The force on every vertex is the exact gradient of this energy,
+$\dvec{F}_i = -\partial\Uh/\partial\dvec{x}_i$.  Two gradients occur.
+
+\paragraph{Gradient of the liquid-gas area.}  For an interior vertex,
+$-\partial\Alv/\partial\dvec{x}_i$ is the integrated mean-curvature vector
+of discrete differential geometry (the cotangent formula on a triangulated
+surface, $\dvec{t}_{\mathrm{next}}-\dvec{t}_{\mathrm{prev}}$ on a
+polyline); ddgclib's Heron operator returns it, including the one-sided
+sum for a vertex on the boundary.  For a contact vertex this one-sided
+vector, written $\dvec{g}_c = -\partial\Alv/\partial\dvec{x}_c$, is the
+pull of the liquid-gas surface on the contact line: in the continuum limit
+$\dvec{g}_c/\ell_c \to \dvec{t}_{\mathrm{LV}}$, the unit tangent of the
+surface at the wall, so $\glv\dvec{g}_c$ is the liquid-gas tension acting
+on the piece of contact line that belongs to vertex $c$.
+
+\paragraph{Gradient of the wetted area: $\ell_c$ and $\dvec{m}_c$.}
+Differentiating the shoelace sum \eqref{eq:Asl} with respect to the
+developed position $(s_c, z_c)$ of contact vertex $c$ gives
+\begin{equation}
+\frac{\partial\Asl}{\partial z_c} = \tfrac12\,(\Delta s_{c-1} + \Delta s_c),
+\qquad
+\frac{\partial\Asl}{\partial s_c} = -\tfrac12\,(\Delta z_{c-1} + \Delta z_c),
+\label{eq:dAsl}
+\end{equation}
+where $\Delta s_{c-1}, \Delta z_{c-1}$ belong to the segment arriving at $c$
+and $\Delta s_c, \Delta z_c$ to the segment leaving it.  We write this
+vector as $\partial\Asl/\partial\dvec{x}_c = \ell_c\,\dvec{m}_c$ with
+$\dvec{m}_c$ a unit vector in the wall and
+\begin{equation}
+\ell_c = \tfrac12\,\big\|\,(\Delta s_{c-1}+\Delta s_c,\ \Delta z_{c-1}+\Delta z_c)\,\big\| .
+\label{eq:ellc}
+\end{equation}
+This answers the question of what $\ell_c$ is.  It is \emph{the dual
+length of the discrete contact line at vertex $c$}: half of the vector sum
+of the two contact-line segments adjacent to $c$, measured on the developed
+wall.  For a level contact line ($\Delta z = 0$) it is simply
+$\ell_c = \tfrac12(\Delta s_{c-1}+\Delta s_c)$, the stretch of contact line
+from the midpoint of one adjacent segment to the midpoint of the other,
+exactly as a dual (barycentric) segment of a curve.  It is \emph{not} the
+length of a primal edge, and it is \emph{not} a length of the dual cell of
+the surface mesh (the finite volume around the vertex): it is the share of
+the \emph{contact line} that vertex $c$ carries.  Moving $c$ by $\delta$
+along $\dvec{m}_c$ changes the wetted area by $\ell_c\delta$.
+
+The sum over the contact vertices,
+\begin{equation}
+\Ph = \sum_{c\in C}\ell_c ,
+\end{equation}
+is therefore the total length of the discrete contact line measured on the
+developed wall.  For a level polygon it equals $\sum_k\Delta s_k$, the
+developed length of the polygon itself, which on a cylinder of wall radius
+$R_w$ is $2\pi R_w$ whatever the number of vertices; in the 2D slit each of
+the two contact vertices has $\ell_c = 1$ (unit depth) and $\Ph = 2$.  In
+3D, the chords of the contact polygon in space are shorter than their
+developed lengths (they cut across the curved wall); the model uses the
+developed lengths because the wetted area \eqref{eq:Asl} lives on the
+wall.  On a flat wall the two coincide.
+
+\paragraph{The other share: the volume gradient.}  The quantity drawn on
+slide~3 of the second deck, $\Delta x/2$, is a different share of the same
+vertex.  It is the \emph{volume} gradient $a_c = \partial\Vh/\partial\dvec{x}_c\cdot\dvec{d}_c$:
+how much liquid volume the column gains when the contact vertex moves by a
+unit length along its direction of motion $\dvec{d}_c$.  In 2D it is half
+the horizontal extent of the end segment; in 3D it is one third of the
+projected areas of the triangles incident to $c$ (the graph volume
+\eqref{eq:Asl} differentiated).  Table~\ref{tab:shares} lists the three
+per-vertex quantities side by side so that they are not confused.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{p{2.2cm}p{2.9cm}p{3.8cm}p{5.2cm}}
+\toprule
+quantity & derived from & 2D slit (unit depth) & 3D tube \\
+\midrule
+$\dvec{g}_c=-\partial\Alv/\partial\dvec{x}_c$ & liquid-gas area & $\dvec{t}$ of the end segment & one-sided cotangent sum \\
+$\ell_c\dvec{m}_c=\partial\Asl/\partial\dvec{x}_c$ & wetted area (developed wall) & $\ell_c=1$, $\dvec{m}_c=\up$ & $\ell_c=\tfrac12\|(\Delta s_{c-1}+\Delta s_c,\Delta z_{c-1}+\Delta z_c)\|$ \\
+$a_c=\partial\Vh/\partial\dvec{x}_c\cdot\dvec{d}_c$ & liquid volume & $\Delta x/2$ of the end segment & $\tfrac13\sum$ projected incident triangle areas \\
+\midrule
+sum over $C$ & & $\Ph=2$; $\sum_c a_c+\sum_i a_i=\Acs$ & $\Ph=2\pi R_w$ (level line); $\sum_{\text{all}} \partial\Vh/\partial z = \Acs$ \\
+\bottomrule
+\end{tabular}
+\caption{The three per-vertex quantities of a contact vertex.  $\ell_c$ is
+the dual length of the contact line (used to turn a force per vertex into a
+force per unit length of line); $a_c$ is the vertex's share of the volume
+(used by the pressure jump).}
+\label{tab:shares}
+\end{table}
+
+\paragraph{The total force on a contact vertex.}
+\begin{equation}
+\dvec{F}_c = -\frac{\partial\Uh}{\partial\dvec{x}_c}
+ = \glv\,\dvec{g}_c + (\gsv-\gsl)\,\ell_c\,\dvec{m}_c .
+\label{eq:Fc}
+\end{equation}
+Its component normal to the wall is taken up by the wall (the reaction);
+the wall-parallel part drives the line.  Divided by $\ell_c$ it is a force
+per unit length of contact line,
+\begin{equation}
+f_c = \frac{\dvec{F}_c\cdot\dvec{d}_c}{\ell_c}
+ = \glv\,\frac{\dvec{g}_c\cdot\dvec{d}_c}{\ell_c} + (\gsv-\gsl)\,(\dvec{m}_c\cdot\dvec{d}_c),
+\label{eq:fc}
+\end{equation}
+the discrete \emph{unbalanced Young force}.  With $\dvec{d}_c=\dvec{m}_c$
+and the abbreviation $c_c = -\dvec{g}_c\cdot\dvec{m}_c/\ell_c$ (the
+wall-parallel component of the unit liquid-gas tension) it reads
+$f_c = (\gsv-\gsl) - \glv c_c$.  Setting $f_c=0$ is Young's equation,
+$\gsv-\gsl = \glv\cos\theta_e$ with $\cos\theta_e = c_c$: the angle is a
+consequence of the balance of the three energies, not an input.  On the
+discrete model this holds to round-off (the ``Young identity'' of the first
+deck).  Figure~\ref{fig:chord} shows the end segment and the tangent.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.46\textwidth]{fig_chord.png}\hfill
+\includegraphics[width=0.46\textwidth]{fig_load.png}
+\caption{Left: the end segment of the discrete meniscus is a chord of the
+curved meniscus; its direction differs from the tangent at the wall by half
+its turning angle.  Right: the pressure jump $\Delta p$ acting on the
+contact vertex's share of the surface, $a_c=\Delta x/2$ in 2D, which is the
+volume gradient of Table~\ref{tab:shares} and not $\ell_c$.}
+\label{fig:chord}
+\end{figure}
+
+\subsection{The contact-line law and the role of $\ell_c$}
+
+The line moves with a mobility law $u_c = \Phi(f_c)$ along $\dvec{d}_c$:
+linear friction $\Phi(f) = f/\zeta$, the molecular-kinetic sinh law, or
+the three-interface law of Section~\ref{sec:three}.  The friction
+coefficient $\zeta$ is defined per unit length of contact line (units
+\si{\pascal\second}), which is why the per-vertex force must be divided by
+$\ell_c$ before the law is applied, and why the dissipation of vertex $c$
+is $\zeta\ell_c u_c^2$: the dissipation per unit length, $\zeta u^2$,
+integrated over the dual segment $\ell_c$.
+
+\subsection{The contact vertex of the volume-constrained problem}
+\label{sec:constrained}
+
+The interior vertices of the meniscus relax, quasi-statically, to the
+stationarity condition of the volume-constrained energy
+$L_h = \Uh - \Delta p\,\Vh$:
+\begin{equation}
+-\glv\frac{\partial\Alv}{\partial\dvec{x}_i} + \Delta p\,\frac{\partial\Vh}{\partial\dvec{x}_i} = 0 ,
+\label{eq:YL}
+\end{equation}
+the discrete Young-Laplace law with the Lagrange multiplier $\Delta p$ (the
+pressure jump, negative for a rising column).  A contact vertex belongs to
+the same discrete problem, so its force must be the gradient of the same
+$L_h$:
+\begin{equation}
+f_c = \frac{1}{\ell_c}\Big(-\frac{\partial\Uh}{\partial\dvec{x}_c}
+ + \Delta p\,\frac{\partial\Vh}{\partial\dvec{x}_c}\Big)\cdot\dvec{d}_c
+ = f_c^{\mathrm{Young}} + \frac{\Delta p\,a_c}{\ell_c}.
+\label{eq:fc_constrained}
+\end{equation}
+The added term is the pressure jump on the contact vertex's share of the
+surface (Figure~\ref{fig:chord}, right).  It is of the order of the mesh
+size and vanishes in the continuum, where Young's law is local.  Leaving it
+out makes the law regulate the chord of the end segment instead of the
+meniscus: a first-order error (7\,\% in the column height on 4 segments).
+With it, no angle and no curvature reconstruction is needed.  In the full
+finite-element weak form of \citet{Buscaglia2011} % [PDF: pp. 3018-3019, Eqs. 78-81] - shape derivative of the three-energy functional, contact line term
+this term is present automatically, because the test function of the
+contact node also multiplies the pressure term; a dual-cell scheme that
+moves the contact vertex kinematically has to add it.
+
+\subsection{The global balance and why the mesh drops out}
+
+The discrete surface area is translation invariant,
+$\sum_i\partial\Alv/\partial\dvec{x}_i = 0$, and the volume gradients add
+up to the cross-section exactly, $\sum_i\partial\Vh/\partial\dvec{x}_i\cdot\up = \Acs$.
+Summing the axial components of \eqref{eq:YL} over the interior vertices
+and of \eqref{eq:fc_constrained} over the contact vertices gives, on every
+mesh and for every contact-line law,
+\begin{equation}
+\sum_{c\in C} f_c\,\ell_c = \Delta p\,\Acs + (\gsv-\gsl)\,\Ph ,
+\qquad \Ph = \sum_c \ell_c .
+\label{eq:balance}
+\end{equation}
+Here is where $\Ph$ enters: the solid energy difference acts along the
+whole developed contact line, the pressure jump over the whole cross
+section.  At rest ($f_c = 0$) the capillary pressure of the discrete
+meniscus is $-\Delta p = (\gsv-\gsl)\Ph/\Acs$ and the equilibrium column
+height follows from the hydrostatic balance $-\Delta p = \rho g h$:
+\begin{equation}
+h_{\mathrm{eq}} = \frac{(\gsv-\gsl)}{\rho g}\,\frac{\Ph}{\Acs} .
+\label{eq:jurin_h}
+\end{equation}
+This is Jurin's law written with the discrete perimeter-to-area ratio.  The
+mesh enters only through $\Ph/\Acs$.  In the slit $\Ph/\Acs = 2/(2a) = 1/a$
+whatever the number of segments; in the tube $\Ph/\Acs = 2/R$ exactly when
+the boundary vertices are placed on the radius
+\begin{equation}
+R_w = \frac{2\pi R}{\sum_k \sin\Delta\varphi_k}
+\label{eq:Rw}
+\end{equation}
+(the discrete tube then has the hydraulic ratio of the physical one; on
+the tube radius itself the ratio is off at second order, 21\,\% on one
+ring of 6 vertices, 0.07\,\% on 16 rings).  One more condition is needed
+for \eqref{eq:balance} to close on a mesh whose discrete contact line is
+not level (hexagonal rings): the contact vertices must move along the
+tube axis with the force taken along the same direction,
+$\dvec{d}_c = \up$ and $\ell_c \to \partial\Asl/\partial z_c$, since the
+balance is a sum of axial components.  Moving them along $\dvec{m}_c$, the
+normal of the discrete line within the wall, is the general form for
+arbitrary walls and coincides with the axial form when the line is level.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.48\textwidth]{fig_perimeter.png}\hfill
+\includegraphics[width=0.48\textwidth]{fig_selfcmp_static.png}
+\caption{Left: the discrete perimeter $\Ph$ and cross-section $\Acs$ in the
+slit and in the tube.  Right: the equilibrium height of the discrete model
+on every mesh from 3 to 1537 vertices, relative to the exact Jurin height
+(data: \texttt{results/self\_comparison\_*\_static*.json}).}
+\label{fig:static}
+\end{figure}
+
+\paragraph{What this gives.}  With the three ingredients (constrained
+contact force, axial contact degree of freedom, perimeter-consistent
+boundary) the equilibrium mean column height of the discrete model is the
+same on every mesh to round-off: spread $4.7\times10^{-16}$ over 2 to 256
+segments in 2D, $1.2\times10^{-15}$ over 1 to 16 hexagonal rings (7 to 817
+vertices) and $8.3\times10^{-16}$ over polar meshes with 7 to 1537
+vertices, and equal to the exact Jurin height within $7\times10^{-16}$
+(Figure~\ref{fig:static}; \texttt{run\_self\_comparison.py}).  What stays
+mesh dependent is local: the angle of the end segment (60.5$^\circ$ on 2
+segments, 10.3$^\circ$ on 256, for $\theta_e = 9.99^\circ$) and the
+contact-line height.  During the rise the column height is mesh independent
+only to second order (differences of $7.5\times10^{-4}$ on 3 vertices and
+$3\times10^{-5}$ on 17, in units of the final height), because the link
+between the contact-line speed and the column speed goes through the shape
+of the polyhedral cap.

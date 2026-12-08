@@ -1,0 +1,194 @@
+\begin{thebibliography}{24}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Buscaglia and Ausas(2011)]{Buscaglia2011}
+Gustavo~C. Buscaglia and Roberto~F. Ausas.
+\newblock Variational formulations for surface tension, capillarity and
+  wetting.
+\newblock \emph{Computer Methods in Applied Mechanics and Engineering},
+  200:\penalty0 3011--3025, 2011.
+\newblock \doi{10.1016/j.cma.2011.06.002}.
+\newblock PDF: lit/Buscaglia2011.pdf.
+
+\bibitem[Blake and Shikhmurzaev(2002)]{Blake2002}
+T.~D. Blake and Y.~D. Shikhmurzaev.
+\newblock Dynamic wetting by liquids of different viscosity.
+\newblock \emph{Journal of Colloid and Interface Science}, 253:\penalty0
+  196--202, 2002.
+\newblock \doi{10.1006/jcis.2002.8513}.
+\newblock PDF: lit/Blake2002.pdf.
+
+\bibitem[Blake and Batts(2019)]{Blake2019}
+T.~D. Blake and G.~N. Batts.
+\newblock The temperature-dependence of the dynamic contact angle.
+\newblock \emph{Journal of Colloid and Interface Science}, 553:\penalty0
+  108--116, 2019.
+\newblock \doi{10.1016/j.jcis.2019.06.006}.
+\newblock PDF: lit/Blake2019.pdf.
+
+\bibitem[Ranabothu et~al.(2005)Ranabothu, Karnezis, and Dai]{Ranabothu2005}
+Srinivas~R. Ranabothu, Cassandra Karnezis, and Lenore~L. Dai.
+\newblock Dynamic wetting: Hydrodynamic or molecular-kinetic?
+\newblock \emph{Journal of Colloid and Interface Science}, 288:\penalty0
+  213--221, 2005.
+\newblock \doi{10.1016/j.jcis.2005.02.074}.
+\newblock PDF: lit/Ranabothu2005.pdf.
+
+\bibitem[Fern{\'a}ndez-Toledano et~al.(2019)Fern{\'a}ndez-Toledano, Blake, and
+  De~Coninck]{FernandezToledano2019}
+J.-C. Fern{\'a}ndez-Toledano, T.~D. Blake, and J.~De~Coninck.
+\newblock Contact-line fluctuations and dynamic wetting.
+\newblock \emph{Journal of Colloid and Interface Science}, 540:\penalty0
+  322--329, 2019.
+\newblock \doi{10.1016/j.jcis.2019.01.041}.
+\newblock PDF: lit/FernandezToledano2019.pdf.
+
+\bibitem[O'Loughlin et~al.(2013)O'Loughlin, Wilk, Priest, Ralston, and
+  Popescu]{OLoughlin2013}
+M.~O'Loughlin, K.~Wilk, C.~Priest, J.~Ralston, and M.~N. Popescu.
+\newblock Capillary rise dynamics of aqueous glycerol solutions in glass
+  capillaries: A critical examination of the {W}ashburn equation.
+\newblock \emph{Journal of Colloid and Interface Science}, 411:\penalty0
+  257--264, 2013.
+\newblock \doi{10.1016/j.jcis.2013.05.077}.
+\newblock PDF: lit/OLoughlin2013.pdf.
+
+\bibitem[Long et~al.(2026)Long, Zhang, De~Coninck, and Seveno]{Long2026}
+Q.~Long, Y.~Zhang, J.~De~Coninck, and D.~Seveno.
+\newblock Forced wetting of polymer liquids: the role of chain entanglements on
+  the contact-line friction.
+\newblock \emph{Journal of Colloid and Interface Science}, 703:\penalty0
+  139291, 2026.
+\newblock \doi{10.1016/j.jcis.2025.139291}.
+
+\bibitem[Renon and Prausnitz(1968)]{RenonPrausnitz1968}
+H.~Renon and J.~M. Prausnitz.
+\newblock Local compositions in thermodynamic excess functions for liquid
+  mixtures.
+\newblock \emph{AIChE Journal}, 14:\penalty0 135--144, 1968.
+\newblock \doi{10.1002/aic.690140124}.
+
+\bibitem[Chen and Evans(1986)]{ChenEvans1986}
+C.-C. Chen and L.~B. Evans.
+\newblock A local composition model for the excess {G}ibbs energy of aqueous
+  electrolyte systems.
+\newblock \emph{AIChE Journal}, 32:\penalty0 444--454, 1986.
+\newblock \doi{10.1002/aic.690320311}.
+
+\bibitem[Butler(1932)]{Butler1932}
+J.~A.~V. Butler.
+\newblock The thermodynamics of the surfaces of solutions.
+\newblock \emph{Proceedings of the Royal Society of London. Series A},
+  135:\penalty0 348--375, 1932.
+\newblock \doi{10.1098/rspa.1932.0040}.
+
+\bibitem[Sprow and Prausnitz(1966)]{SprowPrausnitz1966}
+F.~B. Sprow and J.~M. Prausnitz.
+\newblock Surface tensions of simple liquid mixtures.
+\newblock \emph{Transactions of the Faraday Society}, 62:\penalty0 1105, 1966.
+\newblock \doi{10.1039/tf9666201105}.
+
+\bibitem[Eyring(1936)]{Eyring1936}
+H.~Eyring.
+\newblock Viscosity, plasticity, and diffusion as examples of absolute reaction
+  rates.
+\newblock \emph{The Journal of Chemical Physics}, 4:\penalty0 283--291, 1936.
+\newblock \doi{10.1063/1.1749836}.
+
+\bibitem[Wei and Rowley(1985)]{WeiRowley1985}
+I.~C. Wei and R.~L. Rowley.
+\newblock A local composition model for multicomponent liquid mixture shear
+  viscosity.
+\newblock \emph{Chemical Engineering Science}, 40:\penalty0 401--408, 1985.
+\newblock \doi{10.1016/0009-2509(85)85102-2}.
+
+\bibitem[Novak et~al.(2004)Novak, Chen, and Song]{NovakChenSong2004}
+L.~T. Novak, C.-C. Chen, and Y.~Song.
+\newblock Segment-based {E}yring-{NRTL} viscosity model for mixtures containing
+  polymers.
+\newblock \emph{Industrial and Engineering Chemistry Research}, 43:\penalty0
+  6231--6237, 2004.
+\newblock \doi{10.1021/ie0401152}.
+
+\bibitem[Martins et~al.(2000)Martins, Cardoso, and
+  Barcia]{MartinsCardosoBarcia2000}
+R.~J. Martins, M.~J. E. de~M. Cardoso, and O.~E. Barcia.
+\newblock Excess {G}ibbs free energy model for calculating the viscosity of
+  binary liquid mixtures.
+\newblock \emph{Industrial and Engineering Chemistry Research}, 39:\penalty0
+  849--854, 2000.
+\newblock \doi{10.1021/ie990398b}.
+
+\bibitem[Powell et~al.(1941)Powell, Roseveare, and
+  Eyring]{PowellRoseveareEyring1941}
+R.~E. Powell, W.~E. Roseveare, and H.~Eyring.
+\newblock Diffusion, thermal conductivity, and viscous flow of liquids.
+\newblock \emph{Industrial and Engineering Chemistry}, 33:\penalty0 430--435,
+  1941.
+\newblock \doi{10.1021/ie50376a003}.
+
+\bibitem[Cao et~al.(1993)Cao, Knudsen, Fredenslund, and
+  Rasmussen]{CaoKnudsenFredenslundRasmussen1993}
+W.~Cao, K.~Knudsen, A.~Fredenslund, and P.~Rasmussen.
+\newblock Simultaneous correlation of viscosity and vapor-liquid equilibrium
+  data.
+\newblock \emph{Industrial and Engineering Chemistry Research}, 32:\penalty0
+  2077--2087, 1993.
+\newblock \doi{10.1021/ie00021a033}.
+
+\bibitem[Esteves et~al.(2001)Esteves, Cardoso, and
+  Barcia]{EstevesCardosoBarcia2001}
+M.~J.~C. Esteves, M.~J. E. de~M. Cardoso, and O.~E. Barcia.
+\newblock A {D}ebye-{H}{\"u}ckel model for calculating the viscosity of binary
+  strong electrolyte solutions.
+\newblock \emph{Industrial and Engineering Chemistry Research}, 40:\penalty0
+  5021--5028, 2001.
+\newblock \doi{10.1021/ie010392y}.
+
+\bibitem[Fowkes(1964)]{Fowkes1964}
+F.~M. Fowkes.
+\newblock Attractive forces at interfaces.
+\newblock \emph{Industrial and Engineering Chemistry}, 56:\penalty0 40--52,
+  1964.
+\newblock \doi{10.1021/ie50660a008}.
+
+\bibitem[Owens and Wendt(1969)]{OwensWendt1969}
+D.~K. Owens and R.~C. Wendt.
+\newblock Estimation of the surface free energy of polymers.
+\newblock \emph{Journal of Applied Polymer Science}, 13:\penalty0 1741--1747,
+  1969.
+\newblock \doi{10.1002/app.1969.070130815}.
+
+\bibitem[Blake and Haynes(1969)]{BlakeHaynes1969}
+T.~D. Blake and J.~M. Haynes.
+\newblock Kinetics of liquid/liquid displacement.
+\newblock \emph{Journal of Colloid and Interface Science}, 30:\penalty0
+  421--423, 1969.
+\newblock \doi{10.1016/0021-9797(69)90411-1}.
+
+\bibitem[Blake and De~Coninck(2002)]{BlakeDeConinck2002}
+T.~D. Blake and J.~De~Coninck.
+\newblock The influence of solid-liquid interactions on dynamic wetting.
+\newblock \emph{Advances in Colloid and Interface Science}, 96:\penalty0
+  21--36, 2002.
+\newblock \doi{10.1016/S0001-8686(01)00073-2}.
+
+\bibitem[Duvivier et~al.(2011)Duvivier, Seveno, Rioboo, Blake, and
+  De~Coninck]{Duvivier2011}
+D.~Duvivier, D.~Seveno, R.~Rioboo, T.~D. Blake, and J.~De~Coninck.
+\newblock Experimental evidence of the role of viscosity in the molecular
+  kinetic theory of dynamic wetting.
+\newblock \emph{Langmuir}, 27:\penalty0 13015--13021, 2011.
+\newblock \doi{10.1021/la202836q}.
+
+\bibitem[Duvivier et~al.(2013)Duvivier, Blake, and De~Coninck]{Duvivier2013}
+D.~Duvivier, T.~D. Blake, and J.~De~Coninck.
+\newblock Toward a predictive theory of wetting dynamics.
+\newblock \emph{Langmuir}, 29:\penalty0 10132--10140, 2013.
+\newblock \doi{10.1021/la4017917}.
+
+\end{thebibliography}

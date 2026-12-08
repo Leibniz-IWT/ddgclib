@@ -1,0 +1,186 @@
+\section{The literature results of slide 16, re-derived}
+\label{sec:lit}
+
+Slide 16 of the second deck shows three things read from the papers in
+\texttt{lit/}: a friction that is proportional to the viscosity along a
+water-glycerol series, a friction whose ratio to the viscosity does not
+change with temperature, and a bound on the friction of glycerol in glass
+capillaries.  None of the papers tabulates $\zeta$; what they give are the
+parameters of molecular-kinetic fits, and the numbers on the slide are
+computed from those.  This section shows the computations.
+
+\subsection{Where the friction values of Blake and Shikhmurzaev come from}
+
+\citet{Blake2002} % [PDF: p. 197, Table 1] - eight water-glycerol solutions: wt%, mu, sigma, theta_s, rho, T
+measured the dynamic contact angle of eight water-glycerol solutions
+(16 to 95\,wt\,\%, 1.5 to \SI{672}{\milli\pascal\second}) on PET tape with
+the plunging-tape method.  The raw angle-speed data exist only as their
+Fig.~2.  On p.~201 they compare their interface-formation model with the
+molecular-kinetic theory and quote the result of fitting the latter,
+\begin{equation}
+U = 2 l K \sinh\!\Big(\frac{\sigma l^2}{2 k T}(\cos\theta_s - \cos\theta_d)\Big),
+\label{eq:blake2002_15}
+\end{equation}
+their Eq.~(15) \citep{Blake2002} % [PDF: p. 201, Eq. 15 and the following paragraph] - l ~ 0.6 nm for all eight solutions, K inversely proportional to the bulk viscosity, from 3.3e8 1/s at 1.5 mPa s to 0.74e6 1/s at 672 mPa s
+with $l$ ``the average distance between centers of adsorption sites'' kept
+the same for all solutions, $l\approx\SI{0.6}{\nano\metre}$, and $K$ the
+characteristic frequency, ``inversely proportional to the bulk viscosity'',
+from $3.3\times10^{8}\,\si{\per\second}$ at \SI{1.5}{\milli\pascal\second}
+to $0.74\times10^{6}\,\si{\per\second}$ at \SI{672}{\milli\pascal\second}.
+For a small argument of the sinh, \eqref{eq:blake2002_15} becomes the
+linear law $U = (l^3K/kT)\,\sigma(\cos\theta_s-\cos\theta_d)$, so the
+friction per unit length is
+\begin{equation}
+\zeta = \frac{k T}{K\,l^3} .
+\label{eq:zeta_from_K}
+\end{equation}
+With $K = 3.3\times10^8\,\si{\per\second}\times(1.5\,\si{\milli\pascal\second}/\mu)$
+(which reproduces their second end point, $0.74\times10^6$, to 0.5\,\%),
+$l = \SI{0.6}{\nano\metre}$ and $T$ from their Table~1, \eqref{eq:zeta_from_K}
+gives $\zeta = 0.057$ to \SI{25.6}{\pascal\second} and
+$\zeta/\mu = 38.0$ to $38.4$ for the eight solutions
+(\texttt{lit\_comparison.py}, Section~2).  So ``$\zeta/\mu = 38$ for all
+eight solutions'' is not a measurement of ours: it is the statement
+``$K\propto1/\mu$ with one $l$'' of the authors, translated into the
+friction coefficient.  What the slide tests with it is the molecular-volume
+prefactor of our closure, which predicts $\zeta/\mu$ to rise by a factor
+3.4 along the series through $v_m$, and that rise is absent.
+
+\subsection{Where temperature enters in Blake and Batts}
+
+\citet{Blake2019} % [PDF: pp. 108-109, abstract and Table 1] - DBP on PET tape, 15 to 55 C, five temperatures; mu, gamma, rho per temperature
+measured di-n-butyl phthalate on PET tape at 15, 25, 35, 45 and
+\SI{55}{\celsius} over five decades of speed and fitted the molecular-kinetic
+theory at each temperature.  Their equations, with $n$ the number of
+adsorption sites per unit area and $n = 1/\lambda^2$ for a uniform
+surface, are \citep{Blake2019} % [PDF: p. 111, Eqs. 1-3; p. 112, Eqs. 4-6] - the sinh law, the characteristic frequency, the linear limit and the Eyring decomposition
+\begin{align}
+U &= 2\kappa^0_w\lambda\,\sinh\!\Big(\frac{\glv(\cos\theta_0-\cos\theta_D)}{2 n\kB T}\Big),
+&&\text{(their 1)}\label{eq:bb1}\\
+\kappa^0_w &= \frac{\kB T}{h}\exp\!\Big(-\frac{\Delta g_w}{n\kB T}\Big),
+&&\text{(their 2)}\label{eq:bb2}\\
+U &= \frac{\glv}{\zeta}(\cos\theta_0-\cos\theta_D),\qquad \zeta = \frac{n\kB T}{\kappa^0_w\lambda},
+&&\text{(their 3, small argument)}\label{eq:bb3}\\
+\Delta g_w &= \Delta g_s + \Delta g_{vis},\qquad
+\Delta g_{vis} = n\kB T\ln\frac{\mu v_L}{h},
+&&\text{(Eyring)}\label{eq:bb_split}\\
+\kappa^0_w &= \kappa^0_s\,\frac{h}{\mu v_L},\qquad
+\kappa^0_s = \frac{\kB T}{h}\exp\!\Big(-\frac{\Delta g_s}{n\kB T}\Big).
+&&\text{(their 4, 5)}\label{eq:bb45}
+\end{align}
+Here $\Delta g_w$ is the activation free energy of wetting per unit area,
+split into a solid-liquid part $\Delta g_s$ and a viscous part
+$\Delta g_{vis}$; $v_L$ is the molecular flow volume, approximated by
+$M/(N_A\rho)$ for simple liquids.  Combining \eqref{eq:bb3} and
+\eqref{eq:bb45} with $n = 1/\lambda^2$:
+\begin{equation}
+\zeta = \frac{n\kB T}{\lambda}\,\frac{\mu v_L}{h\,\kappa^0_s}
+ = \frac{n\kB T}{\lambda}\,\frac{\mu v_L}{\kB T}\exp\!\Big(\frac{\Delta g_s}{n\kB T}\Big)
+ = \mu\,\frac{v_L}{\lambda^3}\,\exp\!\Big(\frac{\lambda^2\Delta g_s}{\kB T}\Big).
+\label{eq:zeta_T}
+\end{equation}
+This is the closure \eqref{eq:closure}.  Reading \eqref{eq:zeta_T} for the
+temperature dependence:
+\begin{itemize}
+\item The Eyring prefactor $\kB T/h$ cancels between $\kappa^0_s$ and the
+$n\kB T$ of \eqref{eq:bb3}; it is not a source of temperature dependence
+of $\zeta$.
+\item The viscous activation term is absorbed into $\mu(T)$: in the ratio
+$\zeta/\mu$ the whole viscous part of the barrier cancels.  This is the
+algebraic sense in which ``$\zeta/\mu$ cancels the temperature dependence'':
+whatever temperature dependence the liquid-liquid interactions produce is
+carried by the measured viscosity and divided out.
+\item What remains is the solid-liquid factor
+$\Phi = (v_L/\lambda^3)\exp(\lambda^2\Delta g_s/\kB T)$.  If $\lambda$
+and $\Delta g_s$ were temperature-independent constants, $\Phi$ would be
+an Arrhenius factor and $\zeta/\mu$ would fall by a factor 3 between 15
+and \SI{55}{\celsius} (for the $\lambda_{\mathrm{eff}}$ that fits the
+magnitude).  That is what the earlier version of our closure assumed.
+\end{itemize}
+Their Table~2 \citep{Blake2019} % [PDF: p. 113, Table 2] - kappa0_w, kappa0_s, lambda, dg_s per temperature for the low-speed and high-speed branches
+lists the fitted $\kappa^0_w$, $\kappa^0_s$, $\lambda$ and $\Delta g_s$ at
+each temperature.  The friction at each temperature follows from
+\eqref{eq:bb3}, $\zeta = \kB T/(\kappa^0_w\lambda^3)$; Table~\ref{tab:bb}
+gives it for the low-speed branch, which is the regime of capillary rise.
+(The printed $\lambda = \SI{1.060}{\nano\metre}$ at \SI{55}{\celsius}
+breaks the progression of that column and contradicts the paper's own
+$\zeta = \SI{1.96}{\pascal\second} = 298\,\mu$ on p.~114 \citep{Blake2019} % [PDF: p. 114, Section 4.3] - "for the low-speed data at 55 C this is 1.96 Pa s (298 eta_L)"
+and its $\kappa^0_s = \SI{10.6}{\giga\hertz}$ with $\Delta g_s = \SI{29.7}{\milli\joule\per\metre\squared}$;
+\SI{0.995}{\nano\metre} satisfies all three and is used.)
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{S[table-format=2] S[table-format=2.1] S[table-format=1.3] S[table-format=1.3] S[table-format=2.1] S[table-format=1.2] S[table-format=3] S[table-format=1.2]}
+\toprule
+{$T$ [\si{\celsius}]} & {$\mu$ [\si{\milli\pascal\second}]} & {$\kappa^0_w$ [\si{\mega\hertz}]} & {$\lambda$ [\si{\nano\metre}]} & {$\Delta g_s$ [\si{\milli\joule\per\metre\squared}]} & {$\zeta$ [\si{\pascal\second}]} & {$\zeta/\mu$} & {$\lambda^2\Delta g_s/\kB T$} \\
+\midrule
+15 & 26.4 & 0.645 & 0.931 & 28.8 & 7.64 & 290 & 6.28 \\
+25 & 16.7 & 0.992 & 0.947 & 29.0 & 4.89 & 293 & 6.32 \\
+35 & 11.2 & 1.45  & 0.963 & 29.2 & 3.29 & 293 & 6.36 \\
+45 & 8.1  & 1.95  & 0.979 & 29.5 & 2.40 & 296 & 6.44 \\
+55 & 6.6  & 2.35  & 0.995 & 29.7 & 1.96 & 297 & 6.49 \\
+\bottomrule
+\end{tabular}
+\caption{Blake and Batts, low-speed branch: fitted parameters
+(their Tables 1 and 2) and the friction $\zeta = \kB T/(\kappa^0_w\lambda^3)$
+computed from them.  $\zeta$ falls by a factor 3.9 and $\mu$ by a factor
+4.0; their ratio is constant within 3\,\%.}
+\label{tab:bb}
+\end{table}
+
+The data therefore say: $\zeta$ follows $\mu(T)$, and the solid-liquid
+factor $\Phi$ did not change between 15 and \SI{55}{\celsius}.  In the
+authors' own fits this comes out as a nearly constant
+$\kappa^0_s$ (11.3 to \SI{10.6}{\giga\hertz}) and a nearly constant
+$\Delta g_s$ with a $\lambda$ that grows by 7\,\%; the combination
+$\lambda^2\Delta g_s/\kB T$ in the last column rises by 3\,\% while
+$v_L/\lambda^3$ falls by 18\,\%, and the two compensate.  Put differently:
+the barrier per site, $\lambda^2\Delta g_s$, is proportional to $\kB T$
+over this range, i.e.\ it behaves as a free energy whose entropic part
+dominates, not as a fixed activation enthalpy.  The Arrhenius plot of the
+paper (its Fig.~8) is of $n\kB\ln(h\kappa^0_s/\kB T)$ against $1/T$ with
+slope $\Delta g_s$ \citep{Blake2019}; % [PDF: p. 113, Eqs. 8-9 and Fig. 8] - Arrhenius form with kappa0_s = k, k_B T/h = A, dg_s/n = E_A/N_A
+with $\kappa^0_s$ constant and $\kB T/h$ rising, that plot is linear in
+$1/T$ by construction of \eqref{eq:bb45}; it does not say that
+$\zeta/\mu$ falls with temperature, and in the table it does not.  For
+the closure this means: evaluate $\Phi$ once per solid-liquid pair at a
+reference state and let temperature act through $\mu(T)$, $\rho(T)$ and
+the $\kB T$ of the sinh law (the `T\_ref', `W\_a\_ref' arguments of the
+code); and it means that for a \emph{mixture} the quantity to predict is
+$\Phi$ as a function of composition at a given temperature, which is the
+subject of Section~\ref{sec:predictive-chain}.
+
+Two cautions.  One solid-liquid pair over \SI{40}{\kelvin} is not a law;
+nothing excludes other dependences of $\Phi$ (surface state, adsorbed
+films, humidity), and the high-speed branch of the same data gives a
+different $\Phi$ ($\zeta/\mu = 92$ to $94$) because the line there sees a
+different population of sites \citep{Blake2019}. % [PDF: p. 114, Section 4.3] - low-speed polar sites, high-speed non-polar sites; frictions 1.96 and 0.622 Pa s at 55 C
+And the value of $\Phi$ on a given surface remains something to calibrate:
+the same closure with one $\lambda$ gives $\Phi = 34$ for water on the
+glass of the capillary-rise data and $290$ for DBP on PET.
+
+\subsection{The glycerol bound and the mixture series}
+
+\citet{OLoughlin2013} % [PDF: p. 261, Eqs. 6-9 and Table 2] - linear MKT modified Washburn, A = zeta rho g r^2/(8 sigma eta); upper bounds zeta_max 21.3, 2.45, 0.47 Pa s for 99.5, 85, 70 wt% glycerol
+measured capillary rise of glycerol and glycerol-water in borosilicate
+capillaries of radius 0.215 to \SI{0.465}{\milli\metre}.  For pure glycerol
+the Washburn equation with $\theta_e = 0$ fits ``almost perfectly'', and
+from the collapse of $h(t)$ across radii they bound the dynamic-angle
+effect of the linear molecular-kinetic law, $\zeta \le 21.3$, $2.45$,
+\SI{0.47}{\pascal\second} for 99.5, 85 and 70\,wt\,\% glycerol, i.e.
+$\zeta/\eta \le 19$ to $24$.  Our fits to the glycerol datasets of
+Heshmati and Piri (as sampled by Lunowa et al.) give $\zeta/\mu = 85$ to
+$90$.  The two experiments differ in glass, cleaning and time resolution,
+and our curves are model-generated surrogates, so the difference is
+between datasets, not something a model form can remove: the bound is on
+the whole dynamic-angle effect, whichever channel of
+Section~\ref{sec:three} carries it.
+
+The absence of the molecular-volume prefactor along the water-glycerol
+series on PET (first subsection) and its necessity on our three fluids on
+glass (without $v_m$ the two-parameter form of the closure fails the
+leave-one-fluid-out test by a factor 14, with it by 1.5) are compatible
+only if the Eyring flow volume of a hydrogen-bonded mixture is not its
+mole-average molecular volume.  A homologous series (alkanes) on one
+solid would test the prefactor cleanly; the mixture question is taken up
+in Section~\ref{sec:predictive-chain}.

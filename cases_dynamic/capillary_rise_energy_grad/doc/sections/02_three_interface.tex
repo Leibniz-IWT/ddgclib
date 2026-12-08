@@ -1,0 +1,256 @@
+\section{The three-interface model}
+\label{sec:three}
+
+This section describes the model on its own: what it assumes, every
+variable and where it comes from, how it follows from the Onsager
+principle, what it reduces to, how it could be made predictive, and how it
+is used in the code to move the mesh.
+
+\subsection{Setting}
+
+The energy \eqref{eq:Uh} fixes the force on the contact line but not the
+rate at which the line responds.  The single-friction model of the first
+deck (``model 4'' there, the linear friction or GNBC law) closes the rate
+with one coefficient $\zeta$ for the whole line.  Physically, the contact
+vertex is the place where three interfaces are made or destroyed at the
+same time.  When the vertex moves at speed $u_c$ along its direction of
+motion, the three areas change, per unit length of contact line, at the
+rates
+\begin{equation}
+\frac{\dot A_{\mathrm{SL}}}{\ell_c} = u_c ,\qquad
+\frac{\dot A_{\mathrm{SV}}}{\ell_c} = -u_c ,\qquad
+\frac{\dot A_{\mathrm{LV}}}{\ell_c} = \frac{1}{\ell_c}\frac{\partial\Alv}{\partial\dvec{x}_c}\cdot\dvec{d}_c\,u_c = c_c\,u_c ,
+\label{eq:rates}
+\end{equation}
+with $c_c = -\dvec{g}_c\cdot\dvec{d}_c/\ell_c$ the wall-parallel component
+of the unit liquid-gas tension (it equals $\cos\theta_{\mathrm{geom}}$, but
+it is computed from the vectors of the complex and never from an angle).
+The model gives each interface its own dissipation: creating or destroying
+unit area of interface $k$ at rate $J_k = \dot A_k/\ell_c$ costs a
+dissipation $\zeta_k J_k^2$ per unit length.
+
+\subsection{Variables and their origin}
+
+Table~\ref{tab:vars} lists every symbol of the model in three blocks: the
+energy side, which fixes the force, the dissipation side, which fixes the
+rate, and the molecular quantities of the free-energy closure.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{p{1.6cm}p{3.7cm}p{5.0cm}p{4.0cm}}
+\toprule
+symbol & meaning & physical or chemical origin & how it is obtained \\
+\midrule
+$\glv$ & liquid-vapour interfacial free energy per area [\si{\newton\per\metre}] & excess Gibbs energy of the liquid-vapour interface; depends on $T$ and composition & tensiometry; Butler equation with activity coefficients (NRTL, e-NRTL) \\
+$\gsv-\gsl$ & solid energy difference [\si{\newton\per\metre}] & adhesion of the liquid to the solid relative to the vapour; by Dupr\'e, $\Wa = \glv + \gsv - \gsl$ & Young's equation from a static angle; combining rules (Fowkes, Owens-Wendt) from the dispersive and polar components of solid and liquid \\
+$\Wa$ & work of adhesion [\si{\joule\per\metre\squared}] & reversible work to separate liquid from solid & $\glv(1+\cos\theta_e)$ \\
+$c_c$ & wall-parallel component of the unit liquid-vapour tension & geometry of the discrete surface at the line & $-\dvec{g}_c\cdot\dvec{d}_c/\ell_c$; in the force form $c = ((\gsv-\gsl)-f)/\glv$ \\
+$f$ & unbalanced Young force per unit length [\si{\newton\per\metre}] & the three tensions projected on the wall & \eqref{eq:fc_constrained} \\
+$u_c$ & contact-line speed [\si{\metre\per\second}] & & the unknown \\
+\midrule
+$\zeta_{\mathrm{SL}}$ & friction for making solid-liquid area [\si{\pascal\second}] & thermally activated displacement of liquid molecules onto the adsorption sites of the solid lattice (molecular-kinetic theory) & $\kB T/(\kappa^0\lambda^3)$ from fits of $\theta_d(u)$; the free-energy closure \eqref{eq:closure}; equilibrium contact-line fluctuations in MD \\
+$\zeta_{\mathrm{SV}}$ & friction for removing solid-vapour area [\si{\pascal\second}] & desorption or displacement of the vapour-side film (adsorbed vapour, precursor film) ahead of the line & not separable from $\zeta_{\mathrm{SL}}$ in one direction of motion; the advancing/receding asymmetry \\
+$\zeta_s$ & $\zeta_{\mathrm{SL}}+\zeta_{\mathrm{SV}}$ & the solid-side friction that one direction of motion sees & the ``$\zeta$'' of the single-friction law \\
+$\zeta_{\mathrm{LV}}$ & dissipation for making or destroying liquid-vapour area at the line [\si{\pascal\second}] & relaxation of the freshly formed interface (interface-formation picture of Shikhmurzaev) or the viscous flow in the liquid wedge next to the line & fit; or $3\mu\ln(L/\lambda_s)$ for the wedge law \\
+\midrule
+$\lambda$ & spacing of the adsorption sites [\si{\metre}] & solid lattice and the size of the liquid molecule & MD; MKT fits; our effective value \SI{0.317}{\nano\metre} on glass (with $c_{\mathrm{a}} = 1$, see Section~\ref{sec:predictive-chain}) \\
+$\Delta g_s$ & solid-liquid activation free energy per area [\si{\joule\per\metre\squared}] & barrier between sites; a fraction of $\Wa$ & $c_{\mathrm{a}}\Wa$ with $c_{\mathrm{a}} = 0.3$ to $0.5$ in two experiments and $\approx 1$ in the MD (Section~\ref{sec:predictive-chain}) \\
+$\mu$ & liquid viscosity [\si{\pascal\second}] & viscous part of the activation free energy (Eyring) & measured; Eyring with an excess Gibbs energy for mixtures \\
+$v_m$ & molecular volume [\si{\metre\cubed}] & $M/(\rho N_A)$ & density and molar mass \\
+$T$ & temperature & & \\
+\bottomrule
+\end{tabular}
+\caption{Variables of the three-interface model.  The first block is the
+energy (equilibrium) side, the second the dissipation (rate) side, the
+third the molecular quantities of the free-energy closure.}
+\label{tab:vars}
+\end{table}
+
+\subsection{Derivation from the Onsager principle}
+
+The Onsager variational principle (Rayleigh's dissipation function
+extended to irreversible thermodynamics) states that for a slow variable
+$q$ with free energy $U(q)$ and a dissipation function $\Phi_R(\dot q)$ that
+is quadratic in the rates, the dynamics minimises the Rayleighian
+$\mathcal{R} = \dot U + \Phi_R$:
+\begin{equation}
+\frac{\partial\mathcal{R}}{\partial\dot q} = 0
+\quad\Longleftrightarrow\quad
+\frac{\partial\Phi_R}{\partial\dot q} = -\frac{\partial U}{\partial q}.
+\label{eq:onsager}
+\end{equation}
+For the contact vertex the slow variable is its position along the wall,
+$\dot q = u_c$.  The energy rate is $\dot U = -f_c\,\ell_c\,u_c$ (the
+unbalanced Young force times the speed, times the length of line that the
+vertex carries).  The dissipation function is the sum over the three
+interfaces of the dissipation per unit length, integrated over $\ell_c$:
+\begin{equation}
+\Phi_R = \frac{\ell_c}{2}\sum_{k\in\{\mathrm{SL},\mathrm{SV},\mathrm{LV}\}} \zeta_k\,J_k^2
+ = \frac{\ell_c}{2}\Big(\zeta_{\mathrm{SL}} + \zeta_{\mathrm{SV}} + \zeta_{\mathrm{LV}}\,c_c^2\Big)\,u_c^2 ,
+\label{eq:rayleigh}
+\end{equation}
+using the rates \eqref{eq:rates}.  Condition \eqref{eq:onsager} gives the
+force law of the model:
+\begin{equation}
+\boxed{\;f_c = \big(\zeta_{\mathrm{SL}} + \zeta_{\mathrm{SV}} + \zeta_{\mathrm{LV}}\,c_c^2\big)\,u_c ,
+\qquad c_c = \frac{(\gsv-\gsl) - f_c}{\glv}\;}
+\label{eq:law}
+\end{equation}
+The same law can be read as a dynamic Young equation with rate-dependent
+interfacial energies, $\gamma_k^{\mathrm{dyn}} = \gamma_k + \zeta_k J_k$
+(a surface dilatational viscosity of each freshly made interface):
+inserting the three dynamic energies into \eqref{eq:Fc} and projecting on
+the wall gives \eqref{eq:law} again.  This is the structure of
+Shikhmurzaev's interface-formation model, which \citet{Blake2002} % [PDF: p. 199, Eq. 7] - dynamic Young equation sigma_1 cos theta_d = sigma_SG - sigma_2 with relaxing surface tensions
+use as their Eq.~(7); here the rate dependence is the simplest linear one
+and it is attached to the area rates of the complex.
+
+In Onsager's language the three fluxes $J_k$ are conjugate to the forces
+$X_k = -\partial U/\partial A_k$ (the negative interfacial energies), and
+the general linear law would be $J_k = \sum_j L_{kj}X_j$ with a symmetric
+mobility matrix.  Because the three area rates are kinematically tied to
+one degree of freedom (\eqref{eq:rates}: $J_{\mathrm{SL}}=u$,
+$J_{\mathrm{SV}}=-u$, $J_{\mathrm{LV}}=c\,u$), the matrix contracts to the
+scalar $\zeta_{\mathrm{SL}}+\zeta_{\mathrm{SV}}+\zeta_{\mathrm{LV}}c^2$;
+cross coefficients $L_{kj}$ would only appear if the line had more than one
+way to move (for instance with a slip zone on the wall as a second
+variable).  Two consequences: (i) $\zeta_{\mathrm{SL}}$ and
+$\zeta_{\mathrm{SV}}$ are not separately identifiable from one direction
+of motion; they separate between advancing and receding motion (the
+vapour-side film is created in one and destroyed in the other), which is
+the model's place for contact-angle hysteresis; (ii) the liquid-vapour
+channel brings in the only dependence on the local geometry, through
+$c_c^2$, and vanishes at $c=0$ (a line that moves without changing the
+liquid-vapour area).
+
+\paragraph{Beyond the quadratic dissipation.}  The molecular-kinetic
+theory replaces the linear response $u = f/\zeta$ by the rate-theory law
+\begin{equation}
+u = 2\kappa^0\lambda\,\sinh\!\Big(\frac{f\lambda^2}{2\kB T}\Big),
+\qquad \zeta_{\mathrm{SL}}\big|_{f\to0} = \frac{\kB T}{\kappa^0\lambda^3},
+\label{eq:mkt}
+\end{equation}
+the form of a chemical reaction rate far from equilibrium
+\citep{Blake2019}. % [PDF: p. 111, Eqs. 1-3] - sinh law and its linear limit with zeta = n k_B T/(kappa^0 lambda)
+Near equilibrium it is the Onsager law with the friction above; the
+model's $\zeta_s$ can therefore be taken either as a constant (linear law)
+or from \eqref{eq:mkt}.
+
+\subsection{Reductions and checks}
+
+\begin{itemize}
+\item $\zeta_{\mathrm{LV}} = 0$: equation \eqref{eq:law} is the linear
+friction law $f = \zeta_s u$ of the first deck, with
+$\zeta = \zeta_{\mathrm{SL}}+\zeta_{\mathrm{SV}}$.  The code checks this
+reduction to $10^{-15}$ (\texttt{tests/test\_meniscus\_solver.py}).
+\item $c\to\cos\theta$: with the Young identity $f = \glv(\cos\theta_e - \cos\theta_{\mathrm{geom}})$
+the law reads $\glv(\cos\theta_e-\cos\theta) = (\zeta_s + \zeta_{\mathrm{LV}}\cos^2\theta)\,u$:
+a friction that depends on the angle.  The viscous-wedge variant replaces
+$c^2$ by $c/\sqrt{1-c^2} = \cot\theta$ with $\zeta_{\mathrm{LV}} = 3\mu\ln(L/\lambda_s)$,
+which is the combined molecular plus hydrodynamic model of the literature in
+force form \citep{Ranabothu2005}. % [PDF: p. 214, Eq. 3] - combined molecular-hydrodynamic model: Cox-Voinov applied on top of the MKT angle
+\item Mesh independence is unaffected: the global balance
+\eqref{eq:balance} holds for any law $\Phi$, and the three-interface runs
+reproduce the single-friction mesh results (2D 4 to 32 segments within
+$6\times10^{-5}$).
+\item On the nine capillary-rise datasets the free two-channel fit puts no
+weight on $\zeta_{\mathrm{LV}}$ (largest fitted share 0.4\,\%): a rise
+curve constrains only the total dissipation, and those curves are
+model-generated surrogates that contain a linear law by construction
+(\texttt{ZETA\_SCALING.md}, Section 4.3).
+\end{itemize}
+
+\subsection{How the model can be made predictive}
+
+Each coefficient in \eqref{eq:law} is a property of one interface, which
+is what makes the form more than a fit:
+\begin{enumerate}
+\item \emph{Solid side.}  The free-energy closure of Blake and De Coninck
+expresses $\zeta_{\mathrm{SL}}$ through the viscosity (Eyring) and the
+solid-liquid activation free energy per site,
+\begin{equation}
+\zeta_{\mathrm{SL}} = \mu\,\frac{v_m}{\lambda^3}\,\exp\!\Big(\frac{\lambda^2\Delta g_s}{\kB T}\Big),
+\qquad \Delta g_s = c_{\mathrm{a}}\,\Wa ,
+\label{eq:closure}
+\end{equation}
+\citep{Blake2019} % [PDF: p. 112, Eqs. 4-6] - kappa0_w = kappa0_s h/(eta v_L), kappa0_s = (kT/h) exp(-dg_s/(n kT)); Section 4.3 p. 114: dg_s a little less than half W_a
+(Section~\ref{sec:lit} derives it from their equations), with
+$c_{\mathrm{a}} = 0.3$ to $0.5$ in the two experiments read here and
+about 1 in the molecular dynamics (Section~\ref{sec:predictive-chain}).
+$\Wa$ is a difference of interfacial free energies, so it can come from
+the same Gibbs-energy model that gives $\glv$; $\mu$ from Eyring's theory
+with an excess Gibbs energy of activation; $v_m$ from the density.  The
+empirical constants are then $\lambda$ (a solid property) and
+$c_{\mathrm{a}}$; the present code does not separate them (it uses
+$c_{\mathrm{a}} = 1$ with an effective $\lambda$).
+Section~\ref{sec:predictive-chain} follows this chain for mixtures.
+\item \emph{Fluctuations.}  By the fluctuation-dissipation theorem the
+same $\zeta$ damps the thermal fluctuations of the contact line at
+equilibrium; \citet{FernandezToledano2019} % [PDF: p. 325, Table 1] - zeta from contact-line fluctuations equals zeta from MKT fits of spreading drops within uncertainty
+obtain it from MD without moving the line at all.  This is the direct route
+to $\zeta_{\mathrm{SL}}$, $\zeta_{\mathrm{SV}}$ and $\lambda$ for a given
+solid, and the one by which hysteresis (the SL/SV split) could be measured.
+\item \emph{Liquid-vapour side.}  $\zeta_{\mathrm{LV}}$ is a property of
+the liquid-vapour interface being formed: a surface dilatational viscosity
+or an interface-formation time.  It is the least known coefficient and the
+one a rise curve cannot fix; a composition or temperature series of
+spreading-drop data at large angles (where $c^2$ varies) would.
+\end{enumerate}
+
+\subsection{How the model moves the mesh (algorithm)}
+
+Algorithm~\ref{alg:step} is the time step of the case-local solver
+(method \texttt{MeniscusRise.step} in \path{src/_meniscus_solver.py}),
+reduced to its essentials.  State: vertex positions $\dvec{x}$, column speed $U$;
+the column height is not a state, $h = \Vh(\dvec{x})/\Acs$.  Interior
+vertices relax over-damped with mobility $M$ (set from a requested
+relaxation time); contact vertices move with the contact-line law; the
+column obeys the reduced momentum balance with Poiseuille drag.
+
+\begin{algorithm}[h]
+\caption{One time step of the meniscus with the three-interface contact line}
+\label{alg:step}
+\begin{algorithmic}[1]
+\State $\dvec{g}_i \gets -\partial\Alv/\partial\dvec{x}_i$ for all vertices (DDG integrated mean-curvature vector; one-sided on the boundary)
+\State $\dvec{a}_i \gets \partial\Vh/\partial\dvec{x}_i$ for all vertices (graph volume gradient)
+\For{each contact vertex $c$}
+  \State $(\ell_c, \dvec{m}_c) \gets$ wetted-area gradient \eqref{eq:dAsl}; $\dvec{d}_c \gets \up$ (axial) or $\dvec{m}_c$ (normal)
+  \State $f_c^{\mathrm{Young}} \gets \big(\glv\dvec{g}_c + (\gsv-\gsl)\ell_c\dvec{m}_c\big)\cdot\dvec{d}_c / \ell_c$ \Comment{wall reaction dropped}
+  \State $a_c \gets \dvec{a}_c\cdot\dvec{d}_c$
+\EndFor
+\State $\Delta p_{\mathrm{YL}} \gets \glv\,\dfrac{\sum_{i\in I}\dvec{a}_i\cdot(-\dvec{g}_i)}{\sum_{i\in I}|\dvec{a}_i|^2}$ \Comment{least-squares Young-Laplace pressure of the interior}
+\State $\Delta p \gets \Delta p$ of the previous step (first step: $\Delta p_{\mathrm{YL}}$)
+\Repeat \Comment{Newton on the scalar coupling, 2 to 3 iterations}
+  \For{each contact vertex $c$}
+    \State $f_c \gets f_c^{\mathrm{Young}} + \Delta p\,a_c/\ell_c$ \Comment{constrained force \eqref{eq:fc_constrained}}
+    \State $c_c \gets \big((\gsv-\gsl) - f_c\big)/\glv$ \Comment{no angle}
+    \State $u_c \gets f_c / \big(\zeta_{\mathrm{SL}}+\zeta_{\mathrm{SV}}+\zeta_{\mathrm{LV}}c_c^2\big)$ \Comment{three-interface law \eqref{eq:law}}
+  \EndFor
+  \State $K_{\mathrm{cl}} \gets \sum_c a_c u_c / \big(M\sum_{i\in I}|\dvec{a}_i|^2\big)$;\quad $K \gets \sum_c \dvec{a}_c\cdot\up / \big(M\sum_{i\in I}|\dvec{a}_i|^2\big)$
+  \State $U^{n+1} \gets \dfrac{\rho h U^n + \Delta t\,(-\Delta p_{\mathrm{YL}} + K_{\mathrm{cl}} - \rho g h)}{\rho h + \Delta t\,(K + c_d + \rho\max(U^n,0))}$ \Comment{column momentum, implicit in drag $c_d$ and coupling}
+  \State $\Delta p \gets \Delta p_{\mathrm{YL}} + K\,U^{n+1} - K_{\mathrm{cl}}$ \Comment{multiplier enforcing $\dot\Vh = \Acs U$}
+\Until{$\Delta p$ converged}
+\State $\Delta t \gets \min\big(\Delta t_{\mathrm{relax}},\ \mathrm{CFL}_{\mathrm{cl}}\,h_{\mathrm{mesh}}/\max_c|u_c|,\ 0.5/\max_c \mathrm{rate}_c\big)$ \Comment{stability limits}
+\For{each interior vertex $i$}
+  \State $\dvec{x}_i \gets \dvec{x}_i + \Delta t\,\big[U^{n+1}\up + M\big(\glv\dvec{g}_i + \Delta p\,\dvec{a}_i\big)\big]$ \Comment{advected with the column, relaxed to \eqref{eq:YL}}
+\EndFor
+\For{each contact vertex $c$}
+  \State $\dvec{x}_c \gets \mathrm{project\_to\_wall}\big(\dvec{x}_c + \Delta t\,u_c\,\dvec{d}_c\big)$
+\EndFor
+\State $U \gets U^{n+1}$;\quad $h \gets \Vh(\dvec{x})/\Acs$
+\end{algorithmic}
+\end{algorithm}
+
+Three remarks on the algorithm.  (i) The multiplier $\Delta p$ appears in
+the contact-vertex force and the contact-line speeds appear in the
+multiplier (through $K_{\mathrm{cl}}$); the loop solves this scalar
+coupling, which is exact in one pass for the linear law and needs two or
+three passes for the non-linear ones (a lagged $\Delta p$ is unstable when
+the meniscus relaxation is slow).  (ii) The last stability limit uses the
+rate $\mathrm{rate}_c = \Phi'(f_c)\,\glv(1-c_c^2)/h_{\mathrm{mesh}}$ at
+which a displaced contact vertex relaxes; it binds only on coarse meshes.
+(iii) In the full Lagrangian multiphase driver the same force $f_c$ is
+evaluated on the free-surface chain of the finite-volume mesh and the
+contact vertex is moved kinematically by $u_c\Delta t$; the pressure in the
+constrained term is the discrete Young-Laplace pressure of the adjacent
+surface cell.
