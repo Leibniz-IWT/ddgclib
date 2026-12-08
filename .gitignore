@@ -5,6 +5,9 @@ surface_evolver
 shgo
 hyperct
 hyperct_examples
+benchmarks
+
+
 ## Manuscript and prelimary studies
 cases_mean_flow/equil_bubble/manuscript
 cases_mean_flow/equil_bubble/regolith
@@ -27,6 +30,7 @@ cases_mean_flow/equil_bubble/scratch_refute2.py
 *.json
 *.pkl
 *.pdf
+*.npz
 
 # Hidden and dev folders
 ddgclib/__pycache__
