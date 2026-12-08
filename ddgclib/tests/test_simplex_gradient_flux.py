@@ -56,7 +56,8 @@ class TestRegistry:
         assert (pressure_flux_methods["simplex_gradient"]
                 is pressure_force_simplex_gradient)
         assert set(viscous_flux_methods.available()) == {
-            "two_point", "simplex_gradient"}
+            "two_point", "simplex_gradient",
+            "two_point_voronoi"}            # test_voronoi_viscous_flux.py
 
     def test_axes(self):
         ax = AXES['viscous_flux']
@@ -283,8 +284,8 @@ class TestSolverMethods:
         dict(dim=1, viscous_flux='simplex_gradient'),
         dict(dim=1, pressure_flux='simplex_gradient'),
         dict(dim=2, phases='multi', viscous_flux='simplex_gradient'),
-        dict(dim=2, connectivity='periodic', periodic_axes=(0,),
-             viscous_flux='simplex_gradient'),
+        # viscous_flux='simplex_gradient' under 'periodic' is allowed since
+        # 2026-12-07 (test_periodic_simplex_gradient.py)
         dict(dim=2, connectivity='periodic', periodic_axes=(0,),
              pressure_flux='simplex_gradient'),
     ])

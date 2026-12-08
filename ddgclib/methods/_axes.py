@@ -98,7 +98,7 @@ def _opt(key, summary, status, where, evidence='', dims=(1, 2, 3), phases='both'
 
 AXIS_GROUPS = (
     'problem', 'time', 'connectivity', 'thermodynamics', 'forces',
-    'dual geometry', 'execution',
+    'particles', 'dual geometry', 'execution',
 )
 
 _LANE = 'docs_temp/debug_session/'
@@ -327,6 +327,49 @@ _AXES: list[MethodAxis] = [
                  'by default (Eulerian), else forward Euler', 'experimental',
                  'ddgclib/dynamic_integrators/_integrators_dynamic.py:euler_adaptive',
                  'audit §1.3: no sound-speed term in the CFL; not used by any case'),
+        ),
+    ),
+    MethodAxis(
+        name='viscous_dt_factor',
+        title='Time step from the current viscous stencil', group='time',
+        default=None, kind='float', applies_to='single',
+        control='SolverMethods.integrate(dt=, t_end=, mu=) passes dt_fn = '
+                'partial(operators.time_step.simplex_viscous_dt, c_visc=c) '
+                'and t_end to symplectic_euler',
+        notes='Added 2026-12-07 (shear flows of cases_dynamic/'
+              'shear_verification). The stiffness K of the simplex-gradient '
+              'viscous flux (F = -K u) follows the connectivity while the '
+              'vertex masses stay those of the set-up cells, so on a mesh '
+              'that is rebuilt every step a step fixed from the set-up mesh '
+              'drifts out of the explicit stability range.',
+        options=(
+            _opt(None, 'Fixed step: the dt given to integrate on every step, '
+                 'n_steps steps', 'validated',
+                 'ddgclib/dynamic_integrators/_integrators_dynamic.py:'
+                 'symplectic_euler',
+                 'every pinned case', phases='single'),
+            _opt('c>0', 'After the retopology of every step take min(dt, '
+                 'c min_i m_i / K_ii, t_end - t), K_ii = mu sum_T |T| '
+                 '|grad(phi_i)|^2 the stiffness diagonal of the simplex-'
+                 'gradient flux on the current simplices; the run ends at '
+                 't_end. Stable for c <= 1 with non-negative edge weights '
+                 '(Gershgorin), unstable for c > 2. Needs viscous_flux='
+                 "'simplex_gradient' and integrator='symplectic_euler'. "
+                 "With viscous_flux='two_point_voronoi' (2026-12-07) K_ii = "
+                 'mu sum_j |w_ij| with the Voronoi weights, so c <= 1 is '
+                 'sufficient for any signs',
+                 'opt-in',
+                 'ddgclib/operators/time_step.py:simplex_viscous_dt',
+                 'test_viscous_time_step.py: the bound equals c min m_i / '
+                 'K_ii with K_ii read from the force; a random field decays '
+                 'at c = 1 and grows by more than 1e3 in 30 steps at c = 2.5. '
+                 'Prototype (manuscripts/single_phase/02_candidate_cases, '
+                 'appendix B.2): with the fixed step 0.1 h^2 / nu the moving '
+                 'shear wave at H/32 reached max dt K_ii / m_i = 1.49 after '
+                 'reconnection (1.2 at set-up) and became noisy; 0.05 h^2 / '
+                 'nu (<= 0.75) did not. Presets shear_wave_2D, '
+                 'couette_startup_2D and stokes_second_2D use c = 0.5',
+                 dims=(2, 3), phases='single'),
         ),
     ),
     # ------------------------------------------------------------------
@@ -657,6 +700,19 @@ _AXES: list[MethodAxis] = [
                  '0.90868 (quarter means +0.26 to +2.8): the rejection '
                  'does not depend on the initial shape either',
                  dims=(2, 3)),
+            _opt('volume', 'SINGLE-PHASE, masses kept: the volume the EOS '
+                 'reads is carried through the rebuild. Each vertex keeps an '
+                 'offset delta_i = V_eos_i - V_i, updated at a rebuild by '
+                 'V_i^old(x) - V_i^new(x) (same positions), so density, '
+                 'pressure and stored energy do not jump; between rebuilds '
+                 'V_eos changes with the dual volume. Excludes '
+                 'redistribute_mass', 'experimental',
+                 'ddgclib/operators/mass_redistribution.py:'
+                 'carry_dual_volume_offsets via _retopologize(retopo_remap='
+                 '"volume") (Delaunay and periodic paths)',
+                 '2026-12-08, cases_dynamic/reconnection_conservation '
+                 '(README); test_reconnection_remap.py',
+                 dims=(2, 3), phases='single'),
         ),
     ),
     MethodAxis(
@@ -1482,7 +1538,14 @@ _AXES: list[MethodAxis] = [
                  'the first call only the pressure flux does -0.278 E0 of '
                  'work and the EOS stores +0.098 (2D 3/3; 3D 2/2: -0.802 / '
                  '+0.270): the lead for the droplet over-decay that '
-                 'remains at any cadence above 1', phases='multi'),
+                 'remains at any cadence above 1. laneF 2026-12-07: the '
+                 'exact gradient of these sub-volumes is the option '
+                 'pressure_force=energy_gradient; it closes that budget '
+                 '(2e-05 E0) and the over-decay stays (2D late error -0.094 '
+                 '-> -0.081), so the mismatch is not its carrier; the '
+                 'fractions are counts on the connectivity, so the split '
+                 'is smooth over two cell widths where the centred force '
+                 'is sharp', phases='multi'),
             _opt('exact', '2D: clip the barycentric dual polygon by the interface '
                  'polyline (NOT rescaled to v.dual_vol); 3D: PCA tangent plane '
                  'clip of the dual polyhedron, rescaled to v.dual_vol',
@@ -1825,7 +1888,7 @@ _AXES: list[MethodAxis] = [
         control='pressure_flux= on dudt_i / stress_force (dudt partial); '
                 'registry operators.stress.pressure_flux_methods',
         notes='Added 2026-09-26 (capillary_rise_energy_grad). The multiphase '
-              'force still hard-codes the centred flux.',
+              'force has its own axis, pressure_force (laneF, 2026-12).',
         options=(
             _opt('centred', 'Face-average -1/2 (p_i + p_j) A_ij: exact volume '
                  'gradient at uniform p (linear precision), no dissipation; '
@@ -1897,6 +1960,99 @@ _AXES: list[MethodAxis] = [
         ),
     ),
     MethodAxis(
+        name='pressure_force', title='Pressure part of the multiphase force',
+        group='forces', default='centred', applies_to='multi',
+        control='pressure_force= on multiphase_dudt_i / '
+                'multiphase_stress_force (bound by SolverMethods.dudt_fn '
+                'when not the default)',
+        notes='laneF 2026-12-07 (' + _LANE + 'laneF-energy-gradient-pressure.md). The '
+              'stored compression energy of a multiphase state is E_c = sum_jk '
+              'm_jk e_k(rho_jk), rho_jk = m_jk / (c_k V_jk), de_k / drho = p_k / '
+              'rho^2; its exact gradient is -sum_jk p_jk dV_jk / dx_i. Under '
+              'split_method=neighbour_count V_jk = f_jk V_j with fractions '
+              'that are counts on the connectivity (no dependence on the '
+              'positions) and V_j the barycentric dual volume, so the '
+              'gradient is sum_T P_T grad_i |T|. SolverMethods refuses '
+              'energy_gradient with another split, under '
+              'connectivity=periodic, in 1D and on a single-phase '
+              'configuration. The single-phase counterpart of this axis is '
+              'pressure_flux.',
+        options=(
+            _opt('centred', 'Face-average flux -1/2 (p_ik + p_jk) A_ij^(k) of '
+                 'every per-phase sub-face (edge_phase_area_fractions; the '
+                 'multiphase counterpart of pressure_flux=centred). With '
+                 'uniform phase pressures it acts on interface vertices '
+                 'only, as the pressure jump on the cut of the dual cell',
+                 'validated',
+                 'ddgclib/operators/multiphase_stress.py:'
+                 'multiphase_stress_force',
+                 'every multiphase pin. NOT the gradient of the compression '
+                 'energy the EOS stores (laneP section 6, laneF 2026-12-07): '
+                 'with uniform phase pressures it is 1.98 to 2.00 times that '
+                 'gradient on a 2D interface vertex (3D 2/2: 1.35 to 2.44) and '
+                 'zero on the first bulk row where the gradient is 0.27 to '
+                 '0.32 of the interface force; over a droplet run with the '
+                 'projection at the first call only its work is -0.264 E0 '
+                 'against +0.093 stored (2D 3/3, connectivity kept; 3D 2/2: '
+                 '-0.802 / +0.270). It is the sharp pressure jump on the '
+                 'interface row, which the surface tension balances there: '
+                 'the reference force of force_balance is a residual under '
+                 'it (sum of magnitudes 0.083 of the Laplace force in 2D '
+                 '3/3, 0.271 in 3D 2/2). Kept as the default by laneF', phases='multi'),
+            _opt('energy_gradient', 'Minus the gradient of the compression '
+                 'energy the per-phase EOS stores: F_i = sum_jk p_jk dV_jk / '
+                 'dx_i = sum_{T contains i} P_T grad_i |T|, P_T the mean over '
+                 'the vertices of T of the sub-volume weighted cell pressure '
+                 '(split_method=neighbour_count only). No dual face is read; '
+                 'the forces of every simplex sum to zero; a phase pressure '
+                 'jump acts on the interface vertices AND on the first bulk '
+                 'row on either side; flat simplices are left out. Needs '
+                 'HC._simplices', 'measured-worse',
+                 'ddgclib/operators/multiphase_stress.py:'
+                 'pressure_force_energy_gradient',
+                 'laneF 2026-12-07 (' + _LANE + 'laneF-energy-gradient-pressure.md). '
+                 'EXACT: force against the central difference of sum p V 4e-13 '
+                 'of the largest force in 2D and 3D, against that of the Tait '
+                 'energy 4e-07 / 7e-07; all forces sum to zero (1e-12); equal '
+                 'to the centred flux and to -grad(p) V_i for uniform and '
+                 'linear pressure away from the wall '
+                 '(ddgclib/tests/test_pressure_energy_gradient.py). BUDGET '
+                 '(oscillating droplet, force balance, projection at the '
+                 'first call only, diagnose_lane_p_budget.py): pressure work '
+                 '+ stored energy -2.15e-05 E0 in 2D 3/3 (centred -0.171; '
+                 '-1.07e-05 at half the time step) and -1.54e-04 in 3D 2/2 '
+                 '(centred -0.531). ACCURACY, l2 / l2 two-fluid, centred -> '
+                 'this option (arms fb_p2[_eg], fb_p1000[_eg] of '
+                 'diagnose_lane_d_arms.py): 2D 3/3 cadence 2 0.05418 / '
+                 '0.06441 -> 0.0462346719545105 / 0.05652153506398356, first '
+                 'call only 0.04919 / 0.05883 -> 0.038134618300497275 / '
+                 '0.04755633954962081; 2D 4/4 0.06172 / 0.07164 -> 0.05529 / '
+                 '0.06524 and 0.05929 / 0.06879 -> 0.05025 / 0.05958 (late '
+                 'error -0.094 -> -0.081 and -0.108 -> -0.097 at cadence 2: '
+                 'the over-decay stays); 3D 2/2 cadence 2 0.11753 / 0.13870 '
+                 '-> 0.1325080837693598 / 0.16117049773867076, first call '
+                 'only 0.11811 / 0.13890 -> 0.18645 / 0.21389; 3D 3/3 '
+                 'cadence 2 0.03947 / 0.04743 -> 0.058920454952627134 / '
+                 '0.0725867819949445. Gate: fails check (ii) against fb_p2 '
+                 'in 2D (tail deviation -0.116 against -0.093) and in 3D '
+                 '(-0.177 against -0.084). WHY: the split spreads an '
+                 'interface cell over both phases, so half the pressure jump '
+                 'acts on the interface row and a quarter on each '
+                 'neighbouring bulk row, while the surface tension acts on '
+                 'the interface row: the reference force of force_balance '
+                 'is 0.998 (2D) / 0.902 (3D) of the Laplace force in sum of '
+                 'magnitudes (centred 0.083 / 0.271), and without the '
+                 'balance the unperturbed droplet has KE max 0.208 E0 in 2D '
+                 'and 1.99 in 3D (centred 0.015 / 0.85). cube_to_droplet '
+                 'jump error: 2D +13.56 % (centred +6.99 %), 3D +59.46 % '
+                 '(+9.86 %). 3D: a coplanar tetrahedron is a kink of the '
+                 'stored energy (140 of 2540 at 2/2); the force takes the '
+                 'side of its round-off determinant; leaving flat simplices '
+                 'out opens the budget by 0.105 E0 (tried, removed). Not '
+                 'adopted anywhere', dims=(2, 3), phases='multi'),
+        ),
+    ),
+    MethodAxis(
         name='viscous_flux', title='Viscous flux across the dual faces',
         group='forces', default='two_point', applies_to='single',
         control='viscous_flux= on dudt_i / stress_force (dudt partial); '
@@ -1954,7 +2110,49 @@ _AXES: list[MethodAxis] = [
                  'steps; a hull vertex is coupled to whatever the convex-hull '
                  'fill connects it to, so integrated vertices must not be on '
                  'the hull (PeriodicInletBufferedBC); explicit stability as '
-                 'for two_point; not run with an EOS or multiphase',
+                 'for two_point; not run with an EOS or multiphase. '
+                 "2026-12-07: allowed under connectivity='periodic': the seam "
+                 'simplices are read with minimum-image edge vectors '
+                 '(stress._simplex_fan); on a jittered x-periodic channel the '
+                 'force of every cell equals that of the same cell in the '
+                 'triangulation unrolled onto three boxes to 1e-13 and a '
+                 'linear field gives zero to 1e-14 (test_periodic_simplex_'
+                 'gradient.py). Before, a seam cell of a linear field carried '
+                 '0.048 (mu |grad u| h about 0.08) and the benchmarks/dynamic '
+                 'shear wave decayed 1.54 to 1.60 times too fast. Shear-flow '
+                 'cases: cases_dynamic/shear_verification (step bound: axis '
+                 'viscous_dt_factor)',
+                 dims=(2, 3), phases='single'),
+            _opt('two_point_voronoi', 'Two-point formula on the circumcentric '
+                 '(Voronoi) faces: (mu / |d_ij|) (u_j - u_i) |S^V_ij|, the '
+                 'signed face summed over the simplices around the edge from '
+                 'their circumcentres; pressure and parcel volumes stay '
+                 'barycentric. Linearly precise on any simplicial mesh, equal '
+                 'to simplex_gradient in 2D, the circumcentric diagonal Hodge '
+                 'star (not P1) in 3D. A negative weight on an interior edge '
+                 '(not Delaunay) is kept and warned once per connectivity; a '
+                 'hull edge gets the part of its Voronoi face inside the mesh. '
+                 'Needs HC._simplices', 'opt-in',
+                 'ddgclib/operators/stress.py:viscous_force_two_point_voronoi',
+                 '2026-12-07 (test_voronoi_viscous_flux.py): 3D weights equal '
+                 'the scipy Voronoi ridge areas to 1e-9; linear field 1e-13 at '
+                 'every interior vertex (also at the flat tetrahedra of the '
+                 'builder cylinder, where the signed pieces vanish); 2D equals '
+                 'the cotangent force to round-off. Integrated benchmark '
+                 '(benchmarks/results/integrated/force_operators_dim{2,3}_'
+                 '2026-12-07_voronoi.json, fig/integrated_voronoi_viscous.png): '
+                 '3D linear field at most 3e-15 of the gross flux at the '
+                 'interior cells of symmetric, jittered, solver-retopology and '
+                 'advected meshes (3 levels), also at the 12 cells at zero-'
+                 'volume tetrahedra where simplex_gradient is 6e-2 off; '
+                 'quadratic field against the Voronoi cell exact on the '
+                 'symmetric mesh, median 2e-2 jittered. Solution level '
+                 '(cases_dynamic/viscous_decay_3D, 25 % jittered Delaunay mesh '
+                 'at rest): nodal L2 error second order (1.94; simplex_gradient '
+                 '2.2, two_point 0.46), 5.0e-4 at h = 1/20 (3.2e-4, 3.9e-3); '
+                 'critical explicit step 0.094 to 0.20 h^2 / nu against 0.0094 '
+                 'to 0.092 for simplex_gradient; 1.4 times its cost per force '
+                 'evaluation. Not run on a moving mesh or periodic',
                  dims=(2, 3), phases='single'),
         ),
     ),
@@ -2294,6 +2492,226 @@ _AXES: list[MethodAxis] = [
         ),
     ),
     # ------------------------------------------------------------------
+    # unresolved particles (ddgclib.dem.FluidParticleCoupler)
+    # ------------------------------------------------------------------
+    MethodAxis(
+        name='particle_coupling', title='Fluid-particle momentum exchange',
+        group='particles', default='one_way', applies_to='single',
+        control='coupler= on SolverMethods.dudt_fn: two_way adds '
+                'v.dem_feedback_force / v.m (the drag reaction written by '
+                'FluidParticleCoupler.particle_to_fluid) to the fluid '
+                'acceleration',
+        notes='Added 2026-12-07 (single-phase solid + fluid manuscript, '
+              'defect 2 of manuscripts/single_phase/06_gaps_and_plan/'
+              'PLAN.md). The coupler writes the reaction -w_i D_p of the '
+              'drag of particle p onto the vertices of the stencil its '
+              'fluid velocity was interpolated from (inverse distance, '
+              'sum w_i = 1), reset on every vertex each step. Order of the '
+              'joint step: fluid_to_particle, particle_to_fluid, fluid '
+              'step, dem_step(method="symplectic_euler"), all forces from '
+              'the state at time n (ddgclib/dem/_coupling.py module '
+              'docstring). Reaction on a frozen wall vertex goes to the '
+              'wall. The pressure force of particle_pressure_force has no '
+              'reaction (the point-particle fluid fills the particle '
+              'volume). No particle-particle interaction through the fluid '
+              'beyond the mesh flow (no lubrication, no near-field '
+              'correction): the four-way extensions are not implemented.',
+        options=(
+            _opt('one_way', 'The fluid does not feel the particles: the '
+                 'reaction is written but not read', 'experimental',
+                 'ddgclib/methods/_config.py:SolverMethods.dudt_fn',
+                 'the coupler behaviour before 2026-12-07 (then the '
+                 'reaction also accumulated over the steps). No shipped '
+                 'case uses the coupler one-way; drag and interpolation '
+                 'unit tests in test_dem_coupling.py',
+                 phases='single'),
+            _opt('two_way', 'a_i = F_stress_i / m_i + g + v.dem_feedback_force '
+                 '/ m_i: the drag exchange conserves fluid + particle '
+                 'momentum to round-off', 'opt-in',
+                 'ddgclib/methods/_config.py:SolverMethods.dudt_fn',
+                 '2026-12-07. test_dem_coupling.py::TestTwoWayMomentum: '
+                 'sum m_i u_i + sum m_p v_p constant to 1e-15 relative over '
+                 '20 joint steps (2D box, EOS, no frozen vertex, both drag '
+                 'updates); the reaction is reset each step. Case '
+                 'cases_dynamic/settling_sphere (preset settling_sphere_3D)',
+                 dims=(2, 3), phases='single'),
+        ),
+    ),
+    MethodAxis(
+        name='particle_drag_update', title='Drag update over one step',
+        group='particles', default='explicit', applies_to='single',
+        control='SolverMethods.particle_coupler -> FluidParticleCoupler('
+                'drag_update=)',
+        notes='Added 2026-12-07 (defect 4 of the PLAN). tau_p = m_p / c, '
+              'c = 3 pi mu d (Stokes; times the Schiller-Naumann '
+              'correction frozen over the step). For an unresolved '
+              'particle tau_p / dt ~ 2 (rho_p / rho) (a / h)^2 is far below '
+              'one, so the explicit update is unusable there.',
+        options=(
+            _opt('explicit', 'D = c (u_f - v) at time n, held over the step: '
+                 'first order, stable only for dt < 2 tau_p (diverges as '
+                 '|1 - dt / tau_p|^n)', 'experimental',
+                 'ddgclib/dem/_coupling.py:FluidParticleCoupler.fluid_to_particle',
+                 'test_dem_coupling.py::TestExponentialDrag (diverges at '
+                 'dt = 10 tau_p); 12 % transient error at dt = tau_p / 2 '
+                 '(manuscripts/single_phase/02_candidate_cases/REPORT.md '
+                 'section 5)'),
+            _opt('exponential', 'Closed form of m dv/dt = c (u_f - v) + F_o '
+                 'with u_f and F_o = m g + F_p frozen over the step: v\' = '
+                 'v_inf + (v - v_inf) exp(-dt / tau_p), v_inf = u_f + F_o / c; '
+                 'the mean drag D = m (v\' - v) / dt - F_o goes to the '
+                 'particle and -D to the fluid (pair momentum exact). Exact '
+                 'relaxation toward a frozen fluid velocity for any dt; '
+                 'contact forces are not part of F_o', 'opt-in',
+                 'ddgclib/dem/_coupling.py:FluidParticleCoupler.fluid_to_particle',
+                 '2026-12-07. test_dem_coupling.py::TestExponentialDrag: '
+                 'single particle in a uniform stream at dt = 0.1, 1, 10 '
+                 'tau_p equals u + (v0 - u) exp(-t / tau_p) to 1e-15; '
+                 'TestTwoWayMomentum. Prototype: manuscripts/single_phase/'
+                 '04_fluid_particle_system/src/coupled.py',
+                 dims=(2, 3), phases='single'),
+        ),
+    ),
+    MethodAxis(
+        name='particle_pressure_force',
+        title='Undisturbed pressure-gradient (buoyancy) force on a particle',
+        group='particles', default=None, applies_to='single',
+        control='SolverMethods.particle_coupler -> FluidParticleCoupler('
+                'pressure_force=, body_force=)',
+        notes='Added 2026-12-07 (defect 3 of the PLAN). body_force is the '
+              'body force the fluid force carries (the body_force= of '
+              'dudt_fn; SolverMethods.dudt_fn(coupler=) refuses a '
+              'mismatch). The added-mass and Basset forces and the viscous '
+              'part of the undisturbed stress are not modelled. The '
+              'gradient includes the particle\'s own disturbance pressure '
+              '(a self-force of relative size about (a / h)^dim-1).',
+        options=(
+            _opt(None, 'No pressure force: the particle feels m g only, so a '
+                 'particle of fluid density sinks at g and the Stokes '
+                 'settling velocity is rho_p / (rho_p - rho_f) too large',
+                 'experimental',
+                 'ddgclib/dem/_coupling.py:FluidParticleCoupler.fluid_to_particle',
+                 'the coupler behaviour before 2026-12-07 (terminal velocity '
+                 '1.67 x Stokes for glass in water, manuscripts/single_phase/'
+                 '02_candidate_cases/REPORT.md section 5)'),
+            _opt('pressure_gradient', 'F_p = -V_p (grad p + rho_f (g - g_f)): '
+                 'grad p the least-squares gradient of the nodal pressure '
+                 'over the drag stencil (exact for a linear field), g the '
+                 'particle gravity, g_f the fluid body force. Fluid with '
+                 'gravity: buoyancy of the hydrostatic pressure; fluid with '
+                 'the reduced pressure (g_f = 0): -rho_f V_p g added here. '
+                 'No reaction on the fluid', 'opt-in',
+                 'ddgclib/dem/_coupling.py:pressure_gradient_at_particle',
+                 '2026-12-07. test_dem_coupling.py::TestPressureForce: '
+                 'F_p equals the exact surface integral -oint p n dS of a '
+                 'linear pressure (1e-12); a particle of fluid density stays '
+                 'at rest (|v| < 1e-12 g t) in a hydrostatic fluid and in a '
+                 'reduced-pressure fluid, 2D and 3D. Case '
+                 'cases_dynamic/settling_sphere',
+                 dims=(2, 3), phases='single'),
+        ),
+    ),
+    MethodAxis(
+        name='particle_transfer',
+        title='Weights that carry the fluid velocity to a particle and the '
+              'drag reaction back',
+        group='particles', default='idw', applies_to='single',
+        control='SolverMethods.particle_coupler(kernel_radius=) -> '
+                'FluidParticleCoupler(transfer=, kernel_radius=)',
+        notes='Added 2026-12-07. The same weights w_pi interpolate u_f = '
+              'sum_i w_pi u_i and spread the reaction -w_pi D_p, so the '
+              'exchange conserves momentum to round-off and its power '
+              '-D . (u_f - v) only dissipates. A point force on the mesh '
+              'drives a flow that the particle samples again (self-induced '
+              'velocity); its size is set by the width of the weights: '
+              'about one mesh edge for idw, the kernel radius for kernel.',
+        options=(
+            _opt('idw', 'Inverse distance 1 / |x_i - x_p| over the n_nearest '
+                 '(default 6) vertices, sum 1. Width about one mesh edge and '
+                 'not smooth in x_p: the self-induced velocity is about '
+                 '+0.95 d / h and depends on where the particle sits in its '
+                 'stencil', 'experimental',
+                 'ddgclib/dem/_coupling.py:_idw_stencil',
+                 'the coupler behaviour before 2026-12-07. Settling sphere, '
+                 'refinements 2 to 4, four places in the stencil: v_p / v_St '
+                 '- 1 = A d / h + B d / L with A = 1.51 on a vertex and 0.95 '
+                 'to 0.98 elsewhere, B = -1.84 to -1.98 against the continuum '
+                 'wall term -1.962 (cases_dynamic/settling_sphere/results/'
+                 'scaling_study.json, README section 1)'),
+            _opt('kernel', 'Wendland C2 kernel W(|x_i - x_p| / R) of support '
+                 'radius R (kernel_radius, a length independent of the mesh), '
+                 'normalized with the dual volumes: w_i = W_i V_i / sum_j W_j '
+                 'V_j. Partition of unity; for a linear field the error is the '
+                 'discrete first moment of the weights (zero on a symmetric '
+                 'stencil)', 'opt-in',
+                 'ddgclib/dem/_coupling.py:kernel_stencil',
+                 '2026-12-07. test_dem_coupling.py::TestKernelTransfer: sum w '
+                 '= 1 to 1e-15, linear field exact on the symmetric stencil, '
+                 'first moment 3.6e-4 R at R / h = 2.8 (2D) falling about 100 '
+                 'times per halving of h; TestTwoWayMomentum with the kernel. '
+                 'Settling sphere: the self-induced velocity becomes a / '
+                 'a_eff plus a mesh residual, spread over three places in the '
+                 'stencil 0.27 % (idw 2.2 %) at refinement 3, R = 2 h. Presets '
+                 'settling_sphere_3D_kernel, falling_cloud_3D',
+                 dims=(2, 3), phases='single'),
+        ),
+    ),
+    MethodAxis(
+        name='particle_self_correction',
+        title='Removal of the particle\'s own disturbance from the fluid '
+              'velocity it sees',
+        group='particles', default=None, applies_to='single',
+        control='SolverMethods.particle_coupler -> FluidParticleCoupler('
+                'self_correction=)',
+        notes='Added 2026-12-07. Derived, not calibrated: a force F spread '
+              'with the normalized kernel W^ drives in unbounded Stokes flow '
+              'a flow whose kernel average is M F, M = <1/r> / (6 pi mu), '
+              '<1/r> = int int W^(x) W^(y) / |x - y| (the Oseen tensor '
+              'averaged over directions is I / (6 pi mu r)); for Wendland C2 '
+              '<1/r> = (1536 / 715) / R. The particle sees u_f* = u_f + M D; '
+              'with D = c (u_f* - v) this is the drag coefficient c / (1 - '
+              'c M) against the plain u_f, in both drag updates. The flow '
+              'of the walls and of other particles is kept. Same-weight '
+              'exchange unchanged (momentum to round-off, exchange power '
+              '-c\' |u_f - v|^2).',
+        options=(
+            _opt(None, 'The particle sees the interpolated velocity, its own '
+                 'disturbance included', 'experimental',
+                 'ddgclib/dem/_coupling.py:FluidParticleCoupler.fluid_to_particle',
+                 'the coupler behaviour before 2026-12-07'),
+            _opt('regularized_stokeslet', 'u_f* = u_f + M D with the '
+                 'unbounded self-mobility M of the kernel (3D, '
+                 'particle_transfer=kernel); needs c M = a / a_eff < 1, '
+                 'a_eff = 0.4655 R. Steady Stokes: over-corrects when the '
+                 'kernel Reynolds number is not small or right after a '
+                 'release', 'opt-in',
+                 'ddgclib/dem/_coupling.py:kernel_self_mobility',
+                 '2026-12-07. test_dem_coupling.py::TestKernelTransfer (<1/r> '
+                 'by quadrature to 1e-9; terminal velocity (1 - c M) W / c '
+                 'to 1e-12). Settling sphere (Re_R 3e-6), refinements 2 to 4, '
+                 'R = 1.25 to 3.75 mm: within 1 % of the wall-corrected Stokes '
+                 'velocity everywhere, 0.08 to 0.26 % at R >= 2 h '
+                 '(refinements 3, 4); uncorrected 1.6 to 5.2 % (cases_dynamic/'
+                 'settling_sphere/README.md section 2). Robinson et al. 2014 '
+                 'water, Re_R = 12: -5.8 % (over-corrected)',
+                 dims=(3,), phases='single'),
+            _opt('regularized_oseenlet', 'As regularized_stokeslet with M '
+                 'times the steady Oseen factor of the kernel at Re_R = '
+                 'rho_f |F_o| R / (mu c) (slip of the drag-dominated '
+                 'particle): 1 at Re_R -> 0, 0.85 at 1, 0.30 at 12.4; for '
+                 'particles that outrun their disturbance', 'experimental',
+                 'ddgclib/dem/_coupling.py:kernel_oseen_factor',
+                 '2026-12-07. test_dem_coupling.py::TestKernelTransfer (factor '
+                 'against adaptive quadrature at Re_R 12.4 to 2e-3). Robinson '
+                 'et al. 2014 single particle in water at their h / d = 6, '
+                 'kernel 12 d: +0.35 % +- 0.35 % against Stokes\' law (theirs '
+                 '+0.2 % +- 0.8 %; uncorrected +3.0 %), -0.10 % +- 0.24 % at '
+                 'h / d = 3; steady, so -2.2 % at '
+                 '10 t_d (cases_dynamic/settling_sphere/robinson2014_sps.py)',
+                 dims=(3,), phases='single'),
+        ),
+    ),
+    # ------------------------------------------------------------------
     # dual geometry: resolved from the mesh, reported only
     # ------------------------------------------------------------------
     MethodAxis(
@@ -2521,7 +2939,16 @@ _AXES: list[MethodAxis] = [
                  'confirmed to the bit, 0.18994813269364044 / '
                  '0.2153162498368412 against 0.10102577175913009 / '
                  '0.1500827821684199; the fan cache stays the droplet '
-                 'default', dims=(3,)),
+                 "default. 2026-12-08, connectivity='periodic': the cache "
+                 'measures the seam tetrahedra with minimum-image edge '
+                 'vectors (geometry.periodic.periodic_simplex_dual_face_areas'
+                 '; before, they were measured stretched across the box) and '
+                 "viscous_flux='two_point' reads the minimum-image d_ij with "
+                 'it (stress_force); jittered and regular x-periodic box: '
+                 'every free cell closes and is linearly precise to 1e-15, '
+                 'faces equal those of the triangulation unrolled onto three '
+                 'boxes to 1e-15 (test_periodic_voronoi_viscous_flux.py). The '
+                 'other sources keep the raw seam geometry', dims=(3,)),
             _opt('p_ij', '3D: no cache; every edge built on demand from the '
                  'tetrahedra around it (stress._dual_area_vector_3d_simplex: '
                  'the DEC p_ij polygon with ring order and face vertices read '

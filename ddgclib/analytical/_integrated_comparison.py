@@ -177,6 +177,170 @@ def _dual_cell_pressure_integral_2d_simple(
     return result
 
 
+def _subtriangle_quadrature(HC, dim: int, n_gauss: int):
+    """Quadrature on the six barycentric sub-triangles of every simplex
+    of ``HC._simplices`` (2D), the seam simplices of a periodic complex
+    unwrapped about their first vertex by the minimum-image rule.
+
+    Returns ``(verts, T, parts)``: ``T[t]`` the indices in *verts* of
+    simplex ``t`` and *parts* six tuples ``(k, X, lam, w)``, one per
+    sub-triangle ``(x_k, m_ko, g_T)`` (vertex ``k`` of ``T``, the
+    midpoint of an edge at it, the barycentre): points ``X`` of shape
+    ``(q, nT, 2)``, their barycentric coordinates ``lam`` in ``T``
+    (``(q, nT, 3)``) and weights ``w`` (``(q, nT)``, the sub-triangle
+    area ``|T| / 6`` included).  Rule ``_triangle_quadrature_points(
+    n_gauss)``, degree 5 for ``n_gauss >= 5``.
+    """
+    from ddgclib.analytical._divergence_theorem import (
+        _triangle_quadrature_points,
+    )
+
+    if dim != 2:
+        raise NotImplementedError("the simplex cell quadrature is 2D only")
+    simplices = getattr(HC, '_simplices', None)
+    if simplices is None:
+        raise ValueError("the simplex cell quadrature needs HC._simplices")
+    verts = list({id(w): w for s in simplices for w in s}.values())
+    index = {id(w): k for k, w in enumerate(verts)}
+    T = np.array([[index[id(w)] for w in s] for s in simplices])
+    P = np.array([w.x_a[:2] for w in verts])[T]           # (nT, 3, 2)
+    d = P - P[:, :1, :]
+    for ax in getattr(HC, '_periodic_axes', None) or ():
+        lb, ub = HC._periodic_bounds[ax]
+        d[..., ax] -= (ub - lb) * np.round(d[..., ax] / (ub - lb))
+    P = P[:, :1, :] + d
+    g = P.mean(axis=1)                                    # (nT, 2)
+    area = 0.5 * np.abs(d[:, 1, 0] * d[:, 2, 1] - d[:, 1, 1] * d[:, 2, 0])
+    quad = np.array(_triangle_quadrature_points(n_gauss))  # (q, 4)
+    l1, l2, l3 = (quad[:, c, None] for c in range(3))      # (q, 1)
+    parts = []
+    for k in range(3):
+        for o in ((k + 1) % 3, (k + 2) % 3):
+            # point l1 x_k + l2 (x_k + x_o) / 2 + l3 g
+            lam = np.zeros((len(quad), len(T), 3))
+            lam[:, :, :] = (l3 / 3.0)[:, :, None]
+            lam[:, :, k] += l1 + 0.5 * l2
+            lam[:, :, o] += 0.5 * l2
+            X = np.einsum('qtk,tkc->qtc', lam, P)
+            parts.append((k, X, lam, quad[:, 3, None] * area / 6.0))
+    return verts, T, parts
+
+
+def dual_cell_integrals(HC, f: Callable, dim: int = 2,
+                        n_gauss: int = 7) -> dict:
+    """``{vertex: ∫_{V_i} f dV}`` over the barycentric dual cells, read
+    from the top-simplex cache ``HC._simplices`` (2D).
+
+    Inside a triangle ``T = (a, b, c)`` the cell of ``a`` is the
+    quadrilateral ``(x_a, m_ab, g_T, m_ca)`` of the edge midpoints and
+    the barycentre: two triangles of area ``|T| / 6`` each, integrated
+    with the symmetric rule of ``_triangle_quadrature_points(n_gauss)``
+    (degree 5 for ``n_gauss >= 5``).  The cells are those of
+    ``cache_dual_volumes`` (``∫_{V_i} 1 dV = v.dual_vol``), so a hull
+    vertex gets its half cell.  On a periodic complex
+    (``HC._periodic_axes``) every simplex is unwrapped about its first
+    vertex by the minimum-image rule before *f* is evaluated, so *f*
+    must be periodic along those axes.
+
+    *f* is vectorized: ``f(X) -> (N,)`` for points ``X`` of shape
+    ``(N, dim)``.
+    """
+    verts, T, parts = _subtriangle_quadrature(HC, dim, n_gauss)
+    out = np.zeros(len(verts))
+    for k, X, _lam, w in parts:
+        vals = np.asarray(f(X.reshape(-1, 2)), dtype=float).reshape(w.shape)
+        np.add.at(out, T[:, k], (w * vals).sum(axis=0))
+    return {v: float(out[i]) for i, v in enumerate(verts)}
+
+
+def interpolant_l2_error(HC, f: Callable, value: Callable, dim: int = 2,
+                         n_gauss: int = 7) -> float:
+    """L2 error of nodal vertex values against an exact field::
+
+        E = ( ∫_Ω (u_h - f)^2 dV / ∫_Ω dV )^(1/2),
+        u_h = sum_k value(v_k) phi_k
+
+    ``u_h`` is the piecewise-linear interpolant of the nodal values
+    ``value(v)`` on the simplices of ``HC._simplices`` (``phi_k`` the hat
+    functions) and Ω their union.  The integral is taken over the six
+    barycentric sub-triangles of every simplex with the rule of
+    :func:`dual_cell_integrals` (2D; the seam simplices of a periodic
+    complex unwrapped, so *f* must be periodic along those axes).  It is
+    the norm for NODAL values: a nodal field equal to the exact one at
+    the vertices has the interpolation error ``O(h^2)`` only, whereas
+    comparing nodal values with exact cell averages
+    (:func:`integrated_l2_norm`) adds ``grad f . (c_i - x_i)``, first
+    order wherever the cell centroid ``c_i`` is off the vertex.
+
+    *f* is vectorized, ``f(X) -> (N,)`` for ``X`` of shape ``(N, dim)``.
+
+    ``dim=3`` (2026-12-07): the 14-point degree-5 rule
+    (:data:`_TET_RULE_5`) on every tetrahedron, *n_gauss* not read; the
+    seam simplices of a periodic complex unwrapped as in 2D (2026-12-08).
+    """
+    if dim == 3:
+        return _interpolant_l2_error_3d(HC, f, value)
+    verts, T, parts = _subtriangle_quadrature(HC, dim, n_gauss)
+    nodal = np.array([float(value(v)) for v in verts])[T]   # (nT, 3)
+    num = vol = 0.0
+    for _k, X, lam, w in parts:
+        vals = np.asarray(f(X.reshape(-1, 2)), dtype=float).reshape(w.shape)
+        u_h = np.einsum('qtk,tk->qt', lam, nodal)
+        num += float(np.sum(w * (u_h - vals) ** 2))
+        vol += float(np.sum(w))
+    return float(np.sqrt(num / vol))
+
+
+def _tet_rule_5() -> tuple[np.ndarray, np.ndarray]:
+    """14-point rule of degree 5 on a tetrahedron, positive weights
+    (Walkington): barycentric points ``(14, 4)`` and weights summing to 1
+    (multiply by the volume)."""
+    lam, w = [], []
+    for a, wa in ((0.0927352503108912264, 0.0734930431163619495),
+                  (0.3108859192633006097, 0.1126879257180158507)):
+        for k in range(4):
+            p = np.full(4, a)
+            p[k] = 1.0 - 3.0 * a
+            lam.append(p)
+            w.append(wa)
+    c, wc = 0.0455037041256496494, 0.0425460207770814664
+    for i in range(4):
+        for j in range(i + 1, 4):
+            p = np.full(4, 0.5 - c)
+            p[[i, j]] = c
+            lam.append(p)
+            w.append(wc)
+    return np.array(lam), np.array(w)
+
+
+_TET_RULE_5 = _tet_rule_5()
+
+
+def _interpolant_l2_error_3d(HC, f: Callable, value: Callable) -> float:
+    """3D branch of :func:`interpolant_l2_error`."""
+    simplices = getattr(HC, '_simplices', None)
+    if simplices is None:
+        raise ValueError("interpolant_l2_error needs HC._simplices")
+    verts = list({id(w): w for s in simplices for w in s}.values())
+    index = {id(w): k for k, w in enumerate(verts)}
+    T = np.array([[index[id(w)] for w in s] for s in simplices])
+    P = np.array([w.x_a[:3] for w in verts])[T]             # (nT, 4, 3)
+    d = P - P[:, :1]
+    # seam simplices unwrapped about their first vertex (2026-12-08)
+    for ax in getattr(HC, '_periodic_axes', None) or ():
+        lb, ub = HC._periodic_bounds[ax]
+        d[..., ax] -= (ub - lb) * np.round(d[..., ax] / (ub - lb))
+    P = P[:, :1] + d
+    vol = np.abs(np.linalg.det(d[:, 1:])) / 6.0
+    lam, wq = _TET_RULE_5
+    X = np.einsum('qk,tkc->qtc', lam, P)
+    nodal = np.array([float(value(v)) for v in verts])[T]   # (nT, 4)
+    u_h = np.einsum('qk,tk->qt', lam, nodal)
+    vals = np.asarray(f(X.reshape(-1, 3)), dtype=float).reshape(u_h.shape)
+    w = wq[:, None] * vol[None, :]
+    return float(np.sqrt(np.sum(w * (u_h - vals) ** 2) / np.sum(w)))
+
+
 def volume_averaged_scalar(
     f_analytical: Callable,
     v,
@@ -300,6 +464,7 @@ def integrated_l2_norm(
     dim: int = 2,
     polygon_method: str = "barycentric_dual_p_ij",
     n_gauss: int = 7,
+    value: Callable | None = None,
 ) -> float:
     """Volume-weighted L2 norm of pressure error.
 
@@ -317,9 +482,19 @@ def integrated_l2_norm(
     interior_vertices : list
         Interior vertex objects.
     P_analytical : callable
-        Analytical pressure ``P(x_a) -> float``.
+        Analytical pressure ``P(x_a) -> float``.  With
+        ``polygon_method='simplex'`` it is vectorized, ``P(X) -> (N,)``
+        for ``X`` of shape ``(N, dim)`` (:func:`dual_cell_integrals`).
     dim : int
         Spatial dimension.
+    polygon_method : str
+        ``'simplex'`` (2D, 2026-12-07) integrates over the barycentric
+        cells read from ``HC._simplices`` with :func:`dual_cell_integrals`,
+        which unwraps the seam simplices of a periodic complex; the
+        polygon methods walk ``v.vd`` and do not.
+    value : callable or None
+        Nodal value ``value(v) -> float`` compared with ``<P>_i``
+        (e.g. ``lambda v: v.u[0]``); ``None`` reads ``v.p``.
 
     Returns
     -------
@@ -330,13 +505,20 @@ def integrated_l2_norm(
 
     sum_sq_vol = 0.0
     sum_vol = 0.0
+    if value is None:
+        def value(v):
+            return float(v.p)
+    cells = (dual_cell_integrals(HC, P_analytical, dim, n_gauss)
+             if polygon_method == 'simplex' else None)
 
     for v in interior_vertices:
         vol = _get_dual_vol(v, HC, dim)
         if vol < 1e-30:
             continue
 
-        if dim == 1:
+        if cells is not None:
+            p_int = cells[v]
+        elif dim == 1:
             p_int = _dual_cell_pressure_integral_1d(
                 P_analytical, v, n_gauss=n_gauss
             )
@@ -352,7 +534,7 @@ def integrated_l2_norm(
             raise NotImplementedError(f"dim={dim}")
 
         p_avg_analytical = p_int / vol
-        err = float(v.p) - p_avg_analytical
+        err = value(v) - p_avg_analytical
         sum_sq_vol += err ** 2 * vol
         sum_vol += vol
 

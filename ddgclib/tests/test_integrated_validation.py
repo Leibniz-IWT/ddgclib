@@ -534,8 +534,20 @@ class TestIntegratedGradient3D:
 
     @pytest.mark.slow
     def test_linear_scalar_3d(self, mesh_3d):
-        """f = x - 2y + 3z: machine precision in 3D."""
-        from hyperct.ddg import dual_cell_faces_3d
+        """f = x - 2y + 3z: machine precision in 3D (mp_fan faces).
+
+        The p_ij dual face polygon is non-planar, so the centroid-fan
+        surface built by ``integrated_gradient_3d`` from the raw
+        ``dual_cell_faces_3d`` polygons encloses the wrong volume and is
+        NOT the operator's control volume (INTEGRATED_BENCHMARKS.md,
+        Section 7 item 1).  The reference must integrate over the planar
+        edge-midpoint-fan triangles instead, which makes the operator
+        machine-precision exact for linear fields.
+        """
+        import os
+        import sys
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
+        from benchmarks._integrated_geometry import dual_cell_triangles_3d
         from ddgclib.analytical import integrated_gradient_3d
 
         HC, bV, interior = mesh_3d
@@ -548,12 +560,12 @@ class TestIntegratedGradient3D:
 
         for v in interior:
             num = scalar_gradient_integrated(v, HC, dim=3, field_attr='f')
-            faces = dual_cell_faces_3d(v, HC)
-            if not faces:
+            tris = dual_cell_triangles_3d(v, HC)
+            if not tris:
                 continue
-            ana = integrated_gradient_3d(f, faces)
+            ana = integrated_gradient_3d(f, tris)
             npt.assert_allclose(
-                num, ana, rtol=2.0, atol=1e-6,
+                num, ana, atol=1e-12,
                 err_msg=f"Linear scalar 3D failed at {v.x}"
             )
 

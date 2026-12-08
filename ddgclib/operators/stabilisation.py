@@ -73,6 +73,12 @@ def density_diffusion_step(HC, verts, delta: float, c0: float, dt: float,
                            if closed[id(v)] else np.zeros(dim))
     dm: dict = {id(v): 0.0 for v in vs}
     n_pairs = n_unc = 0
+    periods = None
+    if getattr(HC, "_periodic_axes", None):
+        periods = np.zeros(dim)
+        for ax in HC._periodic_axes:
+            lo, hi = HC._periodic_bounds[ax]
+            periods[ax] = hi - lo
     # Each pair once, from its first endpoint in the order of ``vs`` (by
     # ``id()`` the orientation of A and the order of the sums into ``dm``
     # followed the memory addresses and differed between processes).
@@ -89,6 +95,12 @@ def density_diffusion_step(HC, verts, delta: float, c0: float, dt: float,
             drho = w.rho - v.rho
             if corrected and closed.get(id(v), False) and closed.get(id(w), False):
                 d = w.x_a[:dim] - v.x_a[:dim]
+                if periods is not None:
+                    # 2026-12-08: a seam edge of a periodic complex is
+                    # read with its minimum-image vector (it was the
+                    # vector across the whole domain before)
+                    d = d - periods * np.round(d / np.where(periods > 0,
+                                                            periods, 1.0))
                 drho -= 0.5 * float((grad[id(v)] + grad[id(w)]) @ d)
             elif corrected:
                 n_unc += 1

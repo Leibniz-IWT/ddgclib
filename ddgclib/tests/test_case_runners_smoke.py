@@ -4,8 +4,10 @@ exits 0 and writes ``methods.json`` with the preset it is bound to, so an
 import path or a hand-bound force cannot break silently again.
 
 Runners covered: ``cube2droplet`` (2D, 3D, adaptive, mass redistribution,
-BC comparison), ``bc_demo/bc_demo.py``, ``liquid_bridge_cfd_dem`` and
-``liquid_bridge_equilibrium`` Cases 1 and 5.  The in-process checks at the
+BC comparison), ``bc_demo/bc_demo.py``, ``liquid_bridge_cfd_dem``,
+``liquid_bridge_equilibrium`` Cases 1 and 5, ``settling_sphere``,
+``falling_cloud`` and the three ``shear_verification`` flows (added
+2026-12-07).  The in-process checks at the
 end pin the film force builder and the integrated axial force of the exact
 catenoid (a minimal surface, reference zero) against the neck force scale
 ``2 pi gamma a``.
@@ -157,6 +159,138 @@ def test_liquid_bridge_cfd_dem(tmp_path):
     assert np.isfinite(hist[-1]['capillary_force_mag'])
 
 
+def test_settling_sphere(tmp_path):
+    """Two-way coupled unresolved sphere (2026-12-07): the momentum budget
+    of fluid + particle closes to round-off in the first 0.05 viscous
+    times, and the particle settles within 2 % of Stokes' law."""
+    d = _scratch_copy(tmp_path, 'settling_sphere')
+    _run(d, 'settling_sphere_3D.py', '--t-end', '0.05', '--no-anim')
+    out = os.path.join(d, 'results', 'settling_sphere_3D')
+    _methods_json(os.path.join(out, 'methods.json'), 'settling_sphere_3D')
+    with open(os.path.join(out, 'summary.json')) as fh:
+        s = json.load(fh)
+    assert s['budget_closure_max_over_W'] < 1e-13
+    assert s['exchange_residual_max_over_W'] < 1e-13
+    assert abs(s['v_terminal_over_stokes'] - 1.0) < 0.02
+
+
+def test_settling_sphere_kernel(tmp_path):
+    """Kernel transfer and self correction (2026-12-07): the budget still
+    closes to round-off, and at 0.05 viscous times (still in the acoustic
+    transient, +1.3 %) the particle is within 2 % of the wall-corrected
+    Stokes velocity; the full run ends at +0.66 % (README)."""
+    d = _scratch_copy(tmp_path, 'settling_sphere')
+    _run(d, 'settling_sphere_3D.py', '--preset', 'settling_sphere_3D_kernel',
+         '--t-end', '0.05', '--no-anim')
+    out = os.path.join(d, 'results', 'settling_sphere_3D_kernel_k2.5mm')
+    _methods_json(os.path.join(out, 'methods.json'),
+                  'settling_sphere_3D_kernel')
+    with open(os.path.join(out, 'summary.json')) as fh:
+        s = json.load(fh)
+    assert s['budget_closure_max_over_W'] < 1e-13
+    assert s['exchange_residual_max_over_W'] < 1e-13
+    assert abs(s['v_terminal_over_wall_corrected'] - 1.0) < 0.02
+
+
+def test_falling_cloud(tmp_path):
+    """Falling cloud (2026-12-07), 40 particles on the coarse box: the drag
+    exchange of all particles cancels to round-off, contact detection
+    runs and finds none, and the cloud moves down at a fraction of the
+    unbounded Hadamard-Rybczynski velocity."""
+    d = _scratch_copy(tmp_path, 'falling_cloud')
+    _run(d, 'falling_cloud_3D.py', '--refinement', '2', '--n-particles',
+         '40', '--kernel-radius', '3e-3', '--t-end', '0.03',
+         '--record-every', '5', '--no-anim')
+    out = os.path.join(d, 'results', 'falling_cloud_3D_N40_r2_k3mm')
+    _methods_json(os.path.join(out, 'methods.json'), 'falling_cloud_3D')
+    with open(os.path.join(out, 'summary.json')) as fh:
+        s = json.load(fh)
+    assert s['exchange_residual_max_over_NF'] < 1e-13
+    assert s['steps_with_contact'] == 0
+    assert 0.0 < s['V_over_V0'] < 1.0
+
+
+@pytest.mark.parametrize('script, preset, t_end, err', [
+    ('shear_wave_2D.py', 'shear_wave_2D', 1.0, 0.05),
+    # the Couette score starts at t nu / H^2 = 0.02 (t = 2)
+    ('couette_startup_2D.py', 'couette_startup_2D', 2.5, 0.1),
+    ('stokes_second_2D.py', 'stokes_second_2D', 1.0, 0.15),
+])
+def test_shear_verification(tmp_path, script, preset, t_end, err):
+    """Shear flows on the x-periodic moving mesh (2026-12-07), coarsest
+    mesh, both arms, short horizon: the cotangent flux across the seam
+    and the step from the current stencil run, the flow stays exactly
+    unidirectional, the dual cells keep tiling the box and the nodal
+    error is at the level of the full run at that mesh (README)."""
+    d = _scratch_copy(tmp_path, 'shear_verification')
+    _run(d, script, '--refinements', '2', '--t-end', str(t_end),
+         '--workers', '1', '--no-fig')
+    out = os.path.join(d, 'results', preset)
+    doc = _methods_json(os.path.join(out, 'methods.json'), preset)
+    assert doc['config']['viscous_dt_factor'] == 0.5
+    assert doc['extra']['dt_min'] <= doc['extra']['dt_cap']
+    import csv
+    with open(os.path.join(out, 'runs.csv')) as fh:
+        runs = {r['arm']: r for r in csv.DictReader(fh)}
+    assert set(runs) == {'moving', 'rest'}
+    for r in runs.values():
+        assert float(r['t_end']) == pytest.approx(t_end, rel=1e-12)
+        assert float(r['cross_max']) == 0.0
+        assert float(r['dual_volume_dev']) < 1e-12
+        assert 0.0 < float(r['l2_max']) < err
+        # the bound of the preset is active: dt nu / h^2 below the cap
+        assert float(r['dt_min_nu_h2']) < 0.05
+
+
+def test_shear_verification_voronoi_flux(tmp_path):
+    """The flux option of the shear runners (2026-12-08): the Voronoi
+    two-point flux on the periodic moving mesh, results in a tagged
+    folder, recorded as the preset with that flux."""
+    d = _scratch_copy(tmp_path, 'shear_verification')
+    _run(d, 'shear_wave_2D.py', '--refinements', '2', '--t-end', '1.0',
+         '--workers', '1', '--no-fig', '--viscous-flux', 'two_point_voronoi')
+    out = os.path.join(d, 'results', 'shear_wave_2D_two_point_voronoi')
+    _methods_json(os.path.join(out, 'methods.json'),
+                  PRESETS['shear_wave_2D'].replace(
+                      viscous_flux='two_point_voronoi'))
+    import csv
+    with open(os.path.join(out, 'runs.csv')) as fh:
+        for r in csv.DictReader(fh):
+            assert float(r['cross_max']) == 0.0
+            assert float(r['dual_volume_dev']) < 1e-12
+            assert 0.0 < float(r['l2_max']) < 0.05
+
+
+def test_shear_wave_3D(tmp_path):
+    """3D shear wave on the x-periodic moving mesh (2026-12-08), coarsest
+    mesh, short horizon, the preset (Voronoi flux) and the barycentric
+    two-point arm: the run stays unidirectional, the dual cells tile the
+    box, the step bound of the preset is active and the nodal error is
+    at the level of the full run at that mesh (README)."""
+    d = _scratch_copy(tmp_path, 'shear_wave_3D')
+    _run(d, 'shear_wave_3D.py', '--levels', '4', '--meshes', 'jittered',
+         '--fluxes', 'voronoi', 'two_point', '--t-end', '0.5',
+         '--workers', '1', '--no-fig')
+    out = os.path.join(d, 'results', 'shear_wave_3D')
+    _methods_json(os.path.join(out, 'moving_jittered_n4_voronoi',
+                               'methods.json'), 'shear_wave_3D')
+    _methods_json(os.path.join(out, 'moving_jittered_n4_two_point',
+                               'methods.json'),
+                  PRESETS['shear_wave_3D'].replace(viscous_flux='two_point',
+                                                   viscous_dt_factor=None))
+    import csv
+    with open(os.path.join(out, 'runs.csv')) as fh:
+        runs = {r['flux']: r for r in csv.DictReader(fh)}
+    assert set(runs) == {'voronoi', 'two_point'}
+    for r in runs.values():
+        assert float(r['t_end']) == pytest.approx(0.5, rel=1e-12)
+        assert float(r['cross_max']) == 0.0
+        assert float(r['dual_volume_dev']) < 1e-12
+        assert 0.0 < float(r['E_nodal_max']) < 0.02
+        assert float(r['lam_min_min']) > 0.0
+    assert float(runs['voronoi']['dt_crit_nu_h2_min']) > 0.1
+
+
 @pytest.mark.slow
 def test_liquid_bridge_equilibrium_case_1(tmp_path):
     d = _scratch_copy(tmp_path, 'liquid_bridge_equilibrium')
@@ -250,3 +384,54 @@ class TestFilmForce:
             g_max = max(g_max, float(np.linalg.norm(grad)))
         assert g_max > 0.0
         assert d_max / g_max < 1e-7, (d_max, g_max)
+
+
+# ----------------------------------------------------------------------
+# reconnection_conservation (2026-12-08)
+# ----------------------------------------------------------------------
+def test_reconnection_static_flip(tmp_path):
+    """Static flip test, coarse 2D mesh: a rebuild with masses kept leaves
+    mass, momentum, angular momentum and kinetic energy exactly unchanged,
+    while the barycentric dual volume of a flipped parcel jumps by O(1)
+    and the Voronoi volume does not."""
+    d = _scratch_copy(tmp_path, 'reconnection_conservation')
+    _run(d, 'static_flip.py', '--dims', '2', '--levels', '12',
+         '--n-inc', '20', '--workers', '1')
+    out = os.path.join(d, 'results', 'static_flip')
+    _methods_json(os.path.join(out, 'methods_2D.json'), 'reconnection_static_2D')
+    with open(os.path.join(out, 'summary.json')) as fh:
+        (s,) = json.load(fh)
+    assert s['edges_removed'] > 0
+    for key in ('dM', 'dP', 'dL', 'dKE'):
+        assert s[f'max_abs_{key}'] == 0.0
+    assert s['median_abs_dV_rel'] > 0.05
+    assert s['median_abs_dVvor_rel'] < 1e-3
+
+
+def test_reconnection_taylor_green(tmp_path):
+    """Taylor-Green box, 8 x 8 parcels, short horizon: with the mass kept
+    and with the volume carried, mass and momentum are conserved to
+    round-off; the volume carry leaves no rebuild energy jump; the
+    conservative remap moves parcel mass."""
+    from ddgclib.methods import PRESETS
+    d = _scratch_copy(tmp_path, 'reconnection_conservation')
+    _run(d, 'taylor_green_2D.py', '--only', 'base', '--n', '8',
+         '--arms', 'kept', 'volume', 'remap', '--t-end', '0.03',
+         '--workers', '1')
+    out = os.path.join(d, 'results', 'taylor_green')
+    with open(os.path.join(out, 'runs.json')) as fh:
+        runs = {r['arm']: r for r in json.load(fh)}
+    arms = {'kept': {}, 'volume': dict(remap='volume'),
+            'remap': dict(remap='conservative', redistribute_mass=True)}
+    for arm, change in arms.items():
+        _methods_json(os.path.join(out, f'base_{arm}', 'methods.json'),
+                      PRESETS['reconnection_tg_2D'].replace(**change))
+        r = runs[arm]
+        assert r['status'] == 'completed', r['status']
+        assert r['flips_total'] > 0
+        assert r['dM_max'] < 1e-14
+    for arm in ('kept', 'volume'):
+        assert runs[arm]['dP_max'] < 1e-14
+        assert runs[arm]['mass_change_max'] == 0.0
+    assert abs(runs['volume']['rebuild_jumps_end']) < 1e-12
+    assert runs['remap']['mass_change_max'] > 1e-3

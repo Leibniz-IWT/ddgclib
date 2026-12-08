@@ -41,6 +41,8 @@ Constitutive relation TODOs
 #   sigma += gamma * (I - n outer n) * kappa
 """
 
+import warnings
+
 import numpy as np
 
 from ddgclib.operators._registry import MethodRegistry
@@ -1009,7 +1011,8 @@ def _simplex_fan(v, HC, dim: int):
 
     *verts* are the other vertices of the ``n`` simplices that contain
     *v* (each once), ``idx[t, k]`` is the position in *verts* of the
-    ``k``-th other vertex of simplex ``t``, ``X[t, k] = x_k - x_v``,
+    ``k``-th other vertex of simplex ``t``, ``X[t, k] = x_k - x_v``
+    (minimum image along ``HC._periodic_axes`` on a periodic complex),
     ``vol[t]`` the measure of the simplex and ``b[t, k] = |T|
     grad(phi_k)`` with ``phi_k`` the barycentric coordinate of that
     vertex.  ``-b[t, k]`` is the outward area vector of the face opposite
@@ -1035,6 +1038,14 @@ def _simplex_fan(v, HC, dim: int):
             idx[t, k] = j
             k += 1
     X = np.array([w.x_a[:dim] for w in verts])[idx] - v.x_a[:dim]
+    periodic_axes = getattr(HC, '_periodic_axes', None)
+    if periodic_axes:
+        # retopologize_periodic caches the seam simplices with raw
+        # coordinates: unwrap the edge vectors by the minimum-image rule
+        # (as cache_dual_volumes and the 2D dual_area_vector do)
+        for ax in periodic_axes:
+            lb, ub = HC._periodic_bounds[ax]
+            X[..., ax] -= (ub - lb) * np.round(X[..., ax] / (ub - lb))
     b = np.empty_like(X)
     if dim == 2:
         det = X[:, 0, 0] * X[:, 1, 1] - X[:, 0, 1] * X[:, 1, 0]
@@ -1163,6 +1174,183 @@ def viscous_force_simplex_gradient(v, HC, dim: int, mu: float,
     return mu * np.einsum('tk,tkc->c', w, dU)
 
 
+# A simplex whose measure is below _VORONOI_FLAT_TOL * (shortest edge)**dim
+# has no circumcentre in floating point; it is left out of the Voronoi
+# weights.  A flat simplex of a Delaunay mesh is cocircular, and its signed
+# dual pieces vanish in that limit (voronoi_edge_weights), so leaving it
+# out keeps the cells closed.
+_VORONOI_FLAT_TOL = 1e-10
+# a weight below -_VORONOI_NEG_TOL * sum_j |w_ij| is negative, not round-off
+_VORONOI_NEG_TOL = 1e-10
+
+
+def voronoi_edge_weights(v, HC, dim: int,
+                         flat_tol: float = _VORONOI_FLAT_TOL,
+                         _fan=None) -> tuple[list, np.ndarray]:
+    """Two-point weights of the edges at *v* on the circumcentric (Voronoi)
+    dual: ``(verts, w)`` with ``w[k] = |S^V_vk| / |d_vk|`` for the edge
+    ``(v, verts[k])``, ``S^V_vk`` its signed dual face.
+
+    The face is summed over the simplices ``T`` around the edge (cache
+    ``HC._simplices``), with ``c_T`` the circumcentre of ``T``, ``c_vka``
+    that of the face ``(v, k, a)`` and ``m = (x_v + x_k) / 2``::
+
+        2D:  |S^V_vk cap T| = (c_T - m) . n_a                (n_a normal to the
+                                                              edge, towards a)
+        3D:  |S^V_vk cap T| = 1/2 s_T ((c_vka - c_vkb) x (c_T - m)) . d_hat_vk
+
+    ``s_T`` the sign of ``det(x_k - x_v, x_a - x_v, x_b - x_v)``.  Every
+    point lies in the bisector plane of the edge, so the pieces are signed
+    areas of one plane: their sum is the area of the Voronoi face of a
+    Delaunay mesh (polygon of the ``c_T`` in ring order, nonnegative), in
+    2D ``1/2 (cot alpha + cot beta) |d_vk|``, the cotangent weight.
+    Properties:
+
+    - LINEAR PRECISION on any simplicial mesh: the signed cells close,
+      ``sum_k w_k d_vk = sum_k A^V_vk = 0`` at an interior vertex (the
+      pieces on the faces of the simplices cancel between neighbours).
+    - ``w_vk = w_kv`` (both sides read the same simplices).
+    - A NEGATIVE weight on an interior edge means the edge is not locally
+      Delaunay.  It is kept (linear precision holds); the force warns
+      (:func:`viscous_force_two_point_voronoi`).
+    - A HULL edge gets the part of its Voronoi face inside the mesh, closed
+      through ``m`` and the circumcentres of the two hull faces at the edge;
+      it can be negative at an obtuse hull face.  The half cell of a hull
+      vertex is open, as for the barycentric two-point flux.
+    - A simplex with ``|T| <= flat_tol * (shortest edge)**dim`` is left out
+      (no circumcentre).  Exact for a cocircular flat simplex (the coplanar
+      tetrahedra qhull returns on structured meshes: all face circumcentres
+      coincide and the pieces vanish); a flat simplex that is not
+      cocircular cannot be Delaunay.
+
+    Positions are read fresh, only the incidence is cached (as for
+    :func:`viscous_force_simplex_gradient`); on a periodic complex the
+    edge vectors of the seam simplices are minimum-image ones
+    (:func:`_simplex_fan`; 2026-12-08, ``test_periodic_voronoi_viscous_
+    flux.py``).  Needs ``HC._simplices``.
+    """
+    fan = _simplex_fan(v, HC, dim) if _fan is None else _fan
+    if fan is None:
+        return [], np.zeros(0)
+    verts, idx, X, vol, b = fan
+    w = np.zeros(len(verts))
+    l2 = np.einsum('tkc,tkc->tk', X, X).min(axis=1)
+    for i in range(dim):
+        for j in range(i + 1, dim):
+            e = X[:, i] - X[:, j]
+            l2 = np.minimum(l2, np.einsum('tc,tc->t', e, e))
+    keep = vol > flat_tol * l2 ** (0.5 * dim)
+    if not keep.any():
+        return verts, w
+    idx, X, vol, b = idx[keep], X[keep], vol[keep], b[keep]
+    sq = np.einsum('tkc,tkc->tk', X, X)                       # |d_vk|^2
+    # circumcentre of T relative to x_v: X c = |X_k|^2 / 2, X^-1 = b / |T|
+    c = np.einsum('tk,tkc->tc', 0.5 * sq, b) / vol[:, None]
+    rel = c[:, None, :] - 0.5 * X                             # c_T - m_vk
+    if dim == 2:
+        # b[t, a] = |T| grad(phi_a) is normal to the edge (v, k), a = 1 - k,
+        # and |b[t, a]| = |d_vk| / 2:  w += (rel . b_a / |b_a|) / |d_vk|
+        s = 2.0 * np.einsum('tkc,tkc->tk', rel, b[:, ::-1])
+    else:
+        # circumcentre of the face (v, k, k+1):
+        # (|P|^2 Q - |Q|^2 P) x (P x Q) / (2 |P x Q|^2),  P = X_k, Q = X_k+1
+        nxt, prv = [1, 2, 0], [2, 0, 1]
+        Y = X[:, nxt]
+        n = _cross3(X, Y)
+        cf = (_cross3(sq[..., None] * Y - sq[:, nxt, None] * X, n)
+              / (2.0 * np.einsum('tkc,tkc->tk', n, n))[..., None])
+        # edge k: faces (v, k, k+1) = cf[k] and (v, k, k-1) = cf[k-1];
+        # w += 1/2 s_T (piece . d_hat) / |d_vk|
+        s_T = np.sign(np.einsum('tc,tc->t', X[:, 0], n[:, 1]))
+        piece = _cross3(cf - cf[:, prv], rel)
+        s = 0.5 * s_T[:, None] * np.einsum('tkc,tkc->tk', piece, X)
+    w += np.bincount(idx.ravel(), weights=(s / sq).ravel(),
+                     minlength=len(verts))
+    return verts, w
+
+
+def _cross3(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """``np.cross`` over the last axis (length 3) without its overhead."""
+    out = np.empty(np.broadcast_shapes(a.shape, b.shape))
+    out[..., 0] = a[..., 1] * b[..., 2] - a[..., 2] * b[..., 1]
+    out[..., 1] = a[..., 2] * b[..., 0] - a[..., 0] * b[..., 2]
+    out[..., 2] = a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
+    return out
+
+
+def _hull_edges(idx: np.ndarray, n: int, dim: int) -> np.ndarray:
+    """Mask over the *n* neighbours of a fan: the edge to the neighbour
+    lies in one triangle only (2D) or on a face of one tetrahedron only
+    (3D), i.e. on the hull of the mesh."""
+    if dim == 2:
+        return np.bincount(idx.ravel(), minlength=n) < 2
+    pairs = np.sort(np.concatenate(
+        [idx[:, [0, 1]], idx[:, [1, 2]], idx[:, [0, 2]]]), axis=1)
+    keys, counts = np.unique(pairs[:, 0] * n + pairs[:, 1],
+                             return_counts=True)
+    single = keys[counts == 1]
+    hull = np.zeros(n, dtype=bool)
+    hull[single // n] = True
+    hull[single % n] = True
+    return hull
+
+
+def viscous_force_two_point_voronoi(v, HC, dim: int, mu: float,
+                                    flat_tol: float = _VORONOI_FLAT_TOL,
+                                    _fan=None) -> np.ndarray:
+    """Two-point viscous force on the circumcentric (Voronoi) faces::
+
+        F_v_i = mu * sum_j w_ij (u_j - u_i),   w_ij = |S^V_ij| / |d_ij|
+
+    the formula of :func:`viscous_flux` with the area of the Voronoi face
+    of the edge (:func:`voronoi_edge_weights`) in place of
+    ``d_hat . A_ij`` of the barycentric face.  The pressure force and the
+    parcel volumes keep the barycentric dual.
+
+    - LINEAR PRECISION at every interior vertex of any simplicial mesh
+      (the barycentric two-point flux has it on symmetric stencils only).
+    - 2D: equal to :func:`viscous_force_simplex_gradient` (cotangent
+      weights).  3D: NOT the P1 stiffness; the weights are the diagonal
+      Hodge star of the circumcentric dual, nonnegative on the interior
+      edges of a Delaunay mesh.
+    - Pairwise antisymmetric (momentum conserving); negative
+      semi-definite whenever the weights are nonnegative.
+    - A negative weight on an interior edge (a mesh that is not Delaunay
+      there, e.g. a connectivity kept while the vertices moved) is KEPT,
+      so linear precision holds, and a ``RuntimeWarning`` is issued once
+      per connectivity (``HC._simplices``): positivity and the explicit
+      step bound with ``c <= 1`` (:func:`ddgclib.operators.time_step.
+      simplex_viscous_dt`) are then lost.
+    - Boundary cells are open (interior faces only) as for the two-point
+      flux; a hull vertex sees the flux through the part of its Voronoi
+      cell inside the mesh, not the natural condition of the cotangent
+      form.
+
+    Diffusion form (``mu`` Laplacian).  Needs ``HC._simplices``.
+    """
+    fan = _simplex_fan(v, HC, dim) if _fan is None else _fan
+    if fan is None:
+        return np.zeros(dim)
+    verts, w = voronoi_edge_weights(v, HC, dim, flat_tol, _fan=fan)
+    neg = w < -_VORONOI_NEG_TOL * np.abs(w).sum()
+    if (neg.any() and getattr(HC, '_voronoi_warned', None) is not HC._simplices
+            and (neg & ~_hull_edges(fan[1], len(verts), dim)).any()):
+        HC._voronoi_warned = HC._simplices
+        k = int(np.argmin(np.where(neg, w, np.inf)))
+        warnings.warn(
+            f"viscous_flux='two_point_voronoi': interior edge "
+            f"{tuple(np.round(v.x_a[:dim], 6))} - "
+            f"{tuple(np.round(verts[k].x_a[:dim], 6))} has the Voronoi weight "
+            f"{w[k]:.3e} < 0, the mesh is not Delaunay there.  The signed "
+            "weight is kept (linear precision holds); the flux is no longer "
+            "positive and the step bound c <= 1 is not guaranteed.  Warned "
+            "once per connectivity.", RuntimeWarning, stacklevel=2)
+    if not len(verts):
+        return np.zeros(dim)
+    dU = np.array([nb.u[:dim] for nb in verts]) - v.u[:dim]
+    return mu * (w @ dU)
+
+
 def pressure_force_simplex_gradient(v, HC, dim: int, pressure_model=None,
                                     _fan=None) -> np.ndarray:
     """Pressure force on the dual cell of *v* from the simplex gradients.
@@ -1208,6 +1396,8 @@ pressure_flux_methods.register("simplex_gradient",
 viscous_flux_methods = MethodRegistry("viscous_flux")
 viscous_flux_methods.register("two_point", viscous_flux)
 viscous_flux_methods.register("simplex_gradient", viscous_force_simplex_gradient)
+viscous_flux_methods.register("two_point_voronoi",
+                              viscous_force_two_point_voronoi)
 # stress_force takes the method KEY as a keyword named ``viscous_flux``
 # (as for ``pressure_flux`` above): keep an alias.
 _viscous_flux_two_point = viscous_flux
@@ -1253,7 +1443,11 @@ def stress_force(v, dim: int = 3, mu: float = 8.9e-4, HC=None,
     ``viscous_flux`` of :mod:`ddgclib.methods` records them.
     ``pressure_flux='simplex_gradient'`` is the pressure counterpart
     (:func:`pressure_force_simplex_gradient`, the volume form of the
-    pressure force).
+    pressure force).  ``viscous_flux='two_point_voronoi'`` is the two-point
+    formula on the circumcentric (Voronoi) faces
+    (:func:`viscous_force_two_point_voronoi`), linearly precise on any
+    mesh, the cotangent form in 2D; the pressure keeps the barycentric
+    faces.
 
     Total: F_i = sum_j (F_p_ij + F_v_ij)
 
@@ -1280,9 +1474,9 @@ def stress_force(v, dim: int = 3, mu: float = 8.9e-4, HC=None,
         Pressure flux formulation (see above).  ``'acoustic-riemann'``
         requires an EOS *pressure_model* (density and sound speed),
         ``'simplex_gradient'`` requires ``HC._simplices``.
-    viscous_flux : {'two_point', 'simplex_gradient'}
-        Viscous flux formulation (see above).  ``'simplex_gradient'``
-        requires ``HC._simplices``.
+    viscous_flux : {'two_point', 'simplex_gradient', 'two_point_voronoi'}
+        Viscous flux formulation (see above).  ``'simplex_gradient'`` and
+        ``'two_point_voronoi'`` require ``HC._simplices``.
     area_orientation : {'primal_edge', 'dual_midpoint'}
         Sign rule of the 2D dual face vectors the fluxes read
         (:func:`dual_area_vector`); the method axis ``area_orientation``.
@@ -1317,6 +1511,15 @@ def stress_force(v, dim: int = 3, mu: float = 8.9e-4, HC=None,
     # batch_e_star(..., orient=True) during retopologization).
     _cache = getattr(HC, '_edge_area_cache', None)
     _vid = id(v) if _cache is not None else None
+    # 2026-12-08: the exact faces of the 3D periodic path are measured
+    # with minimum-image edge vectors (periodic_simplex_dual_face_areas),
+    # so the two-point flux reads the minimum-image d_ij there.  The other
+    # periodic paths keep the raw d_ij of a seam edge (a known seam error
+    # of the two-point flux, cases_dynamic/shear_verification/
+    # diagnose_benchmark_shear_wave.py; hydrostatic_2D_periodic runs on it).
+    _seam = (getattr(HC, '_periodic_axes', None)
+             if two_point and getattr(HC, '_edge_area_source', None)
+             == 'p_ij_simplex' else None)
 
     F = np.zeros(dim)
     if simplex_p or not two_point:
@@ -1327,7 +1530,8 @@ def stress_force(v, dim: int = 3, mu: float = 8.9e-4, HC=None,
             F += pressure_force_simplex_gradient(v, HC, dim, pressure_model,
                                                  _fan=fan)
         if not two_point:
-            F += viscous_force_simplex_gradient(v, HC, dim, mu, _fan=fan)
+            # 'simplex_gradient' or 'two_point_voronoi'
+            F += viscous_flux_methods[viscous_flux](v, HC, dim, mu, _fan=fan)
         if simplex_p and not two_point:
             return F
 
@@ -1340,6 +1544,9 @@ def stress_force(v, dim: int = 3, mu: float = 8.9e-4, HC=None,
         p_j = _resolve_pressure(v_j, pressure_model, HC, dim)
         delta_u = v_j.u[:dim] - u_i
         d_ij = v_j.x_a[:dim] - x_i
+        for ax in _seam or ():
+            lb, ub = HC._periodic_bounds[ax]
+            d_ij[ax] -= (ub - lb) * np.round(d_ij[ax] / (ub - lb))
         if riemann:
             rho_j = v_j.rho
             F += pressure_flux_riemann(p_i, p_j, rho_i, rho_j, c_i,
@@ -1398,7 +1605,7 @@ def stress_acceleration(
         See :func:`stress_force`.
     pressure_flux : {'centred', 'acoustic-riemann'}
         See :func:`stress_force`.
-    viscous_flux : {'two_point', 'simplex_gradient'}
+    viscous_flux : {'two_point', 'simplex_gradient', 'two_point_voronoi'}
         See :func:`stress_force`.
     area_orientation : {'primal_edge', 'dual_midpoint'}
         See :func:`stress_force`.

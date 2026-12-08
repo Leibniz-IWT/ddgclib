@@ -31,6 +31,8 @@ from ._divergence_theorem import (
 from ._integrated_comparison import (
     integrated_pressure_error,
     integrated_l2_norm,
+    dual_cell_integrals,
+    interpolant_l2_error,
     compare_stress_force,
     volume_averaged_scalar,
     integrated_phase_pressure_jump,
@@ -49,6 +51,8 @@ __all__ = [
     "integrated_gradient_3d",
     "integrated_pressure_error",
     "integrated_l2_norm",
+    "dual_cell_integrals",
+    "interpolant_l2_error",
     "compare_stress_force",
     "volume_averaged_scalar",
     "integrated_phase_pressure_jump",

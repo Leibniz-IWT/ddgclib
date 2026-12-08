@@ -62,6 +62,7 @@ from ddgclib.operators.stress import (
     pressure_flux,
     viscous_flux,
     _resolve_pressure,
+    _simplex_fan,
 )
 from ddgclib.operators.curvature_2d import surface_tension_force_2d
 from ddgclib.geometry._dual_split_2d import edge_phase_area_fractions
@@ -151,6 +152,89 @@ def _face_viscosity_for_phase(
     return float(mps.get_mu(k))
 
 
+#: Forms of the pressure part of :func:`multiphase_stress_force` (method
+#: axis ``pressure_force``).
+PRESSURE_FORCES = ('centred', 'energy_gradient')
+
+
+def _cell_pressure(w) -> float:
+    """Sub-volume weighted pressure of the dual cell of *w*,
+    ``sum_k p_wk V_wk / V_w`` (0 for a cell without volume)."""
+    vol = float(getattr(w, 'dual_vol', 0.0))
+    if not vol > 1e-30:
+        return 0.0
+    return float(np.dot(w.p_phase, w.dual_vol_phase)) / vol
+
+
+def pressure_force_energy_gradient(v, dim: int, HC) -> np.ndarray:
+    """Pressure force on *v* as minus the gradient of the compression
+    energy the per-phase equation of state stores (laneF, 2026-12,
+    ``docs_temp/debug_session/laneF-energy-gradient-pressure.md``).
+
+    The stored state is, per cell ``j`` and phase ``k``, a Lagrangian
+    mass ``m_jk``, a sub-volume ``V_jk`` and ``p_jk = eos_k(m_jk /
+    (c_k V_jk))`` (``c_k = mps.vol_corr[k]``, a constant of the call).
+    With ``E_c = sum_jk m_jk e_k(rho_jk)``, ``de_k / drho = p_k / rho^2``::
+
+        F_i = - dE_c / dx_i = sum_j sum_k p_jk dV_jk / dx_i
+
+    For ``split_method='neighbour_count'`` the sub-volume is ``V_jk =
+    f_jk V_j`` with a fraction that depends on the connectivity and the
+    phase labels only, and ``V_j = 1 / (dim + 1) sum_{T contains j} |T|``
+    is the barycentric dual volume (zero on a vertex whose cell the 3D
+    retopology zeroes).  So::
+
+        F_i = sum_{T contains i} P_T grad_i |T|,
+        P_T = 1 / (dim + 1) * sum_{j in T} pbar_j,
+        pbar_j = sum_k p_jk V_jk / V_j        (0 where V_j = 0)
+
+    ``grad_i |T| = |T| grad(phi_i)`` is minus the outward area vector of
+    the face of ``T`` opposite ``i`` divided by ``dim``.  Properties:
+
+    - exact gradient of the stored energy on a fixed connectivity
+      (finite differences: ``ddgclib/tests/test_pressure_energy_gradient.py``);
+    - the forces of the vertices of every simplex sum to zero
+      (translation invariance of ``|T|``): total momentum is conserved
+      when the frozen vertices are counted with their reaction;
+    - for a uniform ``pbar`` zero at every vertex whose simplices
+      surround it and whose neighbours all carry volume; for a linear
+      ``pbar`` equal to ``-grad(p) V_i`` there, like the centred flux on
+      exact dual faces.  For a curved field the two differ at second
+      order: the centred flux is not the gradient of ``E_c``;
+    - a jump of the phase pressures at the interface acts on the
+      interface vertices AND on the first row of bulk vertices on either
+      side, because ``neighbour_count`` spreads the interface cell over
+      both phases by a fixed fraction;
+    - next to a zero-volume wall cell (3D) the force of a uniform
+      pressure ``p`` is ``p`` times the gradient of the volume the
+      interior cells cover, which is not zero: the gauge of the pressure
+      enters there, as it does in ``E_c``.
+
+    A FLAT simplex is a kink of the stored energy.  The stored volume
+    is ``|T|``, so ``E_c`` has no gradient where a simplex is exactly
+    flat; such a simplex contributes nothing here (``sign(0) = 0``).
+    One that is flat to round-off contributes ``+-P_T area / dim`` to
+    each of its vertices with the sign of its determinant: the
+    one-sided derivative of the side it is on, which is what a run
+    needs for the work of this force to equal the stored energy.  The
+    3D cube-sphere droplet at refinement 2/2 has 140 coplanar
+    tetrahedra of 2540, 96 of them at interface vertices, with
+    determinants of +-1e-15 (laneF log section 6).
+
+    No dual face is read.  Needs ``HC._simplices``.  Other values of
+    ``split_method`` have other sub-volume gradients and are refused by
+    ``SolverMethods``.
+    """
+    fan = _simplex_fan(v, HC, dim)
+    if fan is None:
+        return np.zeros(dim)
+    verts, idx, _, _, b = fan
+    pbar = np.array([_cell_pressure(w) for w in verts])
+    p_sum = pbar[idx].sum(axis=1) + _cell_pressure(v)
+    # grad_v |T| = |T| grad(phi_v) = -sum_k b[t, k]
+    return -np.einsum('t,tc->c', p_sum, b.sum(axis=1)) / (dim + 1)
+
+
 def multiphase_stress_force(
     v,
     dim: int = 3,
@@ -160,6 +244,7 @@ def multiphase_stress_force(
     curvature_path: str = 'integrated',
     area_orientation: str = 'primal_edge',
     face_closure: str = 'renormalise',
+    pressure_force: str = 'centred',
 ) -> np.ndarray:
     """Integrated force on a dual cell with per-phase summed stress.
 
@@ -196,10 +281,21 @@ def multiphase_stress_force(
         kg cell).  ``'renormalise'`` gives its share to the listed phases
         present at either end (:func:`_close_fractions`), so every cell
         closes; bit-identical where nothing is dropped.
+    pressure_force : {'centred', 'energy_gradient'}
+        Form of the pressure part; the method axis ``pressure_force``.
+        ``'centred'`` (default): the
+        face-average flux of each per-phase sub-face, as described in the
+        module docstring.  ``'energy_gradient'``:
+        :func:`pressure_force_energy_gradient` instead (the viscous flux
+        and the surface tension are unchanged).
     """
     if face_closure not in FACE_CLOSURES:
         raise ValueError(f"face_closure must be one of {FACE_CLOSURES}, "
                          f"got {face_closure!r}")
+    if pressure_force not in PRESSURE_FORCES:
+        raise ValueError(f"pressure_force must be one of {PRESSURE_FORCES}, "
+                         f"got {pressure_force!r}")
+    centred = pressure_force == 'centred'
     n_phases = mps.n_phases
     has_p_phase = hasattr(v, 'p_phase')
     is_interface_i = bool(getattr(v, 'is_interface', False))
@@ -277,8 +373,12 @@ def multiphase_stress_force(
                 p_i_k = p_j_k = float(v_j.p_phase[k])
             mu_k = _face_viscosity_for_phase(mps, v, v_j, k)
 
-            F += pressure_flux(p_i_k, p_j_k, A_k)
+            if centred:
+                F += pressure_flux(p_i_k, p_j_k, A_k)
             F += viscous_flux(mu_k, delta_u, d_ij, A_k)
+
+    if not centred:
+        F += pressure_force_energy_gradient(v, dim, HC)
 
     # --- Surface tension on sharp interface vertices only ---
     if is_interface_i:
@@ -445,13 +545,15 @@ def multiphase_stress_acceleration(
     curvature_path: str = 'integrated',
     area_orientation: str = 'primal_edge',
     face_closure: str = 'renormalise',
+    pressure_force: str = 'centred',
 ) -> np.ndarray:
     """Acceleration from multiphase stress: a_i = F_i / m_i."""
     F = multiphase_stress_force(v, dim=dim, mps=mps, HC=HC,
                                 pressure_model=pressure_model,
                                 curvature_path=curvature_path,
                                 area_orientation=area_orientation,
-                                face_closure=face_closure)
+                                face_closure=face_closure,
+                                pressure_force=pressure_force)
     if v.m < 1e-30:
         return np.zeros(dim)
     return F / v.m

@@ -85,8 +85,12 @@ class TestHertzContact:
             u_j=np.array([0.0, 1.0, 0.0]),
         )
         result = model.compute(c)
-        # F_t should be in -y direction (opposing j's tangential motion)
-        assert result.F_t[1] < 0
+        # F_t is the force on i.  i slides in -y relative to j, so friction
+        # drags i in +y and j in -y (opposing j's tangential motion).
+        # Re-pinned 2026-12-07: this test asserted F_t[1] < 0, the sign that
+        # accelerated the sliding (it fed energy into the contact).
+        assert result.F_t[1] > 0
+        assert result.total_force_on_j[1] < 0
 
     def test_damping_reduces_force(self):
         """Damping term changes force magnitude when particles approach."""

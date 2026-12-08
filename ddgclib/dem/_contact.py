@@ -38,11 +38,13 @@ class Contact:
     x_contact : np.ndarray
         Contact point position.
     v_rel : np.ndarray
-        Relative velocity at contact point (including rotation).
+        Velocity of the contact point of i relative to that of j
+        (including rotation).
     v_n : float
-        Normal component of relative velocity (positive = approaching).
+        Normal component ``v_rel . n_ij``, the overlap rate
+        ``d(delta_n)/dt`` (positive = approaching).
     v_t : np.ndarray
-        Tangential component of relative velocity.
+        Tangential component of relative velocity (sliding of i on j).
     """
 
     p_i: Particle
@@ -141,12 +143,18 @@ def _sphere_sphere_test(
     # Contact point: weighted by radii on the overlap midline
     x_contact = p_i.x_a[:dim] + (p_i.radius - 0.5 * delta_n) * n_ij
 
-    # Relative velocity at contact (including tangential from rotation)
-    v_rel = p_j.u[:dim] - p_i.u[:dim]
+    # Velocity of the contact point of i relative to that of j (including
+    # rotation).  With n_ij from i to j, v_n = v_rel . n_ij is the overlap
+    # rate d(delta_n)/dt (positive on approach) and v_t the sliding
+    # velocity of i on j: the dashpot c v_n and the friction -F_t t_hat of
+    # the force models then dissipate.  Until 2026-12-07 this was u_j - u_i
+    # (j relative to i), which made both terms feed energy in (restitution
+    # 1.90 for an exact 0.527).
+    v_rel = p_i.u[:dim] - p_j.u[:dim]
     if dim == 3:
         r_i = x_contact - p_i.x_a[:dim]
         r_j = x_contact - p_j.x_a[:dim]
-        v_rel = v_rel + np.cross(p_j.omega, r_j) - np.cross(p_i.omega, r_i)
+        v_rel = v_rel + np.cross(p_i.omega, r_i) - np.cross(p_j.omega, r_j)
 
     v_n = float(np.dot(v_rel, n_ij))
     v_t = v_rel - v_n * n_ij

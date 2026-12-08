@@ -390,6 +390,68 @@ def _fixup_periodic_duals(HC, dim, periodic_axes, domain_bounds):
                     processed_duals.add(id(best_vd))
 
 
+def periodic_simplex_dual_face_areas(HC, dim: int,
+                                     periods: list[float]) -> dict:
+    """:func:`hyperct.ddg.simplex_dual_face_areas` on a periodic complex.
+
+    The same exact barycentric face of every edge, summed over the
+    simplices of ``HC._simplices``,
+    ``A_ij = sum_T |T| (grad(phi_j) - grad(phi_i)) / (dim + 1)``, with
+    the edge vectors of every simplex taken by the minimum-image rule
+    (*periods*: the period per axis, ``0`` on a non-periodic axis).  The
+    simplices that cross a seam are cached with raw coordinates, so the
+    hyperct function measures them stretched across the box.  Flat
+    simplices get the orientation of their neighbours
+    (``hyperct.ddg._dual_volume._orientation_signs``, on the real vertex
+    indices, so across the seam too).  Layout ``{id(v): {id(w): A_vw}}``.
+    """
+    import math
+    from itertools import combinations
+    from hyperct.ddg._dual_volume import _orientation_signs
+
+    verts = list(HC.V)
+    index = {id(v): k for k, v in enumerate(verts)}
+    tops = [s for s in HC._simplices if len(s) == dim + 1]
+    if not tops:
+        return {}
+    idx = np.array([[index[id(w)] for w in s] for s in tops], dtype=np.intp)
+    P = np.array([v.x_a[:dim] for v in verts], dtype=float)[idx]
+    E = P[:, 1:, :] - P[:, :1, :]
+    for ax, p in enumerate(periods):
+        if p:
+            E[..., ax] -= p * np.round(E[..., ax] / p)
+    C = np.empty_like(E)
+    if dim == 3:
+        C[:, 0] = np.cross(E[:, 1], E[:, 2])
+        C[:, 1] = np.cross(E[:, 2], E[:, 0])
+        C[:, 2] = np.cross(E[:, 0], E[:, 1])
+    else:
+        C[:, 0, 0], C[:, 0, 1] = E[:, 1, 1], -E[:, 1, 0]
+        C[:, 1, 0], C[:, 1, 1] = -E[:, 0, 1], E[:, 0, 0]
+    det = np.einsum('tc,tc->t', E[:, 0], C[:, 0])
+    s = _orientation_signs(idx, det)
+    B = np.empty_like(P)                      # s |T| grad(phi_k)
+    B[:, 1:] = C * (s / math.factorial(dim))[:, None, None]
+    B[:, 0] = -B[:, 1:].sum(axis=1)
+    I, J, A = [], [], []
+    for a, b in combinations(range(dim + 1), 2):
+        piece = (B[:, b] - B[:, a]) / (dim + 1)
+        I += [idx[:, a], idx[:, b]]
+        J += [idx[:, b], idx[:, a]]
+        A += [piece, -piece]
+    n_v = len(verts)
+    key, inv = np.unique(np.concatenate(I) * n_v + np.concatenate(J),
+                         return_inverse=True)
+    acc = np.zeros((len(key), dim))
+    np.add.at(acc, inv, np.concatenate(A))
+    ids = [id(v) for v in verts]
+    out: dict = {}
+    for e, k in enumerate(key):
+        i, j = divmod(int(k), n_v)
+        out.setdefault(ids[i], {})[ids[j]] = acc[e]
+    return out
+
+
 # ---------------------------------------------------------------------------
 # retopologize_periodic — main entry point
 # ---------------------------------------------------------------------------
@@ -443,12 +505,15 @@ def retopologize_periodic(
         ``None`` / ``'p_ij_ring'`` the legacy ring walk, ``'p_ij'`` the
         exact polygon per edge, ``'p_ij_simplex'`` the exact polygons of
         every edge cached from ``HC._simplices``; see
-        :func:`ddgclib.methods._retopo._set_edge_area_source`.  LIMIT of
-        every source here: the seam simplices are cached with raw
-        (unwrapped) coordinates, so the dual faces of edges that cross
-        a periodic seam are those of the unwrapped triangle / tetrahedron
-        (2D ``dual_area_vector`` rebuilds them with minimum-image
-        coordinates, 3D does not).
+        :func:`ddgclib.methods._retopo._set_edge_area_source`.  The seam
+        simplices are cached with raw (unwrapped) coordinates.
+        ``'p_ij_simplex'`` measures them with minimum-image edge vectors
+        (:func:`periodic_simplex_dual_face_areas`, 2026-12-08), and the
+        two-point viscous flux then reads the minimum-image edge vector
+        too (``stress.stress_force``).  LIMIT of the other sources: the
+        dual faces of edges that cross a periodic seam are those of the
+        unwrapped tetrahedron (2D ``dual_area_vector`` rebuilds them with
+        minimum-image coordinates, 3D does not).
     skip_triangulation : bool
         Keep the connectivity (and ``HC._simplices``) and only wrap the
         positions, retag the boundary and rebuild the duals and dual
@@ -610,7 +675,11 @@ def retopologize_periodic(
     #     edge_area_source; this path builds no batch_e_star fan cache)
     cache_dual_volumes(HC, dim)
     from ddgclib.methods._retopo import _set_edge_area_source
-    _set_edge_area_source(HC, dim, edge_area_source, 'retopologize_periodic')
+    periods = [0.0] * dim
+    for ax in periodic_axes:
+        periods[ax] = domain_bounds[ax][1] - domain_bounds[ax][0]
+    _set_edge_area_source(HC, dim, edge_area_source, 'retopologize_periodic',
+                          periods=periods)
 
     # 12. Populate bV: the non-periodic boundary vertices (hull), or the
     #     surviving members (membership; NOTE(laneL) in _retopologize)

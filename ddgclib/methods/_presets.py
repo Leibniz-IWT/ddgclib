@@ -873,6 +873,150 @@ PRESETS: dict[str, SolverMethods] = {
               'OutletDeleteBC and PeriodicInletBC; no force, no dual mesh '
               '(the demo advected the vertices in its own loop until laneX).',
     ),
+    # ------------------------------------------------------------------
+    # unresolved particle + fluid, one explicit step (2026-12-07)
+    # ------------------------------------------------------------------
+    'settling_sphere_3D': SolverMethods(
+        dim=3, phases='single', integrator='symplectic_euler',
+        connectivity='dual_only_bare', edge_area_source='p_ij_simplex',
+        particle_coupling='two_way', particle_drag_update='exponential',
+        particle_pressure_force='pressure_gradient',
+        label='cases_dynamic/settling_sphere/settling_sphere_3D.py',
+        notes='2026-12-07. One unresolved glass bead (d 50 um, rho 2500) in '
+              'glycerol (rho 1260, mu 1.41) in a closed 1 cm box, reduced '
+              'pressure (no fluid body force, buoyancy added by the coupler), '
+              'Tait n = 1 with c0 = 4 mu / (rho h), refinement 2 (189 '
+              'vertices), 1 viscous time (288 steps, dt = 1260 tau_p), 40 s. '
+              'Terminal velocity 1.00871 v_St (Stokes law), of which +0.00870 '
+              'is the interpolated fluid velocity at the particle; the '
+              'momentum budget of fluid + particle closes to 1.4e-15 of the '
+              'net weight per step and the walls carry 0.99998 of it at the '
+              'end. Refinement 3: 1.02738 v_St; a two-mesh fit gives a '
+              'self-induced +0.95 d / h and a box term -1.93 d / L '
+              '(continuum wall correction about -2.1 d / L). Arm '
+              '.replace(particle_coupling="one_way"): 1.0 v_St to 2e-14, the '
+              'budget misses one net weight per step. Smoke: '
+              'test_case_runners_smoke.py::test_settling_sphere.',
+    ),
+    'settling_sphere_3D_kernel': SolverMethods(
+        dim=3, phases='single', integrator='symplectic_euler',
+        connectivity='dual_only_bare', edge_area_source='p_ij_simplex',
+        particle_coupling='two_way', particle_drag_update='exponential',
+        particle_pressure_force='pressure_gradient',
+        particle_transfer='kernel',
+        particle_self_correction='regularized_stokeslet',
+        label='cases_dynamic/settling_sphere/settling_sphere_3D.py '
+              '--preset settling_sphere_3D_kernel',
+        notes='2026-12-07. settling_sphere_3D with the Wendland C2 transfer '
+              'kernel (support radius --kernel-radius, default 2.5 mm = L / '
+              '4) and the regularized-Stokeslet self correction. Results in '
+              'cases_dynamic/settling_sphere/README.md.',
+    ),
+    'falling_cloud_3D': SolverMethods(
+        dim=3, phases='single', integrator='symplectic_euler',
+        connectivity='dual_only_bare', edge_area_source='p_ij_simplex',
+        particle_coupling='two_way', particle_drag_update='exponential',
+        particle_pressure_force='pressure_gradient',
+        particle_transfer='kernel',
+        particle_self_correction='regularized_stokeslet',
+        label='cases_dynamic/falling_cloud/falling_cloud_3D.py',
+        notes='2026-12-07. Spherical cloud of N unresolved glass beads in '
+              'glycerol in a closed 1 cm box (Metzger et al. 2007, stage 1: '
+              'initial cloud velocity), the coupler of '
+              'settling_sphere_3D_kernel. Results in '
+              'cases_dynamic/falling_cloud/README.md.',
+    ),
+    # 2026-12-07: unidirectional shear flows on the x-periodic channel,
+    # the mesh moves with the fluid and is rebuilt every step
+    'shear_wave_2D': SolverMethods(
+        dim=2, phases='single', integrator='symplectic_euler',
+        connectivity='periodic', periodic_axes=(0,), frozen_set='membership',
+        viscous_flux='simplex_gradient', viscous_dt_factor=0.5,
+        label='cases_dynamic/shear_verification/shear_wave_2D.py',
+        notes='2026-12-07. Decay of u = U sin(pi y / H) exp(-nu pi^2 t / H^2) '
+              'between walls at rest, periodic in x. Results and the '
+              'convergence table in cases_dynamic/shear_verification/'
+              'README.md.',
+    ),
+    'couette_startup_2D': SolverMethods(
+        dim=2, phases='single', integrator='symplectic_euler',
+        connectivity='periodic', periodic_axes=(0,), frozen_set='membership',
+        viscous_flux='simplex_gradient', viscous_dt_factor=0.5,
+        label='cases_dynamic/shear_verification/couette_startup_2D.py',
+        notes='2026-12-07. Fluid at rest, the top wall starts at U at t = 0 '
+              '(series solution), periodic in x. Results in '
+              'cases_dynamic/shear_verification/README.md.',
+    ),
+    'stokes_second_2D': SolverMethods(
+        dim=2, phases='single', integrator='symplectic_euler',
+        connectivity='periodic', periodic_axes=(0,), frozen_set='membership',
+        viscous_flux='simplex_gradient', viscous_dt_factor=0.5,
+        label='cases_dynamic/shear_verification/stokes_second_2D.py',
+        notes="2026-12-07. Stokes' second problem: the bottom wall "
+              'oscillates as U cos(omega t), started from the exact periodic '
+              'state, periodic in x. Results in '
+              'cases_dynamic/shear_verification/README.md.',
+    ),
+    # 2026-12-07: solution-level comparison of the viscous fluxes in 3D
+    'viscous_decay_3D': SolverMethods(
+        dim=3, phases='single', integrator='symplectic_euler',
+        connectivity='delaunay', viscous_flux='two_point_voronoi',
+        edge_area_source='p_ij_simplex',
+        label='cases_dynamic/viscous_decay_3D/viscous_decay_3D.py',
+        notes='2026-12-07. Decay of u = U sin(pi y) sin(pi z) exp(-2 nu '
+              'pi^2 t) e_x in the unit box, exact velocity on the hull, on a '
+              'jittered Delaunay mesh at rest; arms viscous_flux='
+              '"simplex_gradient" and "two_point" (exact barycentric faces, '
+              'hence edge_area_source). Results in '
+              'cases_dynamic/viscous_decay_3D/README.md.',
+    ),
+    # 2026-12-08: the same mode on an x-periodic mesh that moves with the
+    # fluid and is rebuilt every step
+    'shear_wave_3D': SolverMethods(
+        dim=3, phases='single', integrator='symplectic_euler',
+        connectivity='periodic', periodic_axes=(0,), frozen_set='membership',
+        viscous_flux='two_point_voronoi', edge_area_source='p_ij_simplex',
+        viscous_dt_factor=0.5,
+        label='cases_dynamic/shear_wave_3D/shear_wave_3D.py',
+        notes='2026-12-08. Decay of u = U sin(pi y) sin(pi z) exp(-2 nu pi^2 '
+              't) e_x between no-slip walls at y, z = 0, 1, periodic in x, '
+              'the mesh moves with the fluid; arms viscous_flux='
+              '"simplex_gradient" and "two_point" (exact barycentric faces, '
+              'hence edge_area_source; fixed step). Results in '
+              'cases_dynamic/shear_wave_3D/README.md.',
+    ),
+    # 2026-12-08: what a Delaunay reconnection does to parcels that keep
+    # their mass (static flip test, no force integration)
+    'reconnection_static_2D': SolverMethods(
+        dim=2, phases='single', connectivity='delaunay',
+        viscous_flux='simplex_gradient',
+        label='cases_dynamic/reconnection_conservation/static_flip.py',
+        notes='2026-12-08. Jittered box moved along a smooth field, each '
+              'rebuild measured against the old connectivity at the same '
+              'positions; masses untouched (remap None). Results in '
+              'cases_dynamic/reconnection_conservation/README.md.',
+    ),
+    'reconnection_static_3D': SolverMethods(
+        dim=3, phases='single', connectivity='delaunay',
+        viscous_flux='simplex_gradient', edge_area_source='p_ij_simplex',
+        label='cases_dynamic/reconnection_conservation/static_flip.py',
+        notes='2026-12-08. 3D counterpart of reconnection_static_2D (exact '
+              'barycentric faces for the pressure force). Results in '
+              'cases_dynamic/reconnection_conservation/README.md.',
+    ),
+    # 2026-12-08: weakly compressible Taylor-Green flow in the doubly
+    # periodic box, mass carried through the rebuild of every step
+    'reconnection_tg_2D': SolverMethods(
+        dim=2, phases='single', integrator='symplectic_euler',
+        connectivity='periodic', periodic_axes=(0, 1),
+        viscous_flux='simplex_gradient', viscous_dt_factor=0.5,
+        label='cases_dynamic/reconnection_conservation/taylor_green_2D.py',
+        notes='2026-12-08. Linear Tait EOS, nodal pressure from m_i / V_i, '
+              'masses carried through every periodic Delaunay rebuild '
+              '(remap None). The other arms of the runner are replace()s of '
+              'this preset. Results in '
+              'cases_dynamic/reconnection_conservation/README.md.',
+    ),
 }
 
 

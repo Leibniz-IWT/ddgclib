@@ -52,7 +52,8 @@ __all__ = ['SolverMethods']
 # Fields that are only meaningful for the multiphase pipeline.  For a
 # single-phase config they must stay at their defaults.
 _MULTI_ONLY = ('projection_every', 'split_method', 'curvature_path',
-               'phase_ledger', 'face_closure', 'simplex_vote')
+               'phase_ledger', 'face_closure', 'simplex_vote',
+               'pressure_force')
 
 # Connectivity values whose retopology function runs the multiphase
 # redistribution block (so remap / projection_every can apply).
@@ -73,6 +74,11 @@ _HULL_REBUILDING = ('delaunay', 'periodic')
 _EDGE_AREA_CONNECTIVITIES = ('delaunay', 'dual_only', 'dual_only_bare',
                              'delaunay_material', 'periodic')
 _FAN_CACHE_CONNECTIVITIES = ('delaunay', 'dual_only')
+
+# Axes of the unresolved-particle coupler (ddgclib.dem.FluidParticleCoupler).
+_PARTICLE_AXES = ('particle_coupling', 'particle_drag_update',
+                  'particle_pressure_force', 'particle_transfer',
+                  'particle_self_correction')
 
 
 @dataclass(frozen=True)
@@ -103,12 +109,19 @@ class SolverMethods:
     curvature_path: str = 'integrated'
     face_closure: str = 'renormalise'
     pressure_flux: str = 'centred'
+    pressure_force: str = 'centred'
     viscous_flux: str = 'two_point'
     area_orientation: str = 'primal_edge'
     force_balance: str | None = None
     edge_area_source: str | None = None
     density_diffusion: float | None = None
+    viscous_dt_factor: float | None = None
     contact_line: str | None = None
+    particle_coupling: str = 'one_way'
+    particle_drag_update: str = 'explicit'
+    particle_pressure_force: str | None = None
+    particle_transfer: str = 'idw'
+    particle_self_correction: str | None = None
     displacement_eps: float | None = None
     merge_cdist: float | None = None
     merge_method: str = 'merge_all'
@@ -140,10 +153,26 @@ class SolverMethods:
         self._check_choice('curvature_path', self.curvature_path)
         self._check_choice('face_closure', self.face_closure)
         self._check_choice('pressure_flux', self.pressure_flux)
+        self._check_choice('pressure_force', self.pressure_force)
         self._check_choice('viscous_flux', self.viscous_flux)
         self._check_choice('area_orientation', self.area_orientation)
         self._check_choice('force_balance', self.force_balance)
         self._check_choice('backend', self.backend)
+        for name in _PARTICLE_AXES:
+            self._check_choice(name, getattr(self, name))
+            if getattr(self, name) != AXES[name].default and (
+                    self.phases != 'single'):
+                # 2026-12-07: the coupler is tested on the single-phase
+                # force only (the settling-sphere case).
+                raise ValueError(
+                    f"{name}={getattr(self, name)!r} is implemented for "
+                    "phases='single' only")
+        if self.particle_self_correction is not None and (
+                self.particle_transfer != 'kernel' or self.dim != 3):
+            raise ValueError(
+                "particle_self_correction='regularized_stokeslet' needs "
+                "particle_transfer='kernel' and dim=3 (the self-mobility is "
+                "that of the kernel in unbounded 3D Stokes flow)")
 
         if self.edge_area_source is not None:
             # 3D axis (laneQ): the retopology that runs must be one that
@@ -176,6 +205,20 @@ class SolverMethods:
 
         if self.density_diffusion is not None and not self.density_diffusion > 0:
             raise ValueError("density_diffusion must be None or > 0")
+        if self.viscous_dt_factor is not None:
+            # 2026-12-07: the bound is the stiffness diagonal of the
+            # simplex-gradient flux, read by symplectic_euler only
+            if not self.viscous_dt_factor > 0:
+                raise ValueError("viscous_dt_factor must be None or > 0")
+            if (self.phases != 'single'
+                    or self.viscous_flux not in ('simplex_gradient',
+                                                 'two_point_voronoi')
+                    or self.integrator != 'symplectic_euler'):
+                raise ValueError(
+                    "viscous_dt_factor bounds the step by the stiffness of "
+                    "viscous_flux='simplex_gradient' or 'two_point_voronoi' "
+                    "(phases='single') and is applied by "
+                    "integrator='symplectic_euler' only")
         if self.contact_line is not None:
             # laneI: the free-surface energy gradient is a single-phase
             # operator on the boundary facets of the simplex cache.
@@ -207,18 +250,35 @@ class SolverMethods:
         if self.phases == 'multi':
             if self.pressure_flux != AXES['pressure_flux'].default:
                 raise ValueError("pressure_flux applies to phases='single' only "
-                                 "(the multiphase force hard-codes the centred flux)")
+                                 "(the multiphase force has its own axis, "
+                                 "pressure_force)")
+            if (self.pressure_force == 'energy_gradient'
+                    and self.split_method != 'neighbour_count'):
+                # laneF 2026-12: the force is the gradient of the
+                # sub-volumes of ONE split.
+                raise ValueError(
+                    "pressure_force='energy_gradient' is the gradient of the "
+                    "sub-volumes of split_method='neighbour_count' only "
+                    f"(got {self.split_method!r})")
             if self.viscous_flux != AXES['viscous_flux'].default:
                 raise ValueError("viscous_flux applies to phases='single' only "
                                  "(the multiphase force hard-codes the two-point flux)")
             if self.density_diffusion is not None:
                 raise ValueError("density_diffusion applies to phases='single' only")
-        if self.connectivity == 'periodic' and 'simplex_gradient' in (
-                self.pressure_flux, self.viscous_flux):
+        # 2026-12-07: viscous_flux='simplex_gradient' reads the seam
+        # simplices with minimum-image edge vectors (stress._simplex_fan,
+        # test_periodic_simplex_gradient.py), and so does
+        # 'two_point_voronoi' (2026-12-08, test_periodic_voronoi_viscous_
+        # flux.py); the two pressure values below are not tested on the
+        # periodic path
+        if self.connectivity == 'periodic' and (
+                self.pressure_flux == 'simplex_gradient'
+                or self.pressure_force == 'energy_gradient'):
             raise ValueError(
-                "the 'simplex_gradient' fluxes are not available under "
-                "connectivity='periodic' (the seam simplices are cached with "
-                "raw coordinates, laneP)")
+                "pressure_flux='simplex_gradient' and "
+                "pressure_force='energy_gradient' are not available under "
+                "connectivity='periodic' (not tested on the seam simplices, "
+                "laneP)")
         if self.density_diffusion is not None and self.integrator not in (
                 'euler', 'symplectic_euler'):
             raise ValueError("density_diffusion is only implemented on the "
@@ -352,17 +412,28 @@ class SolverMethods:
             if not self.redistribute_mass:
                 raise ValueError("remap='conservative' requires "
                                  "redistribute_mass=True")
-            if self.connectivity == 'periodic' and not multi:
-                raise ValueError(
-                    "remap='conservative' on connectivity='periodic' is "
-                    "implemented for phases='multi' only "
-                    "(retopologize_multiphase_periodic, laneG); the "
-                    "single-phase periodic rebuild has no remap")
+            # 2026-12-08: the single-phase remap also runs around the
+            # periodic rebuild (_retopologize, reconnection_conservation)
             if self.connectivity not in _RECONNECTING:
                 raise ValueError(
                     f"remap='conservative' is a silent no-op under "
                     f"connectivity={self.connectivity!r}; use 'delaunay', "
                     f"'adaptive' or 'delaunay_material', or set remap=None")
+        if self.remap == 'volume':
+            # 2026-12-08 (cases_dynamic/reconnection_conservation): masses
+            # kept, the EOS volume carried through the rebuild by
+            # _retopologize (Delaunay and periodic paths only)
+            if multi:
+                raise ValueError("remap='volume' is implemented for "
+                                 "phases='single' only")
+            if self.redistribute_mass:
+                raise ValueError("remap='volume' keeps every mass: set "
+                                 "redistribute_mass=False")
+            if self.connectivity not in ('delaunay', 'periodic'):
+                raise ValueError(
+                    "remap='volume' is applied by _retopologize on "
+                    "connectivity 'delaunay' or 'periodic' only, not "
+                    f"{self.connectivity!r}")
         if self.projection_every > 1:
             if not self.redistribute_mass:
                 raise ValueError("projection_every > 1 requires "
@@ -701,14 +772,14 @@ class SolverMethods:
                 pressure_model=None,
                 body_force: Any = None, free_surface=None,
                 gamma: float | None = None,
-                damping: float = 0.0) -> Callable:
+                damping: float = 0.0, coupler=None) -> Callable:
         """Acceleration function bound the canonical way.
 
         single-phase: ``partial(dudt_i, dim, mu, HC, pressure_model
         [, pressure_flux][, viscous_flux][, area_orientation])``
         multiphase:   ``partial(multiphase_dudt_i, dim, mps, HC,
         pressure_model[, curvature_path][, area_orientation]
-        [, face_closure])``
+        [, face_closure][, pressure_force])``
         film:         ``partial(surface_tension_acceleration, gamma,
         damping, dim, HC)`` (laneX; *gamma* required, the velocity
         damping is the film's only dissipation)
@@ -723,7 +794,13 @@ class SolverMethods:
         force included) as ``a - v.F_ref / v.m``
         (:func:`ddgclib.operators.force_balance.balanced_dudt`); the
         setup records ``v.F_ref`` with :meth:`record_reference_force`.
+        *coupler* (the :class:`ddgclib.dem.FluidParticleCoupler` of
+        :meth:`particle_coupler`, required by
+        ``particle_coupling='two_way'``): two-way adds the drag reaction
+        as ``v.dem_feedback_force / v.m``; one-way reads nothing.  A
+        coupler with a pressure force must carry the same *body_force*.
         """
+        self._check_coupler(HC, coupler, body_force)
         if (self.contact_line is not None) != (free_surface is not None):
             raise ValueError(
                 "contact_line='energy_gradient' needs free_surface=FreeSurface"
@@ -777,9 +854,11 @@ class SolverMethods:
                 kw['area_orientation'] = self.area_orientation
             if self.face_closure != AXES['face_closure'].default:
                 kw['face_closure'] = self.face_closure
+            if self.pressure_force != AXES['pressure_force'].default:
+                kw['pressure_force'] = self.pressure_force
             fn = partial(multiphase_dudt_i, **kw)
         if body_force is None and free_surface is None:
-            return self._balanced(fn)
+            return self._balanced(self._particle_feedback(fn, coupler))
         _stress_fn = fn
         if free_surface is not None:
             _surface = free_surface.force
@@ -790,7 +869,7 @@ class SolverMethods:
             fn.stress_fn = _stress_fn            # type: ignore[attr-defined]
             fn.free_surface = free_surface       # type: ignore[attr-defined]
             if body_force is None:
-                return self._balanced(fn)
+                return self._balanced(self._particle_feedback(fn, coupler))
         g_vec = np.asarray(body_force, dtype=float)
         if g_vec.shape != (self.dim,):
             raise ValueError(f"body_force must have exactly {self.dim} "
@@ -804,7 +883,83 @@ class SolverMethods:
         dudt_with_body_force.body_force = g_vec     # type: ignore[attr-defined]
         if free_surface is not None:
             dudt_with_body_force.free_surface = free_surface  # type: ignore[attr-defined]
-        return self._balanced(dudt_with_body_force)
+        return self._balanced(
+            self._particle_feedback(dudt_with_body_force, coupler))
+
+    def particle_coupler(self, HC, ps, *, mu: float, rho_f: float,
+                         drag_model: str = 'stokes', n_nearest: int = 6,
+                         body_force: Any = None,
+                         kernel_radius: float | None = None):
+        """The :class:`ddgclib.dem.FluidParticleCoupler` of this config:
+        axes ``particle_drag_update``, ``particle_pressure_force``,
+        ``particle_transfer`` and ``particle_self_correction``.
+        *body_force* is the body force per unit mass the fluid force
+        carries (the ``body_force=`` given to :meth:`dudt_fn`; ``None``
+        when the fluid carries the reduced pressure).  *kernel_radius*
+        (a length, required by and only by ``particle_transfer=
+        'kernel'``) is the support radius of the transfer kernel;
+        *n_nearest* applies to ``'idw'``."""
+        from ddgclib.dem._coupling import FluidParticleCoupler
+        return FluidParticleCoupler(
+            HC, ps, dim=self.dim, drag_model=drag_model, mu=mu, rho_f=rho_f,
+            n_nearest=n_nearest, drag_update=self.particle_drag_update,
+            pressure_force=self.particle_pressure_force,
+            body_force=body_force, transfer=self.particle_transfer,
+            kernel_radius=kernel_radius,
+            self_correction=self.particle_self_correction)
+
+    def _check_coupler(self, HC, coupler, body_force) -> None:
+        """The coupler handed to :meth:`dudt_fn` must be the one this
+        config builds, on this complex, with the fluid's body force."""
+        if coupler is None:
+            if self.particle_coupling == 'two_way':
+                raise ValueError(
+                    "particle_coupling='two_way' needs coupler= (build it "
+                    "with methods.particle_coupler(HC, ps, ...))")
+            return
+        if coupler.HC is not HC:
+            raise ValueError("the coupler is bound to a different complex")
+        if (coupler.drag_update != self.particle_drag_update
+                or coupler.pressure_force != self.particle_pressure_force
+                or coupler.transfer != self.particle_transfer
+                or coupler.self_correction != self.particle_self_correction):
+            raise ValueError(
+                f"coupler (drag_update={coupler.drag_update!r}, "
+                f"pressure_force={coupler.pressure_force!r}, transfer="
+                f"{coupler.transfer!r}, self_correction="
+                f"{coupler.self_correction!r}) was not built by "
+                f"this config (particle_drag_update="
+                f"{self.particle_drag_update!r}, particle_pressure_force="
+                f"{self.particle_pressure_force!r}, particle_transfer="
+                f"{self.particle_transfer!r}, particle_self_correction="
+                f"{self.particle_self_correction!r}): use "
+                "methods.particle_coupler(...)")
+        g_f = (np.zeros(self.dim) if body_force is None
+               else np.asarray(body_force, dtype=float))
+        if (coupler.pressure_force is not None
+                and not np.array_equal(coupler.body_force, g_f)):
+            raise ValueError(
+                f"the coupler's body_force {coupler.body_force.tolist()} is "
+                f"not the fluid's {g_f.tolist()}: the pressure force would "
+                "count the hydrostatic buoyancy twice or not at all")
+
+    def _particle_feedback(self, fn: Callable, coupler) -> Callable:
+        """*fn* itself, or *fn* plus the drag reaction of the coupler
+        ``v.dem_feedback_force / v.m`` (axis particle_coupling)."""
+        if self.particle_coupling != 'two_way':
+            return fn
+        dim = self.dim
+
+        def dudt_two_way(v):
+            fb = getattr(v, 'dem_feedback_force', None)
+            a = fn(v)
+            return a if fb is None else a + fb[:dim] / v.m
+
+        for attr in ('stress_fn', 'body_force', 'free_surface'):
+            if hasattr(fn, attr):
+                setattr(dudt_two_way, attr, getattr(fn, attr))
+        dudt_two_way.coupler = coupler           # type: ignore[attr-defined]
+        return dudt_two_way
 
     def _balanced(self, fn: Callable) -> Callable:
         """*fn* itself, or its well-balanced wrapper (axis force_balance)."""
@@ -852,13 +1007,17 @@ class SolverMethods:
                   mps=None, custom: Callable | None = None,
                   boundary_filter: Callable | None = None,
                   pressure_model=None, domain_bounds=None,
+                  mu: float | None = None,
                   **extra: Any) -> float:
         """Run the configured integrator; returns the final time.
 
         *extra* is forwarded verbatim (``save_every``, ``rtol``,
         ``velocity_only``, extra ``dudt_fn`` kwargs, ...).  Fixed-step
         integrators need *n_steps*; ``euler_adaptive`` needs *t_end*
-        (its *dt* is ``dt_initial``).
+        (its *dt* is ``dt_initial``).  With ``viscous_dt_factor`` set,
+        *dt* is the largest step, every step is bounded by the stiffness
+        of the current mesh (viscosity *mu*, required then and only
+        then) and the run ends at *t_end* (*n_steps* is not read).
         """
         import ddgclib.dynamic_integrators as _di
         fn = getattr(_di, self.integrator)
@@ -893,12 +1052,27 @@ class SolverMethods:
                 f"wall_clamp={self.wall_clamp!r} but the bc_set has no "
                 "WallClampBC: the setup must add methods.wall_clamp_bc(...) "
                 "to it (or run the configuration .replace(wall_clamp=None))")
+        if (mu is not None) != (self.viscous_dt_factor is not None):
+            raise ValueError(
+                "mu= is read by the step bound of viscous_dt_factor and "
+                "needed by it (the force carries its own mu in dudt_fn)")
         if self.integrator == 'euler_adaptive':
             if t_end is None:
                 raise ValueError("euler_adaptive needs t_end=")
             return fn(HC, bV, dudt_fn, dt_initial=dt, t_end=t_end,
                       dim=self.dim, callback=callback, bc_set=bc_set, **kw)
-        if n_steps is None:
+        if self.viscous_dt_factor is not None:
+            if t_end is None:
+                raise ValueError("viscous_dt_factor needs t_end= (the step "
+                                 "follows the mesh, n_steps is not read)")
+            from ddgclib.operators.time_step import simplex_viscous_dt
+            dt_kw: dict[str, Any] = dict(dim=self.dim, mu=mu,
+                                         c_visc=self.viscous_dt_factor)
+            if self.viscous_flux != 'simplex_gradient':
+                dt_kw['viscous_flux'] = self.viscous_flux
+            kw['dt_fn'] = partial(simplex_viscous_dt, **dt_kw)
+            kw['t_end'] = t_end
+        elif n_steps is None:
             raise ValueError(f"{self.integrator} needs n_steps=")
         return fn(HC, bV, dudt_fn, dt=dt, n_steps=n_steps, dim=self.dim,
                   callback=callback, bc_set=bc_set, **kw)

@@ -5,6 +5,18 @@ surface_evolver
 shgo
 hyperct
 hyperct_examples
+## Manuscript and prelimary studies
+cases_mean_flow/equil_bubble/manuscript
+cases_mean_flow/equil_bubble/regolith
+cases_mean_flow/equil_bubble/ternary_sigma
+cases_mean_flow/equil_bubble/fig/detachment_rates
+cases_mean_flow/equil_bubble/_epsr_check_2026-12-02
+cases_mean_flow/equil_bubble/setschenov_check
+cases_mean_flow/equil_bubble/production_coupling
+cases_mean_flow/equil_bubble/enrtl_fit/
+cases_mean_flow/equil_bubble/scratch_refute.py
+cases_mean_flow/equil_bubble/scratch_refute2.py
+
 
 # data and images
 *.png
@@ -143,3 +155,24 @@ CLAUDE.md
 DEVELOPMENT.md
 ARCHITECTURE.md
 FEATURES.md
+lit
+ddg-lit
+LIBRARY_AUDIT.md
+cleanup_private_files.sh
+prompt
+planning_prompt
+
+# Other:
+.bash_profile
+.bashrc
+.git_backup/
+.gitconfig
+.gitmodules
+.profile
+.pylintrc
+.ripgreprc
+.stress_computation.txt.kate-swp
+.vscode
+.zprofile
+.zshrc
+

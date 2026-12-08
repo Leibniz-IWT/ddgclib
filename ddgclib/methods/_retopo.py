@@ -52,13 +52,16 @@ __all__ = ['bare_dual_refresh', 'retopologize_multiphase_periodic',
            'retopologize_material_delaunay']
 
 
-def _set_edge_area_source(HC, dim, edge_area_source, where):
+def _set_edge_area_source(HC, dim, edge_area_source, where, periods=None):
     """The 3D dual face source of a retopology that builds no fan cache
     (method axis ``edge_area_source``, laneQ): ``'p_ij_simplex'`` fills
     ``HC._edge_area_cache`` from ``hyperct.ddg.simplex_dual_face_areas``,
     ``'p_ij'`` and ``'p_ij_ring'`` (the legacy ring walk, = ``None``)
     leave it empty and tag the per-edge construction on
-    ``HC._edge_area_source``.  ``'e_star_cache'`` is not built here."""
+    ``HC._edge_area_source``.  ``'e_star_cache'`` is not built here.
+    *periods* (the periodic path, 2026-12-08): ``'p_ij_simplex'`` reads
+    the seam simplices with minimum-image edge vectors
+    (:func:`ddgclib.geometry.periodic.periodic_simplex_dual_face_areas`)."""
     if edge_area_source is None:
         edge_area_source = 'p_ij_ring'
     if edge_area_source not in ('p_ij', 'p_ij_simplex', 'p_ij_ring'):
@@ -70,7 +73,11 @@ def _set_edge_area_source(HC, dim, edge_area_source, where):
         if edge_area_source != 'p_ij_ring':
             raise ValueError("edge_area_source is a 3D axis")
         return
-    if edge_area_source == 'p_ij_simplex':
+    if edge_area_source == 'p_ij_simplex' and periods is not None:
+        from ddgclib.geometry.periodic import periodic_simplex_dual_face_areas
+        HC._edge_area_cache = periodic_simplex_dual_face_areas(HC, dim,
+                                                               periods)
+    elif edge_area_source == 'p_ij_simplex':
         from hyperct.ddg import simplex_dual_face_areas
         HC._edge_area_cache = simplex_dual_face_areas(HC, dim)
     else:

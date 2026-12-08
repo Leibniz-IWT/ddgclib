@@ -185,9 +185,19 @@ def _retopologize(HC, bV, dim, boundary_filter=None, merge_cdist=None,
 
         Requires *pressure_model* (an EOS with ``.density``) and
         ``redistribute_mass=True``; no-op when *skip_triangulation* is
-        True; not available on the periodic path.  The multiphase
+        True; on the periodic path since 2026-12-08.  The multiphase
         counterpart is ``_retopologize_multiphase(retopo_remap=...)``.
         See docs_temp/debug_session/laneK-single-phase-eos-instability.md.
+
+        ``'volume'`` (2026-12-08, cases_dynamic/reconnection_conservation):
+        no mass is touched; the volume the EOS reads is carried through
+        the rebuild instead
+        (:func:`~ddgclib.operators.mass_redistribution.carry_dual_volume_offsets`:
+        ``v.dual_vol`` becomes the new dual volume plus a per-vertex
+        offset that absorbs the rebuild's jump).  Mass, momentum, the
+        pressure and the stored energy are then all unchanged by the
+        rebuild.  Excludes ``redistribute_mass=True``; Delaunay and
+        periodic paths.
     remap_unchanged : {'keep', 'reconstruct'}
         What the conservative remap does when the rebuild returns the
         edge set it started from (method axis ``remap_unchanged``; read
@@ -276,9 +286,9 @@ def _retopologize(HC, bV, dim, boundary_filter=None, merge_cdist=None,
         3. Tag ``v.boundary`` on all vertices
         4. Recompute barycentric dual mesh via ``compute_vd``
     """
-    if retopo_remap not in (None, 'conservative'):
+    if retopo_remap not in (None, 'conservative', 'volume'):
         raise ValueError(
-            f"retopo_remap must be None or 'conservative', "
+            f"retopo_remap must be None, 'conservative' or 'volume', "
             f"got {retopo_remap!r}"
         )
     if merge_method not in ('merge_all', 'mass_conserving'):
@@ -311,12 +321,10 @@ def _retopologize(HC, bV, dim, boundary_filter=None, merge_cdist=None,
     if membership and remesh_mode == 'adaptive' and not skip_triangulation:
         raise ValueError(_MEMBERSHIP_ADAPTIVE_MSG)
     remap_active = retopo_remap == 'conservative' and not skip_triangulation
+    # 2026-12-08 (reconnection_conservation): masses kept, the EOS volume
+    # carried through the rebuild (mass_redistribution.carry_dual_volume_offsets)
+    carry_volume = retopo_remap == 'volume' and not skip_triangulation
     if remap_active:
-        if periodic_axes:
-            raise ValueError(
-                "retopo_remap='conservative' is not implemented on the "
-                "periodic retopology path"
-            )
         if not (redistribute_mass and hasattr(pressure_model, 'density')):
             raise ValueError(
                 "retopo_remap='conservative' requires redistribute_mass=True "
@@ -326,6 +334,20 @@ def _retopologize(HC, bV, dim, boundary_filter=None, merge_cdist=None,
     # Dispatch to periodic path if periodic_axes is set
     if periodic_axes:
         from ddgclib.geometry.periodic import retopologize_periodic
+        # NOTE(reconnection_conservation 2026-12-08): the single-phase
+        # remap (conservative or volume) runs around the periodic rebuild
+        # exactly as around the Delaunay rebuild below; the old volumes
+        # are measured with minimum-image seam simplices.
+        _snap = _edges_old = None
+        if remap_active or carry_volume:
+            from ddgclib.operators.mass_redistribution import (
+                connectivity_dual_volumes, connectivity_edges,
+                snapshot_pressure_fresh,
+            )
+            _snap = (snapshot_pressure_fresh(HC, dim, pressure_model)
+                     if remap_active else connectivity_dual_volumes(HC, dim))
+            if carry_volume or remap_unchanged == 'keep':
+                _edges_old = connectivity_edges(HC)
         retopologize_periodic(
             HC, bV, dim, periodic_axes, domain_bounds,
             boundary_filter=boundary_filter,
@@ -333,6 +355,19 @@ def _retopologize(HC, bV, dim, boundary_filter=None, merge_cdist=None,
             frozen_set=frozen_set,
             edge_area_source=edge_area_source,
         )
+        if remap_active or carry_volume:
+            from ddgclib.operators.mass_redistribution import (
+                carry_dual_volume_offsets, redistribute_mass_single_phase,
+            )
+            changed = (_edges_old is None
+                       or connectivity_edges(HC) != _edges_old)
+            if carry_volume:
+                carry_dual_volume_offsets(HC, _snap if changed else None)
+            elif changed:
+                redistribute_mass_single_phase(
+                    HC, dim, pressure_model, bV=bV, pressure_snapshot=_snap,
+                    include_frozen=True,
+                )
         return
 
     from hyperct.ddg import compute_vd
@@ -357,6 +392,16 @@ def _retopologize(HC, bV, dim, boundary_filter=None, merge_cdist=None,
     elif redistribute_mass and pressure_model is not None:
         from ddgclib.operators.mass_redistribution import snapshot_pressure
         _p_snap = snapshot_pressure(HC)
+    _vol_old = None
+    if carry_volume:
+        if redistribute_mass:
+            raise ValueError("retopo_remap='volume' keeps every mass: it "
+                             "excludes redistribute_mass=True")
+        from ddgclib.operators.mass_redistribution import (
+            connectivity_dual_volumes, connectivity_edges,
+        )
+        _vol_old = connectivity_dual_volumes(HC, dim)
+        _edges_old = connectivity_edges(HC)
 
     if not skip_triangulation:
         # 0. Merge close vertices before retriangulation
@@ -547,6 +592,14 @@ def _retopologize(HC, bV, dim, boundary_filter=None, merge_cdist=None,
         dV = {v for v in dV if boundary_filter(v)}
     bV.clear()
     bV.update(dV)
+
+    # 6b. Volume carried through the rebuild (retopo_remap='volume')
+    if carry_volume:
+        from ddgclib.operators.mass_redistribution import (
+            carry_dual_volume_offsets,
+        )
+        carry_dual_volume_offsets(
+            HC, _vol_old if connectivity_edges(HC) != _edges_old else None)
 
     # 7. Mass redistribution (pressure-preserving)
     if redistribute_mass and pressure_model is not None and _p_snap is not None:
@@ -1283,7 +1336,7 @@ def symplectic_euler(HC, bV, dudt_fn, dt, n_steps, dim=3, callback=None,
                      pressure_model=None, redistribute_mass=False,
                      remesh_mode='delaunay', remesh_kwargs=None,
                      displacement_eps=None, density_diffusion=None,
-                     edge_area_source=None,
+                     edge_area_source=None, dt_fn=None, t_end=None,
                      **dudt_kwargs):
     """Symplectic (semi-implicit) Euler integration.
 
@@ -1330,6 +1383,15 @@ def symplectic_euler(HC, bV, dudt_fn, dt, n_steps, dim=3, callback=None,
         Requires an EOS *pressure_model* (sound speed).  Damps the
         checkerboard density mode of the centred pressure flux; method
         axis ``density_diffusion``.
+    dt_fn : callable or None
+        Step bound from the current mesh, ``dt_fn(HC, verts) -> float``
+        (method axis ``viscous_dt_factor``).  With it every step is
+        ``min(dt, dt_fn(HC, verts), t_end - t)``, evaluated after the
+        retopology of that step on the integrated vertices, and the run
+        ends at *t_end* (*n_steps* is not read).  ``None``: every step
+        is *dt* and the run takes *n_steps* steps.
+    t_end : float or None
+        End time of a run with *dt_fn*.
 
     Returns
     -------
@@ -1339,8 +1401,12 @@ def symplectic_euler(HC, bV, dudt_fn, dt, n_steps, dim=3, callback=None,
     if density_diffusion and not hasattr(pressure_model, 'sound_speed'):
         raise ValueError("density_diffusion needs an EquationOfState "
                          "pressure_model (sound speed)")
+    if dt_fn is not None and t_end is None:
+        raise ValueError("dt_fn needs t_end")
     t = 0.0
-    for step in range(n_steps):
+    step = 0
+    while (step < n_steps if dt_fn is None
+           else t_end - t > 1e-12 * t_end):
         _do_retopologize(HC, bV, dim, boundary_filter, retopologize_fn,
                              merge_cdist, periodic_axes=periodic_axes,
                              domain_bounds=domain_bounds, backend=backend,
@@ -1352,26 +1418,28 @@ def symplectic_euler(HC, bV, dudt_fn, dt, n_steps, dim=3, callback=None,
                              displacement_eps=displacement_eps,
                              edge_area_source=edge_area_source)
         verts = _interior_verts(HC, bV)
+        h = dt if dt_fn is None else min(dt, dt_fn(HC, verts), t_end - t)
         if density_diffusion:
-            _density_diffusion(HC, verts, density_diffusion, pressure_model, dt, dim)
+            _density_diffusion(HC, verts, density_diffusion, pressure_model, h, dim)
 
         accel = _compute_accel(dudt_fn, verts, workers, **dudt_kwargs)
 
         # Velocity first, then position with updated velocity
         updates = {}
         for v in verts:
-            u_new = v.u[:dim] + dt * accel[v][:dim]
-            x_new = v.x_a[:dim] + dt * u_new
+            u_new = v.u[:dim] + h * accel[v][:dim]
+            x_new = v.x_a[:dim] + h * u_new
             updates[v] = (x_new, u_new)
 
         for v, (x_new, u_new) in updates.items():
             v.u[:dim] = u_new
             _move(v, x_new, HC, bV)
 
-        diagnostics = _apply_bc_set(bc_set, HC, bV, dt)
-        t += dt
+        diagnostics = _apply_bc_set(bc_set, HC, bV, h)
+        t += h
         _invoke_callback(callback, step, t, HC, bV, diagnostics)
         _maybe_save_state(save_every, save_dir, step, t, HC, bV)
+        step += 1
 
     return t
 

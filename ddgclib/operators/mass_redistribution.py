@@ -49,7 +49,9 @@ def _connectivity_dual_volumes(HC, dim: int) -> dict | None:
     previous retopology).  When the cache is missing, or references
     vertices that have left ``HC.V`` (outlet deletion, merges), it is
     rebuilt from the 1-skeleton in 2D; in 3D there is no such rebuild and
-    ``None`` is returned.
+    ``None`` is returned.  On a periodic complex (``HC._periodic_axes``,
+    set by ``retopologize_periodic``) the seam simplices are measured with
+    minimum-image coordinates, as ``cache_dual_volumes`` does (2026-12-08).
     """
     from hyperct.ddg import simplex_dual_volumes
 
@@ -63,7 +65,60 @@ def _connectivity_dual_volumes(HC, dim: int) -> dict | None:
             return None
         from hyperct.ddg import rebuild_simplex_cache_2d
         rebuild_simplex_cache_2d(HC)
-    return simplex_dual_volumes(HC, dim)
+    periods = None
+    if getattr(HC, '_periodic_axes', None):
+        periods = [0.0] * dim
+        for ax in HC._periodic_axes:
+            lo, hi = HC._periodic_bounds[ax]
+            periods[ax] = hi - lo
+    return simplex_dual_volumes(HC, dim, periods=periods)
+
+
+def connectivity_dual_volumes(HC, dim: int) -> dict[int, float] | None:
+    """``{id(v): Vol_i}``: the exact barycentric dual volumes of the
+    current connectivity at the current positions (the state just before
+    a rebuild; :func:`_connectivity_dual_volumes`).  Keyed by ``id`` like
+    the pressure snapshots: a vertex's hash follows its position, which
+    the periodic rebuild changes when it wraps the vertex."""
+    vols = _connectivity_dual_volumes(HC, dim)
+    return None if vols is None else {id(v): vol for v, vol in vols.items()}
+
+
+def carry_dual_volume_offsets(HC, vol_old: dict | None) -> None:
+    """Volume carried through a rebuild (``remap='volume'``, 2026-12-08).
+
+    Masses are not touched.  Each vertex keeps an offset
+    ``v.dual_vol_offset`` (0 when absent) between the volume the equation
+    of state reads and its barycentric dual volume::
+
+        V_eos_i = V_i + delta_i,
+        delta_i <- delta_i + V_i^old(x) - V_i^new(x)   at a rebuild,
+
+    with ``V^old`` the dual volume of the connectivity before the rebuild
+    and ``V^new`` after it, both at the same positions.  ``V_eos`` is
+    therefore continuous through the rebuild, so the density ``m / V_eos``,
+    the pressure and the stored energy do not jump, and between rebuilds
+    it changes at the rate of the dual volume (the pressure force stays
+    the exact gradient of the stored energy).  A rebuild changes the
+    offsets by amounts that sum to zero, so ``sum V_eos`` stays the total
+    dual volume while no vertex is added or removed.
+
+    Call after the rebuild has cached the new geometric ``v.dual_vol``;
+    it replaces ``v.dual_vol`` by ``V_eos`` on every vertex with a
+    positive volume.  *vol_old* is ``{id(v): V_i^old}``
+    (:func:`connectivity_dual_volumes`); ``None`` (the connectivity did
+    not change, or could not be measured) keeps the offsets and only
+    re-applies them.
+    """
+    for v in HC.V:
+        vol = getattr(v, 'dual_vol', 0.0)
+        if vol <= 0.0:
+            continue
+        off = getattr(v, 'dual_vol_offset', 0.0)
+        if vol_old is not None and id(v) in vol_old:
+            off += vol_old[id(v)] - vol
+            v.dual_vol_offset = off
+        v.dual_vol = vol + off
 
 
 def snapshot_pressure_fresh(HC, dim: int, eos) -> dict[int, float]:
