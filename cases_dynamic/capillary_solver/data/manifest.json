@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "files_sha256": {
+    "Caprise/case.toml": "839d59c13fab91685c0f89d62ea7f240018bc88dafb5f0fe47e8df4d6a14f9d9",
+    "Caprise/initial_state.npz": "1deda4865973fa5ef914d39cdd088d19c7851d129676bcfaf98dba4e509ddaaf",
+    "Caprise/provenance.json": "11102216e3d2713055335228612529d2b464c61e521204e22fe02c778432abe8",
+    "Caprise/reference.csv": "113d19d749ffcc99520fa01378c4b6dcb343bf0eb4ef7d733355f95e681aa339",
+    "Caprise/reference_contact_angle.csv": "299b41608a907849e3f073016064183cd1a3ee70e9904747b7e8b59e791951ec",
+    "D1/case.toml": "00b872efecf4448086a7ec831f6c71d7fac371c26be97f1b28273ed869e6dc90",
+    "D1/initial_state.npz": "3d9b967d5181b00c608984da6ba70d2fd216bb92c7109de7e3e8e16cc8db7fd8",
+    "D1/provenance.json": "6df9000b8883190fa82ef50aae99a0802d7cf5e489eb6e95fefb26173936a672",
+    "D1/reference.csv": "ae4c132e63983ea6f6ff78ee52da35d123180e6ecc0bfe92d9ebfa79c7ddf794",
+    "Fahimi2023_Fig13a/case.toml": "c6c1d114725a9c0de12f99da6bbe72b0f54092a4d9cb8b4a82e9ba031e28bc5a",
+    "Fahimi2023_Fig13a/initial_state.npz": "28d017d741bc11d3b6b448412c913a094955e375f8c38d32fb43bec05114766c",
+    "Fahimi2023_Fig13a/initialization_area.csv": "ec38e681e8995c4999799365037e192f42d0e69415b0ccf1d24ac0d6d70543e1",
+    "Fahimi2023_Fig13a/provenance.json": "bf32484153d75332be6df199c7c5b73e45841eb8a610e41bad27cd04d2db6979",
+    "Fahimi2023_Fig13a/reference.csv": "4cff53b608827ebef26aa54551aefa761cfaafa71c0b1a940e7adcd9353a528b",
+    "Fahimi2024_Fig9c/case.toml": "3308ab6fea2d19ba54525df506d0fcec4ec8f2dffa8abad351342eaa06b3b9da",
+    "Fahimi2024_Fig9c/initial_state.npz": "066c9f71a48aacbf20bc831904ef3c62c182016533dd48cfb457056feaf15ace",
+    "Fahimi2024_Fig9c/initialization_processed.csv": "18f2c6e69d54cd56e4a3f1a4b6ab3935103c388a84744c3ae550c2e7a4580efe",
+    "Fahimi2024_Fig9c/provenance.json": "124df13333e807dae1479edbee5e34e2ccdbe8b404084c5a3717bf165d7abf66",
+    "Fahimi2024_Fig9c/reference.csv": "646c1963fa5b184c3eb305a06df31d78d8a8d2dd85c74867b67c43ad009ce03a",
+    "Fahimi2024_Fig9c/reference_smooth.csv": "7d6880dc96ba810200d0bf71a0818358f1f2b4077982de30707a9ee6d13a84fb",
+    "Fahimi2024_Fig6a/initial_state.npz": "5f03d1d269367da55f5d2f45fbd3258a19d725bc1911e47032c98b3f895c4e8e",
+    "Fahimi2024_Fig6a/provenance.json": "42462574dcf7e45097b72d72fb934cd2c559d2662ddcf80f5e4b457f63c902aa",
+    "Fahimi2024_Fig6a/case.toml": "4ee1116aa40c0d797b952b1afecdf0701217176e6614b42aa001ef4ac54fe899",
+    "Fahimi2024_Fig6a/reference.csv": "4986cb77af66fbd13939f0f97298389bbf6458f7adfa4eeed334da7077902753",
+    "ThinFilmBridge/publication_validation/siekmann_2025_fig5a_volume.csv": "86db1bc5418fef3ba7d5dfb65079c344fba41dc02dc3c60c91747d6ca23083ff",
+    "ThinFilmBridge/publication_validation/siekmann_2025_fig1d_profiles.csv": "ef128a8a2c323ba9b710b0e45ffda4dc2c0cf3b271337ba58e29a1c411eb1589",
+    "droplet_mode_reference.npz": "104f36b8ea67ff4222155eacc10e7755559403be0fdafafd9ec093c1c038d96e",
+    "publication_meshes.npz": "de2166527dcb8affac7db3da860712563fd035bedf531084609d8e2ace753c5b"
+  }
+}

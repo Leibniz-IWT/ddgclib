@@ -1,0 +1,66 @@
+schema_version = 1
+id = "Caprise"
+title = "Water rise in a cylindrical capillary"
+provenance_file = "provenance.json"
+
+[material]
+name = "Water"
+density_kg_m3 = 997.0
+dynamic_viscosity_pa_s = 0.0011
+surface_tension_n_m = 0.0728
+
+[geometry]
+kind = "capillary_tube"
+tube_radius_m = 0.00065
+sectors = 36
+axial_layers = 14
+meniscus_rings = 10
+meniscus_ring_cluster_exponent = 2.2
+vertices = 5415
+tetrahedra = 28728
+
+[initial]
+file = "initial_state.npz"
+time_s = 0.0
+geometry_source = "benchmark_case4_caprise.TubeMesh"
+velocity_source = "quiescent_liquid"
+height_m = 1.1e-06
+axial_speed_m_s = 0.0
+initial_meniscus_angle_deg = 89.99
+
+[boundary]
+symmetry = "ring_meridional_when_assembled_cox_nonzero"
+gravity_m_s2 = [0.0, 0.0, -9.81]
+wall = "no_slip"
+top = "axial_motion"
+reservoir = "at_rest_incoming_natural_outgoing"
+equilibrium_angle_deg = 9.99
+cox_lower_angle_deg = 2.0
+cox_macro_length_m = 0.001
+slip_length_m = 2e-09
+
+[run]
+end_time_s = 1.0
+initial_dt_s = 1e-05
+explicit_initial_dt_policy = "limit_by_current_mesh_kick_drift"
+explicit_minimum_dt_s = 1e-10
+explicit_safety_factor = 0.9
+mass_discretization = "consistent"
+maximum_dt_s = 0.001
+checkpoint_interval_s = 0.01
+remesh_check_interval_s = 0.001
+timestep_levels_s = [1e-09, 2e-09, 5e-09, 1e-08, 2e-08, 5.0000000000000004e-08, 1.0000000000000001e-07, 2.0000000000000002e-07, 5e-07, 1e-06, 2e-06, 5e-06, 1e-05, 2e-05, 5e-05, 0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.005, 0.01]
+baseline_formulation = "standalone_CAP_pressure_MINI_when_cox_nonzero"
+geometry_blend = true
+mass_floor_kg = 1e-18
+
+[reference]
+file = "reference.csv"
+kind = "archived_experimental_series"
+observable = "Volume-equivalent rise height"
+value_column = "rise_height_mm"
+value_unit = "mm"
+time_column = "time_s"
+time_scale_to_s = 1.0
+simulation_time_offset_s = 0.0
+supplementary_files = ["reference_contact_angle.csv"]

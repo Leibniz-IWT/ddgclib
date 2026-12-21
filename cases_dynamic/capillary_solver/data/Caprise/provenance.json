@@ -1,0 +1,87 @@
+{
+  "case": "Caprise",
+  "startup_source": "Quiescent liquid assumed at release. Retained mesh and boundary arrays. No fitted initial speed.",
+  "model": {
+    "geometry": "R=0.65mm cylindrical water column, moving triangulated top meniscus, open fixed bottom",
+    "axisymmetry_rule": "Exact ring-meridional projection when assembled Cox is nonzero; Cartesian velocity and pressure at zero Cox",
+    "velocity_space": "Fixed lateral top and no-slip wetted wall constraints in both branches",
+    "mass": "Consistent P1 rho*V*(1+delta_ij)/20 per tetrahedron, reassembled on the old geometry. Use T.T M T and the M-orthogonal history projection. A diagonal increment retains the native nodal row-sum floor of 1e-18 kg.",
+    "pressure": "Thinfilmbridge pressure-only MINI when assembled Cox is nonzero, native stabilized P1 at zero Cox; no transient bubble momentum/history",
+    "integration": "Shared time_integral Blend with tube-radius geometry weights, the discrete viscosity floor and three clean steps before decreases",
+    "capillary": "Exact vectorized FHeron=-gamma*HNdA; Fnum=-theta_gamma*dt*Kgamma*u1 with the shared discrete capillary floor",
+    "contact_force": "Existing Caprise full-cosine gamma*cos(theta_dynamic)*dl*ez; not an additional unbalanced-Young load",
+    "Cox": "theta_dynamic=cbrt(max(theta_eq^3+9*mu*U/gamma*ln(L/slip),2degree^3)); no upper angle/speed or mass-supply cap",
+    "cox_time_weight": "adaptive",
+    "cox_time_weight_source": "Shared adaptive stiffness weight in every blend mode",
+    "cox_time_integration": "Evaluate Cox at (1-w)*projected_old_speed + w*new_speed on the old contact ring. A positive stage mobility uses the same-matrix scalar balance with 80 bisections for an interior root.",
+    "transport": "Raw exact P1 Galerkin rho*((u-W).grad)u, unweighted implicit physical operator, current-field fixed point",
+    "reservoir": "At-rest incoming weak donor using retained positive7point sign-split quadrature; natural outgoing trace",
+    "body": "Volume gravity rho*g, no duplicate hydrostatic surface load",
+    "mesh_motion": "Retained harmonic interior ALE with exact top solved displacement, fixed inlet, axial wall redistribution",
+    "remesh": "CAP mesh_remeshing full-boundary trace/K/P/L L2 history transfer, constrained rotational geometry orbits; checks every .001s; auxiliary returned bubbles stored but not physical primary history",
+    "timestep": "time_step_control.py deformation controller with retained Caprise scale .001, 10 µs startup, 1 ms maximum, 15% strain limit and 5% growth threshold",
+    "initial_state": {
+      "height_m": 1.1e-06,
+      "velocity_m_s": 0.0,
+      "velocity_source": "quiescent_liquid",
+      "initial_angle_deg": 89.99,
+      "sectors": 36,
+      "axial_layers": 14,
+      "meniscus_rings": 10
+    },
+    "empirical_terms": "Cox contact-line law with prescribed angle and length scales. Zero initial velocity at all nodes.",
+    "numerical_terms": "Fnum, pressure relative regularization1e-12 with absolute1e-30, massfloor, constraint-history projection, same-time D1/D2 remap corrections, geometry/strain/timestep gates",
+    "unused_primary_bubble_diagnostic": "Exact public pressure helper retained and evaluated once only if its field is accessed; not used in primary momentum/transport",
+    "sphere_or_Reynolds_film_closure": false,
+    "physical_inertia_weight": 1.0,
+    "cpus": 1,
+    "BLAS_threads": 1,
+    "old_case_folders_read": false,
+    "scientific_schedules_used": false,
+    "historical_reference": "Completed pressure-MINI Caprise used a different beta-scaled bubble Schur. This native CAP kernel is not claimed bitwise equivalent to that trajectory.",
+    "blend_characteristic_length_m": 0.00065,
+    "explicit_timestep": "Shared deformation ladder starting at the largest rung below 90% of the current projected kick-drift estimate, limited by the standard initial proposal. Recompute the estimate after each accepted step.",
+    "capillary_power_ceiling_factor_adaptive": 1.0
+  },
+  "reference_source": "Retained Caprise experimental height and angle CSVs used by the earlier suite.",
+  "angle_reference": {
+    "file": "reference_contact_angle.csv",
+    "time_column": "time_s",
+    "value_column": "contact_angle_deg",
+    "unit": "deg"
+  },
+  "input_checks": {
+    "vertices": 5415,
+    "tetrahedra": 28728,
+    "free_surface_triangles": 684,
+    "minimum_signed_tetra_volume_m3": 6.019766381799967e-18,
+    "initial_liquid_volume_m3": 1.4153873905434438e-12,
+    "maximum_initial_speed_m_s": 0.0,
+    "free_surface_is_tetrahedral_boundary": true,
+    "primary_reference_rows": 18
+  },
+  "copied_reference_files": {
+    "reference.csv": "CapRiseHeightExp.csv",
+    "reference_contact_angle.csv": "CapRiseAngleExp.csv"
+  },
+  "geometry_and_reference_sources": {
+    "case_caprise.py": "826818de36b59fe47d7e0a7c256b66f305c27225324a285192bd885a3f9c53a8",
+    "step_00000000.npz": "5d9b5eccb022f7764b6f4f29880a656e161e2a8339b3f8a39b8ad9db932bcd09",
+    "pressure_mini.py": "ad443590408da56122c0e1e6b3d6050a344c3cc092d35c03658da601dd73dd84",
+    "time_integral.py": "d612d89c6fdb4675cca4228e3f0117eb849618e470cb0f382bd6c1a15de2f92e",
+    "cox_force.py": "dca11901eb04b4a72d5a8f4d5ec16643f15cc268501093b9fc5e88c698da789c",
+    "vectorized_fheron.py": "4025a6b19daa5ef1a91326e1edbefb6e0c6402d68a9d810b1abdbf894c2abacf",
+    "viscous_force.py": "b8e69e943b39d245fadd9150ca395a38b0135d2edfba17d87543e9de45c261d6",
+    "constraint_force.py": "8c7e8cfe82b9c73eeabe6e3471a5be932cd4c12852a2963eff9d72871e23d794",
+    "d1d2_remesh.py": "e5d0dbdac9748949cce2f8938c32902f516cd3c58650fd7243d42a9c1e78ac59",
+    "dt.py": "8b153931de10295dbbbc5d525e5a9dbd912f7e488113c810db2b2a4c8fccdaab",
+    "CapRiseHeightExp.csv": "113d19d749ffcc99520fa01378c4b6dcb343bf0eb4ef7d733355f95e681aa339",
+    "CapRiseAngleExp.csv": "299b41608a907849e3f073016064183cd1a3ee70e9904747b7e8b59e791951ec"
+  },
+  "source_files": {
+    "benchmark_case4_caprise.py": "983e141f676e1550a813b57dc1fea7d037bbe36c999360afadba07b24859e151",
+    "time_step_control.py": "0affc2773d94635614a7d88b8cb4fb5db3f0193471d259bc3d16b2afe081428a"
+  },
+  "prior_calibrated_input_sha256": "37d51ea13b85b9683daf77d45feb1a2d0f032c8d0c26b1ebaf9d02fb852e6f31",
+  "original_provenance_sha256": "3a99b31f40b3d164b611f71d45ddd312f07031f398cec07ca31e7fbc8299535d"
+}
