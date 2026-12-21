@@ -1,0 +1,53 @@
+schema_version = 1
+id = "D1"
+title = "D1 inviscid AlCu10 drop, degree 2"
+provenance_file = "provenance.json"
+
+[material]
+name = "AlCu10"
+density_kg_m3 = 2587.35
+dynamic_viscosity_pa_s = 0.0
+surface_tension_n_m = 0.858
+
+[geometry]
+kind = "free_droplet"
+equivalent_radius_m = 0.001
+legendre_degree = 2
+vertices = 1930
+tetrahedra = 9416
+
+[initial]
+file = "initial_state.npz"
+time_s = 0.0
+geometry_source = "saved_t0_checkpoint"
+velocity_source = "zero"
+description = "Retained degree-2 radial deformation, released from rest."
+initial_observed_mode_amplitude = 0.009914082379465426
+
+[boundary]
+symmetry = "unrestricted_3d"
+gravity_m_s2 = [0.0, 0.0, 0.0]
+free_surface = "liquid_only"
+contact_line = false
+
+[run]
+end_time_s = 0.05
+initial_macro_dt_s = 4e-06
+minimum_macro_dt_s = 2e-08
+maximum_macro_dt_s = 0.0001
+sample_interval_s = 0.0001
+remesh_check_interval_s = 0.0001
+checkpoint_interval_s = 0.001
+baseline_formulation = "full_transient_MINI"
+
+[reference]
+file = "reference.csv"
+kind = "analytic_rayleigh"
+observable = "Normalized signed degree-2 mode"
+value_column = "normalized_mode"
+value_unit = "1"
+time_column = "time_s"
+time_scale_to_s = 1.0
+simulation_time_offset_s = 0.0
+frequency_hz = 259.2275638186904
+formula = "cos(2*pi*frequency_hz*time_s)"

@@ -1,0 +1,10 @@
+# Tested on CPython 3.13. Use the public commit exposing the native Heron API.
+numpy==2.5.0
+scipy==1.18.0
+matplotlib==3.11.0
+pillow==12.2.0
+hyperct==0.3.6
+gmsh==4.15.2
+triangle==20250106
+pyamg==5.3.0
+ddgclib @ https://codeload.github.com/Leibniz-IWT/ddgclib/zip/8321c714e4d36ade458d2fdbef651476bf9eb362
