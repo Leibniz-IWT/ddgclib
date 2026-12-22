@@ -485,19 +485,19 @@ def plot_vol():
   fig.savefig(fname, bbox_inches='tight', transparent=True, format='pdf', dpi=600)
   return
 
-def plot_profile(t): 
+def plot_profile(t,fname1d): 
   fig, ax = plt.subplots(1)#, figsize=[columnWid, .6*columnWid])
   col=BoColour(4)
   folName = 'data/'
-  fname = folName + 'pos' + str(t) + '.txt'
-  with open(fname, encoding = 'utf-8') as f:
-    print('loadin ',fname)
+  fname3d = folName + 'pos' + str(t) + '.txt'
+  with open(fname3d, encoding = 'utf-8') as f:
+    print('loadin ',fname3d)
     df = np.loadtxt(f)
   height = 0#max(df[:,2])
   ax.plot(np.sqrt(df[:,0]**2 + df[:,1]**2), (df[:,2]-height), '.', mec=col, mfc='None', mew=.2, alpha=.5)
-  fname = folName + 'adams0.4.txt'
-  with open(fname, encoding = 'utf-8') as f:
-    print('loadin ',fname)
+  #fname = folName + 'adams0.4.txt'
+  with open(fname1d, encoding = 'utf-8') as f:
+    print('loadin ',fname1d)
     df = np.loadtxt(f)
   height = -df[-1,1]
   ax.plot(df[:,0], (df[:,1]+height), color=col, alpha=.5)
