@@ -61,7 +61,8 @@ def drop_params(Bo, theta_e, RadTop=1.0, gamma=1.0, gravity=1.0,
                 polytropic=polytropic), profile
 
 
-def build_IC(params, RadTop, theta_init=None, target_edge=0.06):
+def build_IC(params, RadTop, theta_init=None, target_edge=0.06,
+             n_rings=None):
     """Spherical-cap initial shape.
 
     By default the cap has the target volume *and* the target apex
@@ -78,18 +79,19 @@ def build_IC(params, RadTop, theta_init=None, target_edge=0.06):
             1e-3, np.pi - 1e-3)
     else:   # keep the volume, change the angle
         RadSphere = spherical_cap_radius(params['targetVol'], theta_init)
-        return cap_mesh(RadSphere, theta_init,
-                        target_edge=target_edge) + (theta_init,)
-    return cap_mesh(RadTop, theta_init, target_edge=target_edge) \
-        + (theta_init,)
+        return cap_mesh(RadSphere, theta_init, target_edge=target_edge,
+                        n_rings=n_rings) + (theta_init,)
+    return cap_mesh(RadTop, theta_init, target_edge=target_edge,
+                   n_rings=n_rings) + (theta_init,)
 
 
 def run(Bo=0.4, theta_e=np.pi / 4, RadTop=1.0, target_edge=0.06,
         nSteps=400, stepSize=0.1, theta_init=None, outdir=None,
-        verbose=True):
+        verbose=True, tol=None, n_rings=None):
     """Run one spreading-drop simulation; returns a result dictionary."""
     params, profile = drop_params(Bo, theta_e, RadTop=RadTop)
-    HC, bV, tris, theta0 = build_IC(params, RadTop, theta_init, target_edge)
+    HC, bV, tris, theta0 = build_IC(params, RadTop, theta_init,
+                                  target_edge, n_rings=n_rings)
     if verbose:
         print(f'spreading drop: Bo={Bo} theta_e={theta_e:.4f} '
               f'RadTop={RadTop} edge={target_edge}')
@@ -102,7 +104,7 @@ def run(Bo=0.4, theta_e=np.pi / 4, RadTop=1.0, target_edge=0.06,
     history = relax(HC, bV, params, nSteps=nSteps, stepSize=stepSize,
                     minEdge=0.5 * e_min, maxEdge=1.6 * e_max,
                     maxMove=0.1 * e_min, logEvery=max(1, nSteps // 10),
-                    verbose=verbose)
+                    verbose=verbose, tol=tol)
     stats = mesh_statistics(HC, bV)
     energy = drop_energy(HC, bV, params)
     r, z = vertex_profile(HC)

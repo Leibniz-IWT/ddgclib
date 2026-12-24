@@ -51,7 +51,12 @@ N_RINGS = 16          # polar rings of the initial cap
 
 
 def edge_for(Bo, theta_e, RadTop=1.0, n_rings=N_RINGS):
-    """Edge length that puts ``n_rings`` polar rings on the initial cap."""
+    """Edge length that puts ``n_rings`` polar rings on the initial cap.
+
+    ``cap_mesh`` rounds a ``target_edge`` up to a power-of-two ring
+    count, so ``n_rings`` should be a power of two for the edge length
+    to be honoured exactly.
+    """
     from scipy.optimize import brentq
     params, profile = drop_params(Bo, theta_e, RadTop=RadTop)
     theta0 = brentq(lambda t: spherical_cap_volume(RadTop, t)
@@ -171,15 +176,14 @@ def _convergence(outdir, steps=300, Bo=0.4, theta_e=np.pi / 4):
     """Mesh convergence of one case: errors against the edge length."""
     from cases_mean_flow.spreading_drop.run_spreading_drop import drop_params
     params, profile = drop_params(Bo, theta_e)
-    edge0 = edge_for(Bo, theta_e)
     points = []
-    for rings in (8, 11, 16, 22):
-        edge = edge0 * N_RINGS / rings
-        res = run(Bo=Bo, theta_e=theta_e, target_edge=edge, nSteps=steps,
-                  verbose=False)
+    for rings in (8, 12, 16):     # explicit ring counts (see cap_mesh)
+        res = run(Bo=Bo, theta_e=theta_e, nSteps=steps, n_rings=rings,
+                  tol=2e-5, verbose=False)
         m = metrics(res)
         points.append((edge, m))
-        print(f'  convergence: rings={rings} edge={edge:.4f} '
+        print(f'  convergence: rings={rings} '
+              f'edge={m["edge"]:.4f} maxF={m["max_force"]:.1e} '
               f'Rf err={m["contact_radius_err"]:.2%} '
               f'profile rms={m["profile_rms_rel"]:.2%}', flush=True)
     fig, axes = plt.subplots(1, 2, figsize=(8, 3.4))

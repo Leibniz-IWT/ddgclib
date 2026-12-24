@@ -120,7 +120,7 @@ def plot_profiles_grid(results, fname, Bos=None, thetas=None):
         for j, th in enumerate(thetas):
             ax = axes[i][j]
             res = next(r for r in results
-                       if r['Bo'] == Bo and abs(r['theta_e'] - th) < 1e-9)
+                       if r['Bo'] == Bo and abs(r['theta_e'] - th) < 1e-6)
             prof = res['profile']
             ax.scatter(res['r'], res['z'], s=4, c='k', zorder=3)
             ax.plot(prof['r'], prof['height'] - prof['z'], 'r-', lw=1.6)

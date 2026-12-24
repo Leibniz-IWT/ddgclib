@@ -41,7 +41,13 @@ def sessile_profile(Bo, theta_e, RadTop=1.0, ds=None, nMax=400_000):
     RadTop : float
         Radius of curvature at the apex [m].
     ds : float, optional
-        Arc-length step, in units of ``RadTop``.
+        Arc-length step, in units of ``RadTop``.  The default is small
+        enough that the Euler integration of the reference is accurate
+        to ~2e-4 relative (checked against ``scipy.integrate.solve_ivp``
+        at rtol=1e-11); ``ds = 1e-3``, the step of
+        ``ddgclib._bubble.AdamsBashforthProfile``, leaves a 1.2e-3
+        error in the contact radius, which is the size of the mesh
+        errors this case is validated against.
 
     Returns
     -------
@@ -57,7 +63,7 @@ def sessile_profile(Bo, theta_e, RadTop=1.0, ds=None, nMax=400_000):
     if Bo < 0.0:
         raise ValueError(f'Bond number must be >= 0, got {Bo}')
     if ds is None:
-        ds = 1e-3 * min(1.0 / max(Bo, 1.0), 1.0)
+        ds = 1e-4 * min(1.0 / max(Bo, 1.0), 1.0)
     r = z = psi = 0.0
     volume = 0.0
     rs, zs, psis = [0.0], [0.0], [0.0]

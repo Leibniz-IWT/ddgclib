@@ -43,7 +43,7 @@ def _pin(HC, bV):
 
 
 def relax(HC, bV, params, nSteps, stepSize, minEdge=-1, maxEdge=-1,
-          maxMove=-1, logEvery=10, verbose=True):
+          maxMove=-1, logEvery=10, verbose=True, tol=None):
     """Relax the drop; returns the history of the run as a list of dicts.
 
     A step that would move a vertex further than ``maxMove`` has that
@@ -58,6 +58,17 @@ def relax(HC, bV, params, nSteps, stepSize, minEdge=-1, maxEdge=-1,
             remesh(HC, minEdge, maxEdge, bV)
             _pin(HC, bV)
         forceDict, maxForce, diag = drop_forces(HC, bV, params)
+        if tol is not None and maxForce < tol:
+            if verbose:
+                print(f'  step {step}: converged, maxForce {maxForce:.2e} '
+                      f'< tol {tol:.1e}', flush=True)
+            row = dict(step=step)
+            row.update(diag)
+            row.update(mesh_statistics(HC, bV))
+            row.update(energy=drop_energy(HC, bV, params)['total'],
+                       contactAng=contact_angle(HC, bV))
+            history.append(row)
+            break
         for v in list(HC.V):
             if v.x not in forceDict:
                 continue

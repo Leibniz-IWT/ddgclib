@@ -159,20 +159,28 @@ def _ring_counts(r_at, ds, N0=6):
     return counts
 
 
-def cap_mesh(RadSphere, theta_p, target_edge=None, levels=None, N0=6):
+def cap_mesh(RadSphere, theta_p, target_edge=None, levels=None, N0=6,
+             n_rings=None):
     """Graded mesh of a spherical cap of contact angle *theta_p*.
 
     The rings sit at uniform polar angle and their azimuthal vertex
     counts follow the local circumference (``_ring_counts``), so the
-    edges stay near ``target_edge`` everywhere; ``levels`` overrides
-    the resolution with ``2**levels`` polar rings.
+    edges stay near ``target_edge`` everywhere.  The resolution is set
+    by ``n_rings`` (polar rings, any count), by ``levels``
+    (``2**levels`` rings) or by ``target_edge`` (which is rounded *up*
+    to a power-of-two ring count, so ``target_edge`` with a
+    non-power-of-two ring count in mind silently gives a finer mesh -
+    prefer ``n_rings``).
     """
-    if levels is None:
-        if target_edge is None:
-            target_edge = 0.1 * RadSphere
-        levels = max(2, int(np.ceil(np.log2(
-            max(RadSphere * theta_p / target_edge, 1.0)))))
-    K = 2 ** levels
+    if n_rings is not None:
+        K = int(n_rings)
+    else:
+        if levels is None:
+            if target_edge is None:
+                target_edge = 0.1 * RadSphere
+            levels = max(2, int(np.ceil(np.log2(
+                max(RadSphere * theta_p / target_edge, 1.0)))))
+        K = 2 ** levels
     theta = theta_p * np.arange(K + 1) / K
     r_at = RadSphere * np.sin(theta)
     z_at = RadSphere * (np.cos(theta) - np.cos(theta_p))

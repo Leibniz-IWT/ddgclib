@@ -62,6 +62,18 @@ substrate reaction and is discarded (`F_z = 0`), so the line slides on
 surface meets the substrate at `theta_e` (Young's law), which is what
 sets the contact radius.
 
+### What is shared with the other force routines
+
+`forces.py` calls the library for the tension (`hndA_i`), the mesh
+volume/area (`triangle_prism_volume`) and the Young term
+(`facet_area_gradient`); the oriented-facet pressure loop, the polytropic
+volume constraint and the contact-line treatment are re-implementations
+of `ddgclib._bubble.get_forces` (which pins the contact line with
+`force *= 0` and puts the liquid outside the interface) - see the table
+in the `forces.py` docstring for the term-by-term mapping.  If
+`_bubble.get_forces` ever grows a sliding / sessile mode, this case
+should switch to it.
+
 `FreeSurface` itself cannot be used directly here: it reads its facets
 from `HC._simplices`, the top-simplex cache of a *volume* mesh (its
 `refresh` calls `oriented_boundary(simplices, dim)` with `dim = 3`,
@@ -104,8 +116,35 @@ of the mesh from the reference curve, and `convergence.png` shows those
 errors falling with the edge length (they are `O(h)`, the discretisation
 of a curved surface by a polyhedron with a contact line on it).
 
-The residual errors of the sweep are of the order of a per cent (see
-`figs/summary.csv`): the contact angle the equilibrium sets matches
-`theta_e` to a fraction of a degree, the volume is held by the polytropic
-law to a fraction of a per cent, and the contact radius and the height
-follow the axisymmetric solution within the mesh discretisation error.
+Results (`figs/summary.csv`, Bo in {0.1, 0.4, 1.0}, `theta_e` in
+{45, 90, 135} deg): the contact angle the equilibrium sets matches
+`theta_e` to 0.01-0.15 deg for `theta_e <= pi/2`, the volume is held by
+the polytropic law to better than 0.05 %, and the contact radius, the
+height and the whole profile follow the axisymmetric solution to
+0.1-0.8 %.  The obtuse drops (`theta_e = 3 pi/4`) are *not* converged at
+the default 400 steps (residual force ~2e-3, errors of a few per cent):
+their relaxation is much slower, and they need more steps and a finer
+mesh.
+
+### Mesh convergence: caveat
+
+`convergence.png` plots the errors against the edge length at 8 / 12 /
+16 polar rings.  Two artefacts of the first version of that figure are
+fixed: `cap_mesh` rounds a `target_edge` up to a power-of-two ring count
+(so "11 and 16 rings" were the same mesh), and the axisymmetric
+reference itself carried a 1.2e-3 error from its Euler step (now
+`ds = 1e-4`, checked against `scipy.integrate.solve_ivp` at rtol 1e-11).
+
+The remaining errors do **not** fall like `O(h)`: they plateau at
+0.3-0.4 %, because they are set by the *relaxation residual*, not by the
+mesh.  The final shape error is proportional to the residual force
+(`delta R_f / R_f ~ 15-36 x maxForce`, measured on the sweep, where the
+same mesh run to different residuals gives 0.13 % at `maxForce 3.5e-5`
+but 0.84 % at `5.3e-4`), and the contact-line vertices are the soft
+ones.  Driving `maxForce` from 1e-4 down to 1e-6 with this
+Adams-Bashforth relaxation takes thousands of steps; a proper
+demonstration of the spatial order needs an energy minimiser
+(`scipy.optimize.minimize` on `drop_energy`, whose gradient is exactly
+`-drop_forces`, in the spirit of `ddgclib._bubble.grad_energy`) instead
+of the fixed-step relaxation.  That is the one open item of the
+validation.

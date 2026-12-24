@@ -1,5 +1,45 @@
 """Forces on the vertices of a spreading (sessile) drop, and its energy.
 
+Relationship to the other force routines of the library
+-------------------------------------------------------
+Three routines already do parts of this; what each part of
+``drop_forces`` takes from them:
+
+======================  ==========================================  ======
+term                    routine                                     shared
+======================  ==========================================  ======
+surface tension         ``ddgclib._curvatures_heron.hndA_i``       call
+                        (identically ``-dA/dx_v``; the same
+                        quantity ``FreeSurface.force`` gets from
+                        ``facet_area_gradient`` over its facets)
+oriented-facet pressure ``ddgclib._bubble.get_forces`` (the        code
+                        ``for vn1 in v.nn: for vn2 in v.nn`` loop
+                        with the away-from-the-axis area flip and
+                        the /2 /3 sharing) - copied, with the
+                        liquid moved from outside (bubble) to
+                        inside (drop)
+volume constraint       ``ddgclib._bubble.get_forces``:             code
+                        ``targetPressure (targetVol/V)**5``; here
+                        the exponent is ``params['polytropic']``
+wetting (Young) force   ``ddgclib.operators.free_surface``:         call
+                        ``FreeSurface.force`` adds
+                        ``gamma cos(theta) dA_wet/dx_v``; here the
+                        same ``facet_area_gradient`` is summed over
+                        a fan triangulation of the wetted disk,
+                        because the surface mesh has no wall facets
+mesh volume / area      ``ddgclib.geometry._volume``                call
+                        ``triangle_prism_volume``
+======================  ==========================================  ======
+
+``ddgclib._bubble.get_forces`` cannot be reused directly: it hard-wires
+the pinned contact line (``force *= 0`` on the boundary vertices), it
+puts the liquid *outside* the interface, and the mean-flow integrator
+imports it by name, so a case-local routine is needed for a spreading
+drop.  ``FreeSurface`` cannot be used as a class either: it reads its
+facets from ``HC._simplices``, the top-simplex cache of a volume mesh
+(``oriented_boundary(simplices, dim)`` with tetrahedra), and the
+mean-flow drop is a surface mesh without one.
+
 The drop is the open surface mesh of ``mesh.py``: its boundary is the
 contact line on the substrate ``z = 0`` and the vertices of that
 boundary are allowed to *slide* on the substrate (a moving contact
