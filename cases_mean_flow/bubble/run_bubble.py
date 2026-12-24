@@ -31,6 +31,8 @@ print('targetPressure',prm['targetPressure'])
 minEdge = RadTop/16
 maxEdge = 2*minEdge
 
+RadFoot = 4
+
 
 d = 0.0001
 psi = 0
@@ -48,7 +50,8 @@ with open(fname, "w") as adams_txt:
         if i * d * 100 % 1 == 0:
             print(r * RadTop, -z * RadTop, file=adams_txt)
         psi += d * (2 - Bo * z - np.sin(psi) / r)
-        if psi > np.pi / 2:
+        #if psi > np.pi / 2:
+        if r > RadFoot:
             break
         if psi > np.pi:
             break
@@ -56,11 +59,14 @@ with open(fname, "w") as adams_txt:
             break
 
 
+print(RadFoot, prm['targetVol'])
 t=0
 if t==0: 
+  #HC,bV = spherical_cap_init(*spherical_cap_contact_angle(RadFoot, prm['targetVol']), maxEdge=maxEdge)
   HC,bV = spherical_cap_init(*spherical_cap_contact_angle(RadFoot, prm['targetVol']), maxEdge=maxEdge)
 else: 
   HC, bV = load_complex(t)
+plot_polyscope(HC)
 t = AdamsBashforth(HC, bV, prm, t, 500, .1, maxMove=.5*minEdge, minEdge=minEdge, maxEdge=maxEdge)
 plot_profile(t,fname)
 plot_centroid_vs_iteration(centroid)
