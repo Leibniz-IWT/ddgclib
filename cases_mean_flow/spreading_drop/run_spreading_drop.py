@@ -62,7 +62,7 @@ def drop_params(Bo, theta_e, RadTop=1.0, gamma=1.0, gravity=1.0,
 
 
 def build_IC(params, RadTop, theta_init=None, target_edge=0.06,
-             n_rings=None):
+             n_rings=None, profile=None):
     """Spherical-cap initial shape.
 
     By default the cap has the target volume *and* the target apex
@@ -70,8 +70,22 @@ def build_IC(params, RadTop, theta_init=None, target_edge=0.06,
     cap also matches the apex curvature), so the relaxation only has to
     move the contact line and flatten the shape under gravity.  With
     ``theta_init`` the drop starts at that contact angle instead and
-    spreads / shrinks to ``theta_e``.
+    spreads / shrinks to ``theta_e``.  With ``theta_init='axisymmetric'``
+    the mesh is spun directly from the reference profile (``profile``,
+    the dict of :func:`...axisymmetric.sessile_profile`): that starts
+    the run at the continuum solution, which isolates the mesh
+    discretisation error from the spreading transient - useful for mesh
+    convergence studies of slowly relaxing (obtuse) drops.
     """
+    if theta_init == 'axisymmetric':
+        from cases_mean_flow.spreading_drop.mesh import profile_mesh
+        r, z = profile['r'], profile['height'] - profile['z']
+        if n_rings is None:
+            from cases_mean_flow.spreading_drop.axisymmetric import \
+                profile_arc_length
+            n_rings = max(4, int(round(profile_arc_length(profile)
+                                        / max(target_edge, 1e-12))))
+        return profile_mesh(r, z, n_rings=n_rings) + (theta_init,)
     if theta_init is None:
         from scipy.optimize import brentq
         theta_init = brentq(
@@ -91,15 +105,20 @@ def run(Bo=0.4, theta_e=np.pi / 4, RadTop=1.0, target_edge=0.06,
     """Run one spreading-drop simulation; returns a result dictionary."""
     params, profile = drop_params(Bo, theta_e, RadTop=RadTop)
     HC, bV, tris, theta0 = build_IC(params, RadTop, theta_init,
-                                  target_edge, n_rings=n_rings)
+                                  target_edge, n_rings=n_rings,
+                                  profile=profile)
     if verbose:
         print(f'spreading drop: Bo={Bo} theta_e={theta_e:.4f} '
               f'RadTop={RadTop} edge={target_edge}')
         print(f'  target volume {params["targetVol"]:.4f}, '
               f'contact radius {profile["RadFoot"]:.4f}, '
               f'height {profile["height"]:.4f}')
-        print(f'  IC: spherical cap, contact angle {theta0:.4f}, '
-              f'{mesh_statistics(HC, bV)["n_vertices"]} vertices')
+        if theta0 == 'axisymmetric':
+            print('  IC: axisymmetric profile, '
+                  f'{mesh_statistics(HC, bV)["n_vertices"]} vertices')
+        else:
+            print(f'  IC: spherical cap, contact angle {theta0:.4f}, '
+                  f'{mesh_statistics(HC, bV)["n_vertices"]} vertices')
     e_min, e_mean, e_max = edge_statistics(HC)
     history = relax(HC, bV, params, nSteps=nSteps, stepSize=stepSize,
                     minEdge=0.5 * e_min, maxEdge=1.6 * e_max,

@@ -124,7 +124,15 @@ height and the whole profile follow the axisymmetric solution to
 0.1-0.8 %.  The obtuse drops (`theta_e = 3 pi/4`) are *not* converged at
 the default 400 steps (residual force ~2e-3, errors of a few per cent):
 their relaxation is much slower, and they need more steps and a finer
-mesh.
+mesh.  `figs/obtuse_convergence.png` is the follow-up study of exactly
+that: with 20 polar rings and a stop at `maxForce < 1.5e-4` (which the
+error - residual relation above puts at ~0.5 %) the 135-degree drops
+settle to well under 1 %, and starting from the axisymmetric profile
+(`theta_init='axisymmetric'`, which removes the long spreading
+transient and so isolates the mesh error) a 26-ring mesh (1329
+vertices) reaches **0.15 %** in the contact radius (0.06 % in height,
+0.07 % in volume, 0.7 deg in the contact angle, 0.07 % profile RMS)
+in 101 steps / 3 minutes.
 
 ### Mesh convergence: caveat
 
@@ -148,3 +156,23 @@ demonstration of the spatial order needs an energy minimiser
 `-drop_forces`, in the spirit of `ddgclib._bubble.grad_energy`) instead
 of the fixed-step relaxation.  That is the one open item of the
 validation.
+
+### Cost of an accurate simulation
+
+Measured on one core of the development sandbox (the force evaluation
+is pure Python over the mesh; it scales with the vertex count):
+~0.26 s/step at 305 vertices, ~0.4 s/step at 433, ~0.8 s/step at
+~1100, ~1.8 s/step at 1329.  The stop tolerance sets the accuracy:
+`maxForce <= 1.5e-4` gives ~0.5 % in the contact radius.
+
+| run | mesh | steps | wall clock | contact-radius error |
+| --- | --- | --- | --- | --- |
+| `theta_e = 45 deg`, Bo = 0.4 (cap IC) | 16 rings, 689 v | 400 | ~2.5 min | 0.18 % |
+| `theta_e = 135 deg`, Bo = 0.4 (cap IC, spreading transient) | 20 rings, ~1100 v | ~1500-2000 | ~20-30 min | <1 % |
+| `theta_e = 135 deg`, Bo = 0.4 (axisymmetric IC) | 12 rings, 305 v | 1200 | 5 min | 0.86 % |
+| `theta_e = 135 deg`, Bo = 0.4 (axisymmetric IC) | 26 rings, 1329 v | 101 | 3 min | **0.15 %** |
+
+For ~0.1 % everywhere the residual must be driven to ~3e-6 (about
+twice as many steps) on a ~2500-vertex mesh: ~3.5 s/step, i.e. of the
+order of an hour - or use an energy minimiser on `drop_energy`
+(gradient = `-drop_forces`) instead of the fixed-step relaxation.
