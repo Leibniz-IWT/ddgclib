@@ -1,5 +1,4 @@
-# Folfer level ignores
-data/*
+# Folder level ignores
 fig/*
 surface_evolver
 shgo
@@ -39,7 +38,7 @@ ddgclib/__pycache__
 *.ini
 ddgclib/.idea/*
 .idea/*
-.gitignore
+#.gitignore
 .idea/*
 
 dev*.py

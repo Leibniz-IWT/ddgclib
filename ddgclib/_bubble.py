@@ -344,12 +344,41 @@ def correct_the_volume(HC, bV, target_volume):
       HC.V.move(v, tuple(v.x_a + dualNormal*shift))
   return 
 
-def AdamsBashforthProfile(Bo, RadTop, contactAng=-1, fname=None):
+def AdaptiveProfile(Bo, RadTop, contactAng=-1, fname=None):
 #compute analytical interface shape according to eq 1 of Demirkir2024Langmuir
 #Input the Bond number Bo, and the radius of curvature at bubble top; RadTop
 #Return the volume of the bubble, radius of the contact patch, height of bubble 
 #and height of the centre of mass.
-  d=.001*min(1./Bo,1)
+  d = 1e-4 * min( 1/abs(Bo)**.5, 1 )
+  psi=0
+  r=0
+  z=0
+  Volume=0
+  centroid=0
+  if fname: 
+    adams_txt = open(fname, "w") 
+    print('saving',fname)
+  for i in range(int(1e6)):
+    ds = d * min( 1/abs( 2 - Bo*z - np.sin(psi)/r ) , 1)
+    dr = ds * np.cos(psi)
+    dz = ds * np.sin(psi)
+    r += dr
+    z += dz
+    psi += ds * (2 - Bo*z - np.sin(psi)/r)
+    Volume += np.pi*r**2*dz
+    centroid += z*np.pi*r**2*dz
+    if fname and not i%100: print(r*RadTop, -z*RadTop, psi, Bo, file=adams_txt)
+    if 2-Bo*z-np.sin(psi)/r < 0:
+      if contactAng<0: break
+      elif psi < contactAng: break
+  if i>int(1e6-2): print('i',i, 'contactAng', contactAng)
+  centroid /= Volume
+  return Volume*RadTop**3, r*RadTop, z*RadTop, (z-centroid)*RadTop, np.pi-psi
+
+def bubbleProfile(capLen, RadTop, contactAng=-1, fname=None):
+#compute analytical interface shape according to eq 1 of Demirkir2024Langmuir
+#Input the capillary length, when this is zero the allowing for Bond number is infinity
+  ds=1e-3
   psi=0
   r=0
   z=0
@@ -359,22 +388,308 @@ def AdamsBashforthProfile(Bo, RadTop, contactAng=-1, fname=None):
   if fname: 
     adams_txt = open(fname, "w") 
     print('saving',fname)
-  for i in range(int(1e5)):#10/d)):
-    r += d * np.cos(psi)
-    dz = d * np.sin(psi)
+  for i in range(int(10/ds)):
+    r += ds * np.cos(psi)
+    dz = ds * np.sin(psi)
     z += dz
     Volume += np.pi*r**2*dz
     centroid += z*np.pi*r**2*dz
-    if fname and not i%10: print(r*RadTop, -z*RadTop, psi, Bo, file=adams_txt)
-    psi += d * (2 - Bo*z - np.sin(psi)/r)
+    if fname: print(r*capLen, -z*capLen, psi, file=adams_txt)
+    #psi += ds * (2 - Bo*z - np.sin(psi)/r)
+    psi += ds * (2*capLen/RadTop - z - np.sin(psi)/r)
+    #if 2 - Bo*z - np.sin(psi)/r < 0: break
     #if z < -.4: break
-    if 2-Bo*z-np.sin(psi)/r < 0:
-      if contactAng<0: break
-      elif psi < contactAng: break
-    #if contactAng>0 and 2-Bo*z-np.sin(psi)/r < 0 and psi < contactAng: 
-    #  print('brea i',i, 'psi',psi)
-    #  break
-  if i>int(1e5-2): print('i',i, 'contactAng', contactAng)
+    #if contactAng>0 and psi > contactAng: break
+    if contactAng<0 and 2-Bo*z-np.sin(psi)/r < 0: break
+    if contactAng>0 and psi < contactAng and 2-Bo*z-np.sin(psi)/r < 0: break
+  print('i',i)
+  if fname: close(adams_txt)
+  centroid /= Volume
+  return Volume*capLen**3, r*capLen, z*capLen, (z-centroid)*capLen, psi
+
+def AdamsBashforthProfile(capLen, RadTop, contactAng=-1, fname=None, angleSave=0, radSave=0):
+#compute analytical interface shape according to eq 1 of Demirkir2024Langmuir
+#Input the Bond number Bo, and the radius of curvature at bubble top; RadTop
+#Return the volume of the bubble, radius of the contact patch, height of bubble 
+#and height of the centre of mass.
+  ds = min( 1e-4*abs(RadTop), 1e-4*abs(capLen), 1e-4 )
+  psi=0
+  r=0
+  z=0
+  Volume=0
+  centroid=0
+  area=0
+  dPsiPrev=0
+  if fname: adams_txt = open(fname, "w") 
+  for i in range(int(1e6)):
+    dr = ds * np.cos(psi)
+    dz = ds * np.sin(psi)
+    if i==0:
+      drPrev = dr
+      dzPrev = dz
+    r += 1.5*dr - 0.5*drPrev
+    z += 1.5*dz - 0.5*dzPrev
+    drPrev = dr
+    dzPrev = dz
+    dPsi = ds * (2/RadTop - z/capLen**2 - np.sin(psi)/r)
+    psi += 1.5*dPsi-.5*dPsiPrev
+    Volume += np.pi*r**2*dz
+    centroid += z*np.pi*r**2*dz
+    area+= 2*np.pi*r*ds
+    if fname: 
+      if not i%100 or dPsi>1e-2: 
+        print(r, -z, psi, dPsi, capLen, RadTop, Volume, area, centroid/Volume, file=adams_txt)
+    if angleSave and i:
+      angBin = int(np.floor(psi/np.pi / angleSave))
+      angBinPrev = int(np.floor((psi-dPsi)/np.pi / angleSave))
+      if angBin != angBinPrev:
+        angFname=f'data/ang{max(angBin,angBinPrev):05}.txt'
+        ang_txt = open(angFname, "a") 
+        print(r, -z, psi, dPsi, capLen, RadTop, Volume, area, centroid/Volume, file=ang_txt)
+    if radSave and i:
+      nam='rad'
+      radBin = int(np.floor(r / radSave))
+      radBinPrev = int(np.floor( (r-dr) / radSave))
+      if radBin != radBinPrev:
+        angFname=f'data/'+nam+f'{max(radBin,radBinPrev):05}.txt'
+        ang_txt = open(angFname, "a") 
+        print(r, -z, psi, dPsi, capLen, RadTop, Volume, area, centroid/Volume, file=ang_txt)
+    if psi<0: break
+    if psi>np.pi: break
+    if dPsi>0 and dPsiPrev<0: break
+    dPsiPrev=dPsi
+  print('saved',fname,'capLen',capLen,f'RadTop{RadTop:10g}','i',i)
+  centroid /= Volume
+  return Volume, r, z, centroid, psi
+
+def reorder_drop_heightDubLoop(nam=''): 
+  import os
+  folName = 'data/'
+  for fname in sorted(os.listdir(folName)):
+    if 'loop' in fname: continue
+    #if '00018' not in fname: continue
+    if 'txt' not in fname: continue
+    if nam not in fname: continue
+    with open(folName+fname, encoding = 'utf-8') as f:
+      #print('plot',folName+fname)
+      df = np.loadtxt(f)
+    if df.ndim<2: continue
+    dfLoop=np.zeros_like(df)
+    dfLoop[:,4]=1
+    for j in range(len(dfLoop[:,0])):
+    #prev=np.zeros_like(df[0,:])
+    #fname=folName+'loop_'+fname
+    #loop_txt = open(fname, "w") 
+    #for j in range(len(df[:,0])):
+      disMin=np.inf
+      #angMin=2*np.pi
+      for i in range(len(df[:,0])):
+        if df[i,0]!=df[i,0]:continue
+        #if df[i,6]<prev[6]:
+        #  df[i,:]=np.nan
+        #  continue
+        #ang = np.arctan2(df[i,1]-dfLoop[j-1,1], dfLoop[j-1,6]**.333-df[i,6]**.333)
+        #print('ang',ang*180/np.pi,i)
+        #dis = (df[i,1]-prev[1])**2 + (prev[6]**.333-df[i,6]**.333)**2
+        #if 'ang' in fname: dis = (df[i,1]-dfLoop[j-1,1])**2 + (dfLoop[j-1,6]**.333-df[i,6]**.333)**2
+        #if 'rad' in fname: dis = (df[i,1]-dfLoop[j-1,1])**2 + (dfLoop[j-1,6]-df[i,6])**2
+        #dis = (df[i,1]-dfLoop[j-1,1])**2 + (dfLoop[j-1,6]**.333-df[i,6]**.333)**2
+        dis = ( df[i,1]/df[i,4] - dfLoop[j-1,1]/dfLoop[j-1,4] )**2 + ( dfLoop[j-1,6]**.333/dfLoop[j-1,4] - df[i,6]**.333/df[i,4] )**2
+        #print(fname,'dis',dis,dfLoop[j-1,4],df[i,4])
+        if df[i,6]/df[i,4]**3 < dfLoop[j-1,6]/dfLoop[j-1,4]**3:
+          dis+=1
+        #if ang<angMin:
+        if dis<disMin:
+          iMin=i
+          #angMin=ang
+          disMin=dis
+      #if disMin>.1:continue
+      #prev=df[iMin,:]
+      #print(*prev, file=loop_txt)
+      #print('disMin',disMin,'dis',dis)
+      dfLoop[j,:]=df[iMin,:]
+      #if j>1 and disMin>.1: dfLoop[j-1,:]=np.nan
+      df[iMin,:]=np.nan
+    print('save',folName+'loop_'+fname)
+    np.savetxt(folName+'loop_'+fname, dfLoop)  
+
+def reorder_drop_height_vs_vol2(nam=''): 
+  import os
+  folName = 'data/'
+  for fname in sorted(os.listdir(folName)):
+    if 'loop' in fname: continue
+    if 'txt' not in fname: continue
+    if nam not in fname: continue
+    with open(folName+fname, encoding = 'utf-8') as f:
+      df = np.loadtxt(f)
+    if df.ndim<2: continue
+    dfLoop=np.zeros_like(df)
+    dfLoop[:,4]=1
+    for j in range(len(dfLoop[:,0])):
+      disMin=np.inf
+      for i in range(len(df[:,0])):
+        if df[i,0]!=df[i,0]:continue
+        dis = ( df[i,1]/df[i,4] - dfLoop[j-1,1]/dfLoop[j-1,4] )**2 + ( dfLoop[j-1,6]**.333/dfLoop[j-1,4] - df[i,6]**.333/df[i,4] )**2
+        if df[i,6]/df[i,4]**3 < dfLoop[j-1,6]/dfLoop[j-1,4]**3:
+          dis+=1
+        if dis<disMin:
+          iMin=i
+          disMin=dis
+      dfLoop[j,:]=df[iMin,:]
+      df[iMin,:]=np.nan
+    print('save',folName+'loop_'+fname)
+    np.savetxt(folName+'loop_'+fname, dfLoop)  
+
+def reorder_drop_height_vs_vol(nam=''):
+  import os
+  from scipy.spatial import cKDTree
+  folName = 'data/'
+  for fname in sorted(os.listdir(folName)):
+    if 'loop' in fname or 'txt' not in fname or nam not in fname: continue
+    df = np.loadtxt(folName + fname)
+    if df.ndim < 2: continue
+    N = df.shape[0]
+    dfLoop = np.zeros_like(df)
+    dfLoop[:, 4] = 1
+    # Feature space
+    with np.errstate(invalid='ignore', divide='ignore'):
+      x = df[:, 1] / df[:, 4]
+      y = np.cbrt(df[:, 6]) / df[:, 4]
+      vol = df[:, 6] / df[:, 4]**3
+    points = np.column_stack((x, y))
+    # Build KD-tree
+    tree = cKDTree(points)
+    used = np.zeros(N, dtype=bool)
+    # Initialize
+    #dfLoop[0] = df[0]
+    #used[0] = True
+    for j in range(1, N):
+      x_prev = dfLoop[j-1, 1] / dfLoop[j-1, 4]
+      y_prev = np.cbrt(dfLoop[j-1, 6]) / dfLoop[j-1, 4]
+      vol_prev = dfLoop[j-1, 6] / dfLoop[j-1, 4]**3
+      # Query multiple nearest neighbors (important!)
+      dists, idxs = tree.query([x_prev, y_prev], k=20)
+      # Ensure arrays
+      idxs = np.atleast_1d(idxs)
+      # Filter valid candidates
+      best = None
+      best_dist = np.inf
+      for i in idxs:
+        if used[i] or np.isnan(x[i]): continue
+        dis = (x[i] - x_prev)**2 + (y[i] - y_prev)**2
+        # volume penalty
+        if vol[i] < vol_prev: dis += 1
+        if dis < best_dist:
+          best = i
+          best_dist = dis
+      # Fallback if all k neighbors invalid
+      if best is None:
+        remaining = np.where(~used)[0]
+        best = remaining[0]
+      dfLoop[j] = df[best]
+      used[best] = True
+    print('save', folName + 'loop_' + fname)
+    np.savetxt(folName + 'loop_' + fname, dfLoop)
+
+def AdamsBashforthBoProfile(Bo, RadTop, contactAng=-1, fname=None):
+#compute analytical interface shape according to eq 1 of Demirkir2024Langmuir
+#Input the Bond number Bo, and the radius of curvature at bubble top; RadTop
+#Return the volume of the bubble, radius of the contact patch, height of bubble 
+#and height of the centre of mass.
+  d = 1e-2 * min( 1/abs(Bo)**.5, abs(Bo)**.5, 1e-2 )
+  psi=0
+  r=0
+  z=0
+  Volume=0
+  VolPrev=0
+  centroid=0
+  dPsiPrev=0
+  if fname: 
+    adams_txt = open(fname, "w") 
+    print('saving',fname)
+  for i in range(int(1e4)):
+    dr = d * np.cos(psi)
+    dz = d * np.sin(psi)
+    if i==0: 
+      r += dr
+      z += dz
+    else: 
+      r += 1.5*dr - 0.5*drPrev
+      z += 1.5*dz - 0.5*dzPrev
+    drPrev = dr
+    dzPrev = dz
+    
+    dPsi = d * (2 - Bo*z - np.sin(psi)/r)
+    if i==0: psi += dPsi
+    else: psi += 1.5*dPsi - 0.5*dPsiPrev
+    dPsiPrev = dPsi
+    
+    Volume += np.pi*r**2*dz
+    centroid += z*np.pi*r**2*dz
+    if fname:
+      #if not i%100 or dPsi>1e-2: print(r*RadTop, -z*RadTop, psi, Bo, file=adams_txt)
+      if not i%100: print(r*RadTop, -z*RadTop, psi, Bo, file=adams_txt)
+    
+    #if contactAng<0 and Volume*r**-3<VolPrev: 
+      #print('breakVol',i)
+      #break
+    #VolPrev = Volume*r**-3
+    
+    #if 2-Bo*z-np.sin(psi)/r < 0:
+      #if contactAng<0: break
+      #if contactAng<0: a=1
+      #elif psi < contactAng: break
+      #if contactAng>0 and psi < contactAng: break
+    
+  #if i>int(1e6-2): print('i',i, 'contactAng', contactAng)
   #if fname: close(adams_txt)
   centroid /= Volume
   return Volume*RadTop**3, r*RadTop, z*RadTop, (z-centroid)*RadTop, np.pi-psi
+
+def spinning_drop_profile(rot_len, rad_top, height, fname=None):
+  ds = 1e-3
+  psi=0
+  r=0
+  z=height
+  Volume=0
+  centroid=0
+  if fname: adams_txt = open(fname, "w") 
+  for i in range(int(5/ds)):
+    dr = ds * np.cos(psi)
+    dz = ds * np.sin(psi)
+    r += dr
+    z -= dz
+    dPsi = ds * (2/rad_top + z**2/2/rot_len**3 - np.sin(psi)/r)
+    psi += dPsi
+    Volume += np.pi*r**2*dz
+    centroid += z*np.pi*r**2*dz
+    if fname and not i%int(.01/ds):
+      print(r, z, psi, dPsi, rot_len, file=adams_txt)
+    if psi>np.pi:break
+  if fname: print('saved',fname,'rot_len',rot_len,'i',i)
+  centroid /= Volume
+  return Volume, r, z, z-centroid, np.pi-psi
+
+def spinning_drop_from_neck(rot_len, rad_neck, rad_c_neck, fname=None):
+  ds = -1e-3
+  psi=np.pi/2
+  r=rad_neck
+  z=0
+  Volume=0
+  centroid=0
+  if fname: adams_txt = open(fname, "w") 
+  for i in range(int(-10/ds)):
+    dr = ds * np.cos(psi)
+    dz = - ds * np.sin(psi)
+    r += dr
+    z += dz
+    dPsi = ds * (1/rad_neck + 1/rad_c_neck + z**2/2/rot_len**3 - np.sin(psi)/r)
+    psi += dPsi
+    Volume += np.pi*r**2*dz
+    centroid += z*np.pi*r**2*dz
+    if fname and not i%int(-.01/ds):
+      print(r, z, psi, dPsi, rot_len, file=adams_txt)
+  if fname: print('saved',fname,'rot_len',rot_len,'i',i)
+  centroid /= Volume
+  return Volume, r, z, z-centroid, np.pi-psi
+
