@@ -1,0 +1,111 @@
+# Spreading drop (sessile drop with a moving contact line)
+
+`cases_mean_flow/bubble/run_bubble.py` finds the shape of a *pinned*
+bubble: its contact line is fixed (in `ddgclib._bubble.get_forces` the
+whole contact-line force is zeroed, `force *= 0`).  This directory is
+the counterpart for a **spreading drop**: a drop of the target volume
+sits on a flat substrate, its contact line is free to slide on the
+substrate and is held at a prescribed equilibrium contact angle
+`theta_e` (e.g. `pi/4`) by the Young (wetting) force.  The mean-flow
+relaxation then finds the discrete Young-Laplace equilibrium of
+surface tension, the volume constraint and gravity, i.e. the shape of
+the spreading drop.
+
+## Running it
+
+```bash
+python cases_mean_flow/spreading_drop/run_spreading_drop.py \
+    --bo 0.4 --theta 0.7854 --out figs/run          # one drop
+python cases_mean_flow/spreading_drop/run_validation.py            # sweep + validation
+```
+
+Parameters (mirrors of the bubble case): `--bo` the Bond number
+`rho g RadTop^2 / gamma`, `--theta` the contact angle through the
+liquid [rad], `--radtop` the apex radius of curvature (the length
+scale, `gamma = gravity = RadTop = 1`), `--edge` the mesh resolution,
+`--steps` the relaxation steps and `--theta-init` the contact angle of
+the initial spherical cap (the default starts from the cap that has
+the target volume *and* the target apex curvature, like the bubble
+case; `--theta-init 1.5708` starts from a hemisphere and lets the
+contact line run out to `theta_e`).
+
+## Physics
+
+The drop is an open surface mesh (a 2-manifold in 3D) whose boundary is
+the contact line on the substrate `z = 0`, the same topology as the
+bubble case.  Every force is written as `-dE/dx_v` of
+
+```
+E = gamma A_free - gamma cos(theta_e) A_wet + rho g int_V z dV + p_apex(V) V
+```
+
+* **surface tension** `-gamma HNdA_i` (`ddgclib._curvatures_heron`),
+  which is the exact `-dA_free/dx_v` of the triangulated surface,
+  including at the contact line, where it is the line tension along
+  the surface;
+* **pressure** `p_apex + rho g (z_top - z)` on every surface triangle,
+  with `p_apex = targetPressure (targetVol / V)^5` the polytropic
+  volume constraint of the bubble case (the liquid is incompressible,
+  so this is the Lagrange multiplier of the volume);
+* **Young force** `gamma cos(theta_e) dA_wet/dx_v` on the contact-line
+  vertices: the wetted area is triangulated as a fan from the axis, so
+  the gradient is `facet_area_gradient` of
+  `ddgclib/operators/free_surface.py` summed over the two fan triangles
+  at each vertex - triangulation independent, and exactly the Young
+  term that module's `FreeSurface` operator puts on a contact vertex.
+  `theta_e < pi/2` pulls the line outward (spreading), `theta_e > pi/2`
+  inward.
+
+The vertical part of the force on a contact-line vertex is the
+substrate reaction and is discarded (`F_z = 0`), so the line slides on
+`z = 0`.  At equilibrium the in-plane part vanishes exactly when the
+surface meets the substrate at `theta_e` (Young's law), which is what
+sets the contact radius.
+
+`FreeSurface` itself cannot be used directly here: it reads its facets
+from `HC._simplices`, the top-simplex cache of a *volume* mesh (its
+`refresh` calls `oriented_boundary(simplices, dim)` with `dim = 3`,
+i.e. tetrahedra).  The mean-flow drop is a surface mesh without a
+simplex cache, so the case takes the Young term from the same module
+(`facet_area_gradient`, the gradient of a facet area) instead of the
+class, and gets the surface tension from the Heronian curvature, which
+is the identical algebraic quantity.
+
+The relaxation (`relax.py`) is the Adams-Bashforth scheme of
+`ddgclib.mean_flow_integrators` driven by these forces, with the mesh
+remeshed by `ddgclib._bubble.remesh` every step and the contact line
+re-pinned to `z = 0`; a step that would move a vertex further than
+`maxMove` has that displacement clipped (the library halves the global
+step size instead, which stalls the fast contact-line motion of a
+spreading drop).
+
+## Files
+
+| file | content |
+| --- | --- |
+| `axisymmetric.py` | Young-Laplace ODE of the sessile drop (the reference solution), profile distance / arc length helpers |
+| `mesh.py` | graded spherical-cap meshes and meshes spun from an axisymmetric profile, mesh statistics |
+| `forces.py` | the forces above, the energy, the Young force, the contact-angle measurement |
+| `relax.py` | the mean-flow relaxation (Adams-Bashforth + remesh) |
+| `run_spreading_drop.py` | one run (parameters, IC, relaxation, report) |
+| `run_validation.py` | the sweep over Bond numbers and contact angles, the error table and the mesh-convergence study |
+| `plotting.py` | the figures |
+| `figs/` | output of `run_validation.py` |
+
+## Validation
+
+`run_validation.py` relaxes the drop for `Bo` in {0.1, 0.4, 1.0} and
+`theta_e` in {pi/4, pi/2, 3 pi/4} and compares the 3D mesh with the
+axisymmetric Young-Laplace profile of the same Bond number, contact
+angle and volume: `profiles_grid.png` overlays the meridian profiles,
+`errors.png` / `summary.csv` list the relative errors of the contact
+radius, the height, the volume, the contact angle and the RMS distance
+of the mesh from the reference curve, and `convergence.png` shows those
+errors falling with the edge length (they are `O(h)`, the discretisation
+of a curved surface by a polyhedron with a contact line on it).
+
+The residual errors of the sweep are of the order of a per cent (see
+`figs/summary.csv`): the contact angle the equilibrium sets matches
+`theta_e` to a fraction of a degree, the volume is held by the polytropic
+law to a fraction of a per cent, and the contact radius and the height
+follow the axisymmetric solution within the mesh discretisation error.
