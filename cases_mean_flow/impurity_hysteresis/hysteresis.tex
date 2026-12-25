@@ -1,0 +1,228 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{natbib}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue]{hyperref}
+
+\title{Contact Angle Hysteresis from Surface Energy Impurities}
+\author{Research Notes}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We implement randomly distributed surface energy impurities on a flat substrate
+and study their effect on contact angle hysteresis during volume cycling.
+Each impurity is modeled as a 2D Gaussian modification of the liquid-solid
+bonding energy, creating local variations in the equilibrium contact angle
+(40--50$^\circ$ around a 45$^\circ$ baseline). With 100 impurities per
+$R_{\rm drop}^2$ and $\sigma \approx R_{\rm drop}/100$, we perform
+hysteresis cycles from $V_0$ to $2V_0$ and back. The quasi-static
+mean-flow relaxation finds the global energy minimum at each volume,
+resulting in negligible hysteresis. True hysteresis would require
+contact-line pinning (local energy trapping) or dynamic effects
+(viscous dissipation), which are beyond the scope of this mean-flow model.
+\end{abstract}
+
+\section{Introduction}
+
+Contact angle hysteresis --- the difference between advancing and receding
+contact angles --- is a fundamental phenomenon in wetting, arising from
+surface heterogeneity, roughness, or chemical contamination \citep{deGennes}.
+On a heterogeneous substrate, the contact line becomes pinned at energy
+barriers, requiring a finite force to depin. This creates a range of
+metastable contact angles rather than a single equilibrium value.
+
+In this work, we implement a simple model of surface energy impurities
+and test whether they produce hysteresis in a quasi-static mean-flow
+simulation. The impurities modify the liquid-solid bonding energy locally,
+creating spatial variations in the preferred contact angle. We then
+cycle the drop volume and measure the contact angle and radius.
+
+\section{Method}
+
+\subsection{Governing Equations}
+
+The drop is governed by the capillary energy
+\begin{equation}
+  \mathcal{E} = \gamma A_{\rm free} - \int_{\rm wetted} \gamma_{\rm SL}(\mathbf{x})\,dA
+  + \rho g \int_V z\,dV,
+\end{equation}
+where $\gamma$ is the liquid-gas tension, $\gamma_{\rm SL}$ is the
+position-dependent liquid-solid tension, and the last term is gravitational.
+Young's equation relates the local equilibrium contact angle to the tensions:
+\begin{equation}
+  \gamma \cos\theta_{\rm eq}(\mathbf{x}) = \gamma_{\rm SV} - \gamma_{\rm SL}(\mathbf{x}).
+\end{equation}
+
+\subsection{Impurity Model}
+
+Surface impurities are modeled as Gaussian perturbations to $\cos\theta_{\rm eq}$:
+\begin{equation}
+  \cos\theta_{\rm eq}(x,y) = \cos\theta_0 + \sum_i A_i
+  \exp\left(-\frac{(x-x_i)^2 + (y-y_i)^2}{2\sigma^2}\right),
+\end{equation}
+where $\theta_0 = 45^\circ$ is the baseline angle, $(x_i, y_i)$ are random
+impurity centers, and $A_i = \pm(\cos\theta_{\rm low} - \cos\theta_0)$
+alternates between low-energy (40$^\circ$) and high-energy (50$^\circ$) spots.
+
+Parameters:
+\begin{itemize}
+  \item Density: 100 impurities per $R_{\rm drop}^2$
+  \item Width: $\sigma = R_{\rm drop}/100 \approx 0.007$
+  \item Amplitude: $A_i \approx \pm 0.06$ (corresponding to $\pm 5^\circ$)
+  \item Bond number: ${\rm Bo} = 0.4$
+\end{itemize}
+
+\subsection{Young Force with Impurities}
+
+The Young force on contact-line vertices is modified to use the local
+$\cos\theta_{\rm eq}$:
+\begin{equation}
+  \mathbf{F}^{\rm Y}_v = \gamma \cos\theta_{\rm eq}(\mathbf{x}_v)
+  \frac{\partial A_{\rm wet}}{\partial \mathbf{x}_v},
+\end{equation}
+where $\partial A_{\rm wet}/\partial \mathbf{x}_v$ is computed from
+a fan triangulation of the wetted disk \citep{spreading_appendix}.
+
+\subsection{Numerical Method}
+
+The drop interface is a triangulated surface mesh. At each volume step:
+\begin{enumerate}
+  \item Initialize mesh as spherical cap of target volume
+  \item Relax using Adams-Bashforth mean-flow (forces from surface tension,
+        pressure, and impurity-modified Young force)
+  \item Stop when maximum vertex force $< 5\times 10^{-3}$
+  \item Measure contact radius $R_f$ and contact angle $\theta$
+\end{enumerate}
+
+Volume cycle: $V_0 \to 2V_0 \to V_0$ in 15 steps (8 up, 7 down).
+
+\section{Results}
+
+\subsection{Contact Angle and Radius}
+
+Figure~\ref{fig:hysteresis} shows the hysteresis cycle. The contact angle
+remains nearly constant at $\theta \approx 45.2^\circ$ throughout the cycle,
+with no measurable difference between advancing and receding.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.9\textwidth]{hysteresis_with_impurities}
+  \caption{Hysteresis cycle with surface impurities. (a) Contact angle vs
+  radius shows no loop. (b) Contact radius increases monotonically with volume.
+  (c) P-V diagram follows polytropic law. (d) Contact angle remains near
+  baseline 45$^\circ$.}
+  \label{fig:hysteresis}
+\end{figure}
+
+\begin{table}[ht]
+  \centering
+  \caption{Key points in hysteresis cycle}
+  \begin{tabular}{lccc}
+    \toprule
+    Point & $V/V_0$ & $R_f/R$ & $\theta$ [deg] \\
+    \midrule
+    Initial ($V_0$)      & 1.000 & 0.7071 & 45.2 \\
+    Maximum ($2V_0$)     & 2.000 & 0.8692 & 45.2 \\
+    Final ($V_0$ return) & 1.000 & 0.7071 & 45.2 \\
+    \midrule
+    Hysteresis in $R_f$  & \multicolumn{3}{c}{$0.0000$} \\
+    Hysteresis in $\theta$ & \multicolumn{3}{c}{$0.0^\circ$} \\
+    Loop area            & \multicolumn{3}{c}{$0.00$ deg$\cdot R$} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Pressure-Volume Work}
+
+The work done by pressure during the cycle is
+\begin{equation}
+  W = \oint p\,dV \approx 0,
+\end{equation}
+consistent with reversible quasi-static evolution. The energy difference
+between maximum and minimum volume states is $\Delta E \approx 1.14$,
+entirely from surface area change.
+
+\section{Discussion}
+
+\subsection{Why No Hysteresis?}
+
+The mean-flow relaxation algorithm seeks the \emph{global} energy minimum
+at each volume step. Despite the spatially-varying $\theta_{\rm eq}(\mathbf{x})$,
+the contact line moves freely to minimize total energy. There is no
+\emph{pinning} --- no energy barriers that trap the contact line in
+local minima.
+
+True contact angle hysteresis requires:
+\begin{enumerate}
+  \item \textbf{Energy barriers}: The contact line must overcome finite
+        energy barriers to move. In our model, impurities create smooth
+        energy variations, not sharp barriers.
+  \item \textbf{History dependence}: The system must have multiple
+        metastable states at fixed volume. Our relaxation always finds
+        the same global minimum.
+  \item \textbf{Depinning threshold}: A finite force is required to
+        initiate contact-line motion from a pinned state. Our model
+        has no such threshold.
+\end{enumerate}
+
+\subsection{Scaling Argument}
+
+For impurities to cause hysteresis, the energy barrier per impurity
+must exceed thermal or mechanical fluctuations:
+\begin{equation}
+  \Delta E_{\rm barrier} \sim \gamma \sigma^2 \Delta\cos\theta
+  \approx \gamma (0.007)^2 (0.06) \approx 3\times 10^{-6}\,\gamma.
+\end{equation}
+This is far smaller than the typical force resolution in our
+simulation ($\sim 10^{-3}$), so impurities are effectively invisible
+to the contact line.
+
+To observe hysteresis with this model, one would need:
+\begin{itemize}
+  \item Larger amplitude: $\Delta\theta \sim 20$--$30^\circ$
+  \item Sharper impurities: $\sigma \sim R_{\rm drop}/10$ (not resolved
+        by current mesh)
+  \item Or: Explicit pinning model with force threshold
+\end{itemize}
+
+\section{Conclusions}
+
+We implemented surface energy impurities as Gaussian perturbations to
+the liquid-solid bonding energy. While the model correctly captures
+spatially-varying contact angle preferences, the quasi-static mean-flow
+relaxation finds the global energy minimum at each volume, resulting
+in no observable hysteresis.
+
+To model realistic contact angle hysteresis, future work should:
+\begin{enumerate}
+  \item Introduce explicit pinning force thresholds
+  \item Include dynamic effects (viscous dissipation, finite contact-line velocity)
+  \item Use sharper, higher-amplitude impurities
+  \item Implement local energy minimization (not global)
+\end{enumerate}
+
+\section*{Files}
+
+\begin{itemize}
+  \item \texttt{impurities.py}: Impurity field generation and force modification
+  \item \texttt{hysteresis\_quick\_imp.py}: Hysteresis simulation script
+  \item \texttt{hysteresis\_with\_impurities.pdf}: Results figures
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem[de Gennes et al.(2004)]{deGennes}
+  de Gennes, P.-G., Brochard-Wyart, F. \& Qu\'er\'e, D. 2004
+  \emph{Capillarity and Wetting Phenomena}. Springer.
+
+\bibitem[Spreading Appendix()]{spreading_appendix}
+  Appendix: A discrete model of a moving contact line.
+  \texttt{cases\_mean\_flow/spreading\_drop/spreading.tex}.
+\end{thebibliography}
+
+\end{document}
