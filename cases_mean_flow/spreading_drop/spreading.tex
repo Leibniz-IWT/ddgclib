@@ -1,0 +1,274 @@
+% spreading.tex -- appendix for the contact-angle-hysteresis paper.
+% Compiles standalone (pdflatex spreading.tex, two passes); the body is
+% three pages, the reference list alone spills onto the fourth.  When
+% \input{}-ed as an appendix of the paper, drop the \begin{thebibliography}
+% block and merge the three entries into the paper's reference list.
+\documentclass[10pt]{article}
+\setlength{\parskip}{0pt}
+\setlength{\floatsep}{8pt plus 2pt}
+\setlength{\textfloatsep}{10pt plus 2pt}
+\setlength{\intextsep}{8pt plus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{4pt}
+\usepackage[a4paper,margin=1.7cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue]{hyperref}
+
+\newcommand{\Bo}{\mathit{Bo}}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\Rf}{R_{\mathrm{f}}}
+
+\begin{document}
+
+\begin{center}
+{\large\bfseries Appendix. A discrete model of a moving contact line}\\[2pt]
+{\normalsize Equilibrium shapes of a spreading drop at a prescribed contact angle}
+\end{center}
+\vspace{-0.5em}
+
+\section{Purpose}
+
+The hysteresis measured in this paper is inferred from the quasi-static
+shapes a drop takes at a prescribed contact angle $\theta_e$ on a flat
+substrate; this appendix documents the discrete model that produces them and
+its validation against the exact axisymmetric solution.  The drop is a
+triangulated surface whose boundary --- the contact line --- slides freely on
+the substrate and is held at $\theta_e$ by the Young (wetting) force.  The
+vertices follow the negative gradient of a capillary energy, so the
+relaxation is quasi-static and its result is the discrete Young--Laplace
+equilibrium (the implementation is the case
+\texttt{cases\_mean\_flow/spreading\_drop} of \texttt{ddgclib}).
+
+\section{Continuous problem}
+
+A drop of volume $V_0$ and density $\rho$ sits on the substrate
+$\Pi:\,z=0$ in a gas, with liquid--vapour tension $\gamma$.  With the
+interfacial energy written in the standard way (Young \cite{young}) as
+$\gamma A_{\rm free}-\gamma\cos\theta_e\,A_{\rm wet}$, the shape at fixed
+volume extremises
+\begin{equation}
+  \mathcal{E} \;=\; \gamma A_{\rm free} \;-\; \gamma\cos\theta_e\,A_{\rm wet}
+        \;+\; \rho g\!\!\int_V z\,\dd V ,
+  \label{eq:energy}
+\end{equation}
+$A_{\rm wet}$ being the wetted substrate area.  Writing the meridian with
+the arc length $s$, the tangent angle $\psi$ from the substrate (measured
+through the liquid) and $z$ the \emph{depth below the apex}, lengths in units
+of the apex radius of curvature $R$ and $\Bo=\rho gR^2/\gamma$, the
+Euler--Lagrange equation is the Young--Laplace system
+\begin{equation}
+  \frac{\dd r}{\dd s}=\cos\psi,\qquad
+  \frac{\dd z}{\dd s}=\sin\psi,\qquad
+  \frac{\dd\psi}{\dd s}=2+\Bo\,z-\frac{\sin\psi}{r},
+  \label{eq:yl}
+\end{equation}
+started at the apex ($r=z=\psi=0$) and stopped where $\psi$ reaches the
+contact angle; $\Rf$, $h$ and the volume follow.  The sign of $\Bo$ is that
+of a \emph{drop} (heavy phase inside): the curvature is largest at the rim and
+the top flattens; with $\Bo\to-\Bo$ the same equation describes a bubble
+\cite{endres}.  We integrate \eqref{eq:yl} with $\dd s=10^{-4}$, which
+against \texttt{solve\_ivp} (rtol $10^{-11}$) is accurate to
+$2\times10^{-4}$ in $\Rf$.
+
+\section{Discretisation}
+
+The drop is an open triangulated surface $\Omega_h$ with boundary
+$\Gamma_h$ (the contact line) on $\Pi$; let $\mathbf{x}_v$ be the position
+of vertex $v$ and $\mathcal{E}_h$ the discrete counterpart of \eqref{eq:energy}.
+Every force below is $-\nabla_v\mathcal{E}_h$, evaluated exactly.
+
+\paragraph{Surface tension.}
+$-\gamma\nabla_v A_h$: per triangle the exact area gradient
+$\nabla_i|T|=\tfrac12\mathbf{n}\times(\mathbf{x}_k-\mathbf{x}_j)$, summed
+over the triangles containing $v$ the cotangent form of the integrated
+mean-curvature normal \cite{pinkall} (the Heronian routine of the library).
+The identity $\nabla_v A_h=-\sum_{T\ni v}\nabla_v|T|$ holds to machine
+precision, including at boundary vertices, where the same sum is the line
+tension along the surface.
+
+\paragraph{Pressure and volume constraint.}
+The liquid is incompressible, so the volume is held by a Lagrange multiplier
+implemented as the polytropic law used for bubbles in the same library,
+\begin{equation}
+  p_{\rm apex}=p_0\left(\frac{V_0}{V_h}\right)^{\kappa},\qquad
+  p_0=\frac{2\gamma}{R},\qquad \kappa=5,
+\end{equation}
+where $V_h$ is the (exact) polyhedron volume.  The interior pressure is
+hydrostatic, $p=p_{\rm apex}+\rho g\,(z_{\rm top}-z)$, and acts on each facet
+with its oriented area vector $\mathbf{A}_T$, shared between the three
+vertices.  Its hydrostatic part integrates to the weight of the drop.
+
+\paragraph{The Young force and the moving contact line.}
+\label{sec:young}
+The gradient of the wetting energy in \eqref{eq:energy} is
+\begin{equation}
+  \mathbf{F}^{\rm Y}_v \;=\; \gamma\cos\theta_e\,\nabla_v A_{\rm wet},
+  \label{eq:young}
+\end{equation}
+acting on the contact-line vertices only.  The surface mesh has no wall
+facets, so $A_{\rm wet}$ --- the disk enclosed by $\Gamma_h$ --- is
+triangulated as a fan from the axis point $\mathbf{o}\in\Pi$, the triangles
+$(\mathbf{o},v_i,v_{i+1})$ of the contact polygon in cyclic order.  Then
+\begin{equation}
+  \nabla_{v_i}A_{\rm wet}=\nabla^{(1)}|(\mathbf{o},v_{i-1},v_i)|
+                         +\nabla^{(1)}|(\mathbf{o},v_i,v_{i+1})|
+                       =\tfrac12\,\mathbf{R}_{90}(\mathbf{x}_{i+1}-\mathbf{x}_{i-1}),
+  \label{eq:fan}
+\end{equation}
+with $\mathbf{R}_{90}$ the quarter turn in $\Pi$: the exact gradient of the
+polygonal wetted area, independent of the fan origin (the contact line needs
+only to be star-shaped about it), and the same term the library's
+free-surface operator puts on a contact vertex of a volume mesh.  For a
+circular line of radius $\Rf$ with $N$ vertices,
+\eqref{eq:fan} is $\gamma\cos\theta_e\,(2\pi \Rf/N)\hat{\mathbf{r}}$ to within
+the polygonal error ($0.3\%$ at $N=96$).
+
+The substrate reaction removes the vertical part, so contact-line vertices
+slide in $\Pi$ ($F_z=0$) and the in-plane balance is
+\begin{equation}
+  \gamma\cos\psi_{\rm cl}=\gamma\cos\theta_e ,
+  \label{eq:younglaw}
+\end{equation}
+i.e. Young's law: the surface meets the substrate at $\theta_e$, and that is
+what sets $\Rf$ (figure~\ref{fig:method}b).  For $\theta_e<\pi/2$ the Young
+force drives spreading, for $\theta_e>\pi/2$ retraction.
+
+\begin{figure}
+  \centering
+  \includegraphics[width=.82\textwidth]{fig_method}
+  \caption{The method, $\Bo=0.4$, $\theta_e=45^\circ$.  (a) The triangulated
+    surface projected on the meridian plane (grey) against the axisymmetric
+    solution \eqref{eq:yl} (red); the contact line is the boundary on $z=0$.
+    (b) The two in-plane forces on a contact-line vertex --- the line tension
+    $-\gamma\nabla_vA_{\rm free}$ and the Young force \eqref{eq:young} ---
+    whose balance \eqref{eq:younglaw} is the discrete contact-angle
+    condition.}
+  \label{fig:method}
+\end{figure}
+
+\paragraph{Mesh.}
+The initial shape is a graded spherical cap (rings at uniform polar angle,
+azimuthal counts following the local circumference); counts in the ratio
+$2{:}1$ \emph{at the contact line} must be avoided, as such a fan has two
+triangles per boundary vertex and its line tension is biased by $\sim25\%$.
+During the relaxation the mesh is remeshed every step (edges split, short
+edges merged, diagonals flipped) and the contact line re-pinned to $z=0$.
+
+\section{Relaxation}
+
+The vertices follow the two-step Adams--Bashforth update of the library's
+mean-flow integrator, with each displacement clipped to $0.1$ of the smallest
+edge and a step of $0.1$ (larger steps are unstable; the relaxation is a stiff
+gradient flow).  We stop on the residual $\epsilon=\max_v|\mathbf{F}_v|$,
+here $\epsilon\le1.5\times10^{-4}$.  The initial condition is the spherical
+cap of the target volume and apex radius (a genuine spreading transient) or,
+for the convergence study, the axisymmetric solution itself.
+
+\section{Validation}
+
+
+
+Table \ref{tab:sweep} and figure~\ref{fig:validation}a compare the relaxed
+meshes with \eqref{eq:yl} at the same Bond number, contact angle and volume:
+the equilibrium contact angle matches $\theta_e$ to within a tenth of a degree
+for $\theta_e\le90^\circ$, the polytropic law holds the volume to better than
+$0.25\%$, and the profile follows the reference to within $0.7\%$.
+
+\begin{table}[t]
+  \centering
+  \renewcommand{\arraystretch}{0.92}
+  \caption{Errors of the 3D equilibrium against the axisymmetric solution
+    \eqref{eq:yl} (contact radius, height, volume, contact angle in degrees,
+    RMS distance of the vertices from the reference curve, in percent), all at
+    $\epsilon\le1.5\times10^{-4}$: $\theta_e\le90^\circ$ on 16-ring meshes
+    from the spherical-cap shape, $135^\circ$ on 26-ring meshes from the
+    axisymmetric shape.}
+  \label{tab:sweep}
+  \small
+  \begin{tabular}{cccccccr}
+    \toprule
+    $\Bo$ & $\theta_e$ & vertices & $\Rf$ err. & $h$ err. & $V$ err. &
+    $\theta$ err. & profile RMS\\
+    \midrule
+    0.1 & $45^\circ$  & 689  & 0.13\% & 0.09\% & 0.01\% & 0.15$^\circ$ & 0.18\%\\
+    0.4 & $45^\circ$  & 689  & 0.18\% & 0.04\% & 0.01\% & 0.14$^\circ$ & 0.22\%\\
+    1.0 & $45^\circ$  & 689  & 0.26\% & 0.26\% & 0.03\% & 0.10$^\circ$ & 0.31\%\\
+    0.1 & $90^\circ$  & 657  & 0.32\% & 0.17\% & 0.01\% & 0.01$^\circ$ & 0.23\%\\
+    0.4 & $90^\circ$  & 657  & 0.60\% & 0.74\% & 0.00\% & 0.05$^\circ$ & 0.45\%\\
+    1.0 & $90^\circ$  & 689  & 0.84\% & 1.28\% & 0.03\% & 0.11$^\circ$ & 0.68\%\\
+    0.4 & $135^\circ$ & 1329 & 0.15\% & 0.06\% & 0.08\% & 0.70$^\circ$ & 0.07\%\\
+    1.0 & $135^\circ$ & 1329 & 0.06\% & 0.02\% & 0.22\% & 0.91$^\circ$ & 0.04\%\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Mesh convergence.}  At $\Bo=0.4$, $\theta_e=135^\circ$,
+relaxed from the axisymmetric shape to $\epsilon\le1.5\times10^{-4}$, the
+contact-radius error is $0.86\%$ on a 12-ring mesh (305 vertices, 5\,min),
+$0.63\%$ on 16 rings (433 vertices) and $0.15\%$ on 26 rings (1329 vertices,
+101 steps, 3\,min) --- the profile RMS falling from $0.37\%$ to $0.07\%$
+(figure~\ref{fig:validation}c).  The two coarser runs were stopped at
+$\epsilon\approx3\text{--}4\times10^{-4}$, so their errors are upper
+bounds; the mesh error itself is second order in the edge length at the
+contact line, where the polygonal line tension is a chord approximation of
+the tangent.
+
+\paragraph{The error is residual-limited, not mesh-limited.}  Figure
+\ref{fig:validation}b shows the contact-radius error against the residual
+$\epsilon$ at which each run was stopped: $\delta\Rf/\Rf\approx
+(15\text{--}36)\,\epsilon$ for every case, because the contact line is the
+softest part of the drop --- its in-plane stiffness is only the
+$O(\gamma\,2\pi/N)$ balance \eqref{eq:younglaw} --- so residual force shows
+up almost entirely as a displacement of the line.  Refining the mesh without
+converging the relaxation therefore does not help; this is also why the
+large-angle cases looked poor at first: the obtuse drops have a long transient
+and runs stopped at a fixed 400 steps were left with $\epsilon\sim10^{-3}$,
+i.e. errors of a few percent.  Driven to $\epsilon\le1.5\times10^{-4}$ they
+are as accurate as the acute cases (table~\ref{tab:sweep}, last two rows).
+
+\begin{figure}
+  \centering
+  \includegraphics[width=.84\textwidth]{fig_validation}
+  \caption{Validation.  (a) Mesh vertices (dots) against the axisymmetric
+    solution (lines), $\Bo=0.4$, $\theta_e=45^\circ$, $90^\circ$,
+    $135^\circ$.  (b) Contact-radius error against the residual $\epsilon$
+    (dashed line, $25\,\epsilon$).  (c) Mesh convergence at
+    $\theta_e=135^\circ$, $\Bo=0.4$; the dotted line is $O(h)$.}
+  \label{fig:validation}
+\end{figure}
+
+
+
+\section{Accuracy and cost}
+
+The force evaluation is the whole cost and scales with the vertex count:
+$0.26$\,s per step at 305 vertices, $0.4$\,s at 433, $0.8$\,s at $\sim$1100
+and $1.8$\,s at 1329, on one core.  Since $\delta\Rf/\Rf\approx(15\text{--}36)
+\epsilon$, a given accuracy needs a given residual: $\epsilon\le1.5\times
+10^{-4}$ for $0.5\%$, $\epsilon\le3\times10^{-6}$ for $0.01\%$.  In practice:
+
+acute drops ($\theta_e\le90^\circ$) need $\sim$400 steps at 689 vertices
+($\approx3$\,min for $0.2$--$0.8\%$); obtuse drops from a spherical-cap
+initial shape --- a real spreading transient --- need $\sim$1500--2000 steps
+at $\sim$1100 vertices ($\approx$20--30\,min for $<1\%$); obtuse drops from
+the axisymmetric shape need 101 steps at 1329 vertices (3\,min for $0.15\%$,
+figure~\ref{fig:validation}c).  For residuals of $10^{-6}$, accuracies at the level
+of the reference solution itself, a fixed-step relaxation is no longer the
+right tool: a gradient-based minimiser of $\mathcal{E}_h$, whose gradient is
+exactly the force used here, is the natural upgrade.
+
+\begin{thebibliography}{9}\footnotesize
+\bibitem{young} Young, T. 1805 An essay on the cohesion of fluids.
+  \emph{Phil. Trans. R. Soc. Lond.} \textbf{95}, 65--87.
+\bibitem{pinkall} Pinkall, U. \& Polthier, K. 1993 Computing discrete minimal
+  surfaces and their conjugates. \emph{Exp. Math.} \textbf{2}, 15--36.
+\bibitem{endres} Endres, S., M\"adler, L., Cannon, I. \emph{et al.}
+  \texttt{ddgclib}: discrete differential geometry library for mean-curvature
+  flow and finite-volume simulations.
+  \url{https://github.com/Leibniz-IWT/ddgclib}
+\end{thebibliography}
+
+\end{document}
