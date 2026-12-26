@@ -445,6 +445,67 @@ meaningful summary at all.  (The dynamic hysteresis of Ref.~[Shen24] -- a loop i
 $\theta$ against contact-line \emph{velocity} -- is a different phenomenon and does not
 apply to the quasi-static cycles studied here.)
 
+\subsection{Fine ladders, consecutive cycles and mesh resolution}
+\label{sec:ladder}
+
+Three further runs test the ingredients that the experimental parallelogram is made of:
+a finer volume ladder, repeated cycles and a finer contact line.  All use the bounded
+volume law, $\rho=30/R^2$ and $\Delta\theta=20^\circ$ ($A_{\rm eff}=0.132$), and every
+recorded point carries its residual and volume error (Fig.~\ref{fig:ladder}d).
+
+\emph{A finer ladder does not create stick--slip} (Fig.~\ref{fig:ladder}a): with 80
+volume points ($\Delta V=2.5\,\%$) the contact radius advances by a smooth
+$0.004R$ per point from $0.710$ to $0.771R$ and the apparent angle rises smoothly from
+$46.4^\circ$ to $48.9^\circ$.  There are no plateaus in $R_f$ and no jumps in $\theta$:
+at this impurity strength the line is not held for a whole volume step, so the loop is a
+smooth band rather than a staircase.  The volume error settles at $-1.9\,\%$ and the
+residual at $3$--$6\times10^{-3}$, so the line is still creeping at the end of each
+point -- a longer budget per point would let it relax further, not make it stick.
+
+\emph{Five consecutive cycles do not close inside this budget}
+(Fig.~\ref{fig:ladder}b): the first cycle climbs to $\theta\simeq50^\circ$, unloads
+through $\theta=44^\circ$, and the second cycle then retraces a different path
+($44^\circ\to51^\circ$) because the contact line has been left $0.02R$ further out.  The
+volume errors of these points are $10$--$25\,\%$ (the bounded law keeps the unloading
+drive finite but the recession is still the slow mode), so the cycle-to-cycle difference
+cannot be separated from the relaxation deficit with this budget.
+
+\emph{A twice finer contact line strengthens the pinning but not the convergence}
+(Fig.~\ref{fig:ladder}c): with 256 contact-line vertices
+($\sigma/a_{\rm cl}=3.3$, i.e.\ each impurity resolved by three line spacings) the line
+is held back almost completely -- $R_f$ creeps only from $0.709$ to $0.739R$ while the
+target volume doubles -- and the drop instead inflates by bulging
+($\theta\simeq48.5^\circ$).  That is the ``vertical side'' of the parallelogram, but the
+volume error grows to $-34\,\%$ and the residual stays at $2.5$--$7.5\times10^{-3}$, so
+those points are not converged local minima: the line is stuck against the barriers
+while the controller pushes at its ceiling ($p=2.5\,p_t$), which is the stick of
+stick--slip but not a quasi-static state.
+
+\paragraph{Answer.}  No: none of the three ingredients by itself produces a
+parallelogram of converged states.  A parallelogram needs pinning barriers that are
+large compared with the capillary driving force of one volume step \emph{and} a
+relaxation that converges while the line is stuck.  In this model the two requirements
+conflict: wherever the barriers are strong enough to hold the line for a whole volume
+step, the descent does not converge inside any affordable budget (the residual stays
+above tolerance and the volume target is not reached); wherever it does converge, the
+line advances continuously and the loop is a smooth band.  Resolving individual
+depinning events -- the resolved staircase of Ref.~[Kusumaatmaja07] -- needs either a
+much stiffer contact-line treatment or a smaller system (fewer, stronger defects on a
+smaller drop), which is what lattice-Boltzmann and molecular-dynamics studies of the
+same phenomenon use.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{fig_ladder}
+\caption{Fine ladders, repeated cycles and mesh resolution
+($\rho=30/R^2$, $\Delta\theta=20^\circ$, bounded volume law).
+(a) 80-point volume ladder: the contact radius advances smoothly, no plateaus.
+(b) five consecutive cycles of a 12-point ladder: the loop does not close inside this
+budget.  (c) advancing branch on a twice finer contact line (256 vertices): the line is
+held back almost completely but the points are not converged.  (d) volume error of
+every recorded point.}
+\label{fig:ladder}
+\end{figure}
+
 \section{Analysis}
 
 \subsection{Dissipated work against the pinning barriers}

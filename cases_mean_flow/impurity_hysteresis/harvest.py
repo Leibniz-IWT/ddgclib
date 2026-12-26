@@ -46,7 +46,7 @@ V0 = 0.2431938781605427
 def run(tag, dtheta, density, sigma_over=20.0, n_up=5, n_down=4,
         max_steps=1100, max_steps_init=1500, ramp=110, tol=1.5e-3,
         vol_tol=0.005, seed=42, K=24, dt=0.006, clean=False, polytropic=20.0,
-        vol_law='bounded'):
+        vol_law='bounded', n_cycles=1):
     t00 = time.time()
     sigma = 1.15 / sigma_over
     HC, bV, _ = cap_mesh(1.0, np.pi / 4, n_rings=K)
@@ -144,9 +144,13 @@ def run(tag, dtheta, density, sigma_over=20.0, n_up=5, n_down=4,
         F, maxF, dg = D.forces(V_t, p_t if vol_law == 'bounded' else RTP)
         return step, maxF, dg
 
-    V_cycle = ([V0 * (1.0 + i / n_up) for i in range(1, n_up + 1)]
-               + [V0 * (1.0 + i / n_up) for i in range(n_down - 1, -1, -1)])
-    phases = ['up'] * n_up + ['down'] * n_down
+    # N consecutive cycles of the same volume ladder
+    V_cycle, phases, cyc = [], [], []
+    for c in range(n_cycles):
+        V_cycle += [V0 * (1.0 + i / n_up) for i in range(1, n_up + 1)]
+        V_cycle += [V0 * (1.0 + i / n_up) for i in range(n_down - 1, -1, -1)]
+        phases += ['up'] * n_up + ['down'] * n_down
+        cyc += [c] * (n_up + n_down)
     V_prev = D.volume_area()[0]
     print(f'[{tag}] {getattr(field, "n_imp", 0)} impurities, sigma={sigma:.4f}, '
           f'mesh {len(list(HC.V))} vertices, {len(bV)} on the line', flush=True)
@@ -180,7 +184,7 @@ def run(tag, dtheta, density, sigma_over=20.0, n_up=5, n_down=4,
             E_grav=float(RHO * G * prism_moment(HC)[0]),
             mean_edge=edge_statistics(HC)[1],
             r_cl=r_cl[o], phi_cl=phi_cl[o], cos_cl=cos_cl[o],
-            t_cpu=time.time() - t0)
+            cycle=cyc[i], t_cpu=time.time() - t0)
         results.append(res)
         dump()
         print(f'[{tag}] {i + 1:3d}({ph:4s}) V/V0={res["V_ratio"]:.4f} '
@@ -213,13 +217,15 @@ if __name__ == '__main__':
             kw['clean'] = True
         elif '=' in extra:
             k, v = extra.split('=')
-            kw[k] = v if k == 'vol_law' else float(v)
+            kw[k] = (v if k == 'vol_law'
+                     else int(v) if k in ('n_cycles', 'K') else float(v))
         elif '=' in extra or extra == 'clean':
             if extra == 'clean':
                 kw['clean'] = True
             else:
                 k, v = extra.split('=') if '=' in extra else (extra, None)
-                kw[k] = v if k == 'vol_law' else float(v)
+                kw[k] = (v if k == 'vol_law'
+                     else int(v) if k in ('n_cycles', 'K') else float(v))
     run(a[0], float(a[1]), float(a[2]),
         n_up=int(a[3]), n_down=int(a[4]), max_steps=int(a[5]),
         max_steps_init=int(a[6]), **kw)
