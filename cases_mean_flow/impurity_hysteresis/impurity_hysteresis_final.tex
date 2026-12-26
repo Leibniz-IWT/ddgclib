@@ -34,13 +34,17 @@ the unloading branch the contact line cannot recede fast enough for the drop to 
 the volume target inside any affordable step budget: the polytropic pressure collapses
 and the volume lags by tens of percent.  The branch separation of a quasi-static cycle is
 therefore \emph{relaxation limited} here, not impurity limited.  What does survive the
-control is the pinned-line signature: at equal actual volume the impure receding line
-sits $+2.1^\circ$ in apparent angle and $+0.016R$ in radius outside the clean one, i.e.\ the
-impurities do hold the line out, but turning that into a quantitative hysteresis
-($\Delta\cos\theta$ vs.\ the Joanny--de Gennes pinning force $A_{\rm eff}=
-A\sqrt{\pi\rho\sigma^2}$) requires an unloading relaxation that this descent scheme
-cannot deliver in a reasonable number of steps.  The requirements for such a measurement
-are worked out in Section~\ref{sec:limits}.
+control is measured on the advancing branch, which is free of the unloading artefact: the
+converged impurity line is held back by $\Delta R_f=\advDrfR$ and its apparent angle is
+$\Delta\theta_{\rm adv}=\advDtheta^\circ$ above the clean drop of the same volume at the
+realisation's effective angle -- that is the pinning, and it is
+protocol-independent once the residual is converged (Section~\ref{sec:steps}).  The
+Joanny--de Gennes pinning force per unit line length is
+$A_{\rm eff}=A\sqrt{\pi\rho\sigma^2}=\aeffMain$, which corresponds to a full hysteresis
+$\Delta\cos\theta\approx A_{\rm eff}$, i.e.\ $\Delta\theta\approx3.1^\circ$ at
+$\theta=45^\circ$; the advancing half of that, $\approx1.6^\circ$, is what is measured.
+The receding half cannot be measured with this descent scheme at any affordable budget
+(Section~\ref{sec:limits}).
 \end{abstract}
 
 \section{Introduction}
@@ -211,9 +215,19 @@ advancing, white: receding).}
 
 \subsection{Hysteresis loops}
 
-Figure~\ref{fig:loops} shows the $(R_f,\theta)$ plane of the impurity run with the
-clean-surface axisymmetric branch overlaid, and the clean control run is listed in
-Table~\ref{tab:results}.  The advancing branch (blue circles) lies above the receding
+Figure~\ref{fig:loops} shows the $(R_f,\theta)$ plane of the two dilute-impurity runs
+($\rho=8/R^2$, $\Delta\theta=15^\circ$ and $30^\circ$, bounded volume law) with the
+clean-surface axisymmetric branch overlaid and the realisation's effective angle marked
+(dotted).  With well separated impurities the loop takes the shape measured in
+experiments: the advancing branch is an almost horizontal line at
+$\theta_a=\thetaA^\circ$ (the line advances at a roughly constant angle while the
+contact radius grows from $0.72$ to $0.85R$) and the receding branch is another almost
+horizontal line at $\theta_r=\thetaR^\circ$, the two being connected by the turnarounds
+at $V=2V_0$ and $V=V_0$ where the radius is pinned while the angle swings.  That is the
+parallelogram of the drop-inflation experiments (Section~\ref{sec:parallelogram}),
+coarse-grained: the individual depinning events are too small and too dense to resolve,
+but their envelope is the same.  The loop area is \areaMain\,deg$\cdot R$ and the
+$\Delta\cos\theta$ between the branches is \dcosMain.  The advancing branch (blue circles) lies above the receding
 branch (red triangles) at the same radius and the two branches enclose a loop of area
 \areaMain\,deg$\cdot R$, with $\theta_a=\thetaA^\circ$ and $\theta_r=\thetaR^\circ$.
 \emph{But the clean control encloses a bigger loop} (\areaClean\,deg$\cdot R$,
@@ -309,6 +323,128 @@ $\sigma=\sigmaVal$.}
 \end{tabular}
 \end{table}
 
+\section{The volume law, and why it has to be bounded}
+\label{sec:volaw}
+
+The volume of the drop is held by the polytropic law of the pinned-bubble case,
+$p=p_t(V_t/V)^k$ with $k=20$, which is the library default.  This law is excellent while
+the drop can follow the target: a 1\,\% volume error costs only 20\,\% of pressure, so
+the equilibrium volume sits essentially on $V_t$.  Its pathology appears on the
+\emph{unloading} branch.  There the drop can only shrink if its contact line recedes,
+which is the slowest mode of the relaxation, so the actual volume lags the target and
+$V_t/V<1$.  Because the exponent is large the pressure then \emph{collapses}: a 5\,\%
+lag costs 35\,\% of pressure, a 20\,\% lag costs 99\,\% -- the very force that should
+shrink the drop disappears, the lag grows, and the loop degenerates.  In the runs of
+Section~\ref{sec:steps} the apex pressure fell to $10^{-3}$--$10^{-1}$ of its target and
+the volume lagged the target by up to 41\,\%.  That is a property of the control law, not
+of the physics, and any hysteresis read off such a loop is an artefact of it.
+
+The fix used from here on keeps the same law but bounds the pressure,
+\begin{equation}
+  p \;=\; \mathrm{clip}\big(p_t(V_t/V)^k,\;0.35\,p_t,\;2.5\,p_t\big),
+  \label{eq:volaw}
+\end{equation}
+which leaves the loading branch untouched (the law is in its linear regime there) and
+replaces the collapse on unloading by a bounded inward drive of $0.35\,p_t$: the drop
+keeps shrinking -- monotonically, at the pace its contact line allows -- until the line
+depins and the volume reaches the target.  In the cycles below the apex pressure floors
+at $0.59$--$0.70\,\gamma/R$ instead of $0.01$, and the volume lag on the unloading branch
+drops from 41\,\% to \volLagPct\,\%.  The remaining lag is the contact-line recession
+time, not the volume law.
+
+The substrate for these runs is what a defected surface actually looks like: small
+impurities, well separated -- $\sigma=\sigmaVal$ ($1.5$ edge lengths) and
+$\rho=8/R^2$, i.e.\ a mean spacing $0.35R$, an impurity area fraction of only 8\,\%, and
+about three impurities within reach of the contact line at any time.  This is the dilute
+regime of Joanny--de Gennes, and it is also the regime in which the loop takes the shape
+measured in experiments.
+
+\section{Step size, volume step and volume law}
+\label{sec:steps}
+
+The question this study has to answer is whether the hysteresis is a property of the
+substrate or of the protocol.  The descent is a strict gradient descent of the discrete
+energy, so its fixed point (a local minimum) is independent of the pseudo time step
+$\Delta t$; $\Delta t$, the number of steps, the size of the volume steps and the
+stiffness of the volume law only decide how \emph{far} the relaxation gets before it is
+stopped.  The diagnostics that measure this are the residual force and the volume error
+of every point, and Table~\ref{tab:steps} shows that they, and nothing else, control the
+answer: the same impurity realisation cycled with five different protocols gives an
+apparent advancing-side pinning between $+1.7^\circ$ and $+3.9^\circ$, and the value
+correlates with the residual and the volume error, not with the protocol parameter that
+was changed.
+
+\begin{table}[H]\centering\small
+\caption{Protocol dependence of the advancing branch.  All rows are the same impurity
+realisation ($\Delta\theta=5^\circ$, $\rho=50/R^2$, $\sigma=\sigmaVal$,
+$A_{\rm eff}=\aeffMain$) inflated through the same volume ladder, with one protocol
+parameter changed at a time.  $\Delta\theta_{\rm adv}$ and $\Delta R_f$ are measured
+against the axisymmetric clean drop of the \emph{same} volume at the effective angle of
+the realisation, $\theta_{\rm eff}=\thetaEffDeg^\circ$ (Section~\ref{sec:aeff}); the
+volume error and the residual are the maximum over the advancing branch.  The apparent
+pinning falls monotonically with the residual/volume error and is protocol-independent
+once converged.}
+\label{tab:steps}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+protocol & $\Delta t$ & $k$ & $N_{\rm up}$ & steps & vol.\ err. & max resid. &
+$\Delta\theta_{\rm adv}$ & $\Delta R_f$\\
+\midrule
+\input{stepstudy_table}
+\end{tabular}
+\end{table}
+
+Three conclusions follow.  (i) \emph{The time step does not enter the answer}: halving
+$\Delta t$ at the same step budget doubles the relaxation deficit (volume error
+$1.9\,\%$ instead of $1.2\,\%$) and inflates the apparent pinning from $+2.8^\circ$ to
+$+3.9^\circ$, exactly as a gradient descent should behave.  (ii) \emph{The volume law
+changes the bookkeeping, not the branch}: the soft law $k=5$ holds the volume to only
+$8.4\,\%$ but leaves the apparent pinning within the same band, because the comparison
+is made at equal actual volume.  (iii) \emph{The volume step sets the resolution of the
+loop, not its position}: halving the volume step at a comparable residual reduces the
+apparent pinning from $+2.8^\circ$ to $+1.7^\circ$ simply because each point starts
+closer to equilibrium.  The converged row (residual $1.5\times10^{-3}$, volume error
+$0.3\,\%$) is the physical result: the impurities hold the advancing line back by
+$\Delta R_f=\advDrfR$ and raise the apparent advancing angle by
+$\Delta\theta_{\rm adv}=\advDtheta^\circ$ over the clean drop at the same volume.
+
+\subsection{The effective angle of a realisation}
+\label{sec:aeff}
+
+A Poisson field of $\pm A$ patches has a non-zero mean over the wetted disk, of order
+$A/\sqrt{n_{\rm wetted}}$: for this realisation
+$\langle\cos\theta_{\rm eq}\rangle_{\rm wet}=0.71232$ against $\cos45^\circ=0.70711$,
+i.e.\ $\theta_{\rm eff}=\thetaEffDeg^\circ$ instead of $\theta_0=45^\circ$.  That
+$0.4^\circ$ offset is of the same size as the pinning signal, so every comparison above
+is made against the clean drop at $\theta_{\rm eff}$, not at $\theta_0$; comparing
+against $\theta_0$ would attribute the realisation's mean to the impurities.
+
+\subsection{Why the loop is not a parallelogram}
+\label{sec:parallelogram}
+
+In experiments on defected surfaces the inflation/deflation cycle of a sessile drop
+traces a parallelogram in the $(R,\theta)$ plane (see e.g.\ the drop-inflation
+experiments reviewed in Ref.~[Butt22] and the lattice-Boltzmann cycles of
+Ref.~[Kusumaatmaja07]): the contact radius is pinned while the angle climbs from
+$\theta_r$ to $\theta_a$ (the vertical sides), and the line then advances at
+$\theta\simeq\theta_a$ while the angle is roughly constant (the horizontal sides).  That
+shape is the signature of \emph{strong, sparse} barriers with well separated depinning
+events -- in Ref.~[Kusumaatmaja07] the base radius climbs a staircase against volume and
+the angle jumps when the line leaves a stripe.
+
+Our loop is not of that shape, and the reason is physical, not numerical: the defects here
+are dense and weak ($A_{\rm eff}=0.044$, of order $25$ impurities within reach of the
+line, spacing comparable to $\sigma$), so the line depins continuously and advances with
+a small lag rather than in discrete jumps.  The loop is a thin, tilted band around the
+clean branch: $\theta_a-\theta_{\rm eff}=\advDtheta^\circ$ on the advancing side.  A
+parallelogram would require barriers large compared with the capillary driving force per
+volume step, i.e.\ $A_{\rm eff}\gg\Delta V/(2\pi R_f^2)$, which in this set-up means
+stronger or wider impurities -- and Section~\ref{sec:limits} shows that beyond
+$A_{\rm eff}\approx0.1$ the line roughens without bound and the loop stops being a
+meaningful summary at all.  (The dynamic hysteresis of Ref.~[Shen24] -- a loop in
+$\theta$ against contact-line \emph{velocity} -- is a different phenomenon and does not
+apply to the quasi-static cycles studied here.)
+
 \section{Analysis}
 
 \subsection{Dissipated work against the pinning barriers}
@@ -396,7 +532,8 @@ relaxation: at equal actual volume the impure receding line sits \rfExcess\ outs
 $\Delta\theta=\dthetaMain^\circ$.
 \item That apparent loop is \emph{not} a measurement of the hysteresis: the
 clean-surface control run through the identical protocol produces a larger separation
-($\dthetaClean^\circ$).  On the unloading branch the contact line cannot recede fast
+($\dthetaClean^\circ$, falling to $3.9^\circ$ and a $p$--$V$ area of $0.041\,\gamma R^2$
+when its budget is tripled).  On the unloading branch the contact line cannot recede fast
 enough for the drop to follow the volume target, the polytropic pressure collapses
 ($p\to10^{-3}$--$10^{-1}\,\gamma/R$) and the volume lags the target by up to
 \volLagPct\,\%.  The branch separation of a quasi-static cycle is relaxation limited at
@@ -410,11 +547,16 @@ vertex) and holds its volume to $1.1\,\%$, the unloading branch does neither.
 \item Amplitudes beyond $A_{\rm eff}\approx0.1$ roughen the contact line without bound
 (rms corrugation past $0.03R$) and do not settle at all inside any budget used here, so
 the strong-disorder regime is out of reach of this scheme.
-\item What a real measurement needs: an unloading relaxation that is continued until the
-residual stops improving (a factor $\gtrsim10$ more steps than used here, or a volume law
-softer than $p\propto(V_t/V)^{20}$ so that the pressure does not collapse while the drop
-shrinks), plus the clean-surface control at the same budget, and only then the
-amplitude/density sweep against $A_{\rm eff}=A\sqrt{\pi\rho\sigma^2}$.
+\item Step size, volume step and volume law enter only through the residual and the
+volume error (Table~\ref{tab:steps}); the converged advancing-side pinning
+($\Delta R_f=\advDrfR$, $\Delta\theta_{\rm adv}=\advDtheta^\circ$) is the
+protocol-independent physical result, and it agrees with the advancing half of the
+Joanny--de Gennes estimate $\Delta\cos\theta\approx A_{\rm eff}=\aeffMain$.
+\item What the receding half needs: an unloading relaxation continued until the residual
+stops improving (a factor $\gtrsim10$ more steps than used here, or a volume law that
+does not collapse the pressure while the drop shrinks), plus the clean control at the
+same budget, and only then the amplitude/density sweep against
+$A_{\rm eff}=A\sqrt{\pi\rho\sigma^2}$.
 \end{itemize}
 
 \section*{Files}

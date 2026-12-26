@@ -61,6 +61,29 @@ BO = 0.4
 
 
 # ------------------------------------------------------------------
+def field_theta_eff(run, n=300):
+    """Effective Young angle of an impurity realisation.
+
+    A Poisson field of +-A patches has a non-zero mean over the wetted
+    disk, of order A/sqrt(n_wetted); for the weak fields used here that
+    is ~0.4 deg, the same size as the pinning signal, so every
+    comparison with a clean surface has to be made at
+    theta_eff = arccos <cos theta_eq>_wet rather than at theta_0.
+    """
+    import imp_hyst_strong as ihs
+    f = run['field']
+    if f['clean']:
+        return float(np.degrees(np.arccos(f['c0'])))
+    field = ihs.ImpurityField(f['R_field'], f['density'], f['dtheta'],
+                              f['sigma'], seed=f['seed'])
+    Rf = np.mean([r['RadFoot'] for r in run['results']])
+    g = np.linspace(-Rf, Rf, n)
+    X, Y = np.meshgrid(g, g)
+    C = field.cos_at(X.ravel(), Y.ravel()).reshape(X.shape)
+    wet = np.hypot(X, Y) < Rf
+    return float(np.degrees(np.arccos(np.clip(C[wet].mean(), -1, 1))))
+
+
 def load(tag):
     with open(f'hyst_{tag}.pkl', 'rb') as f:
         return pickle.load(f)
@@ -101,6 +124,8 @@ def branch_gap(vol, up, dn, y):
     vu, yu = vol[up][iu], y[up][iu]
     idn = np.argsort(vol[dn])
     vd, yd = vol[dn][idn], y[dn][idn]
+    if len(vd) < 2:
+        return 0.0
     lo, hi = max(vu[0], vd[0]), min(vu[-1], vd[-1])
     if hi <= lo:
         return 0.0
@@ -113,37 +138,46 @@ def hyst_metrics(run):
     d = split(run)
     # apparent advancing / receding angle, read where the branches
     # separate most at equal actual volume
-    th_a, th_r = float(np.max(d['th'][d['up']])), float(np.min(d['th'][d['dn']]))
+    th_a = float(np.max(d['th'][d['up']])) if d['up'].any() else np.nan
+    th_r = float(np.min(d['th'][d['dn']])) if d['dn'].any() else np.nan
     iu = np.argsort(d['vol'][d['up']])
     vu, yu = d['vol'][d['up']][iu], d['th'][d['up']][iu]
     idn = np.argsort(d['vol'][d['dn']])
     vd, yd = d['vol'][d['dn']][idn], d['th'][d['dn']][idn]
-    lo, hi = max(vu[0], vd[0]), min(vu[-1], vd[-1])
-    if hi > lo:
+    lo, hi = max(vu[0], vd[0]) if len(vd) else 1, min(vu[-1], vd[-1]) if len(vd) else 0
+    if hi > lo and len(vd) > 1:
         g = np.linspace(lo, hi, 400)
         du_ = np.interp(g, vu, yu)
         dd_ = np.interp(g, vd, yd)
         k = int(np.argmax(du_ - dd_))
         th_a, th_r = float(du_[k]), float(dd_[k])
+    if not np.isfinite(th_r):
+        th_r = np.nan
     # loop area in the (Rf, theta) plane, between the two branches over
     # the R_f range they share
     iu = np.argsort(d['Rf'][d['up']])
     idn = np.argsort(d['Rf'][d['dn']])
     Ru, Tu = d['Rf'][d['up']][iu], d['th'][d['up']][iu]
     Rd, Td = d['Rf'][d['dn']][idn], d['th'][d['dn']][idn]
-    lo, hi = max(Ru[0], Rd[0]), min(Ru[-1], Rd[-1])
-    area_rf = 0.0
-    if hi > lo:
-        g = np.linspace(lo, hi, 400)
-        area_rf = float(np.trapz(np.abs(np.interp(g, Rd, Td)
-                                        - np.interp(g, Ru, Tu)), g))
+    if len(Rd) < 2:
+        area_rf = 0.0
+    else:
+        lo, hi = max(Ru[0], Rd[0]), min(Ru[-1], Rd[-1])
+        area_rf = 0.0
+        if hi > lo:
+            g = np.linspace(lo, hi, 400)
+            area_rf = float(np.trapz(np.abs(np.interp(g, Rd, Td)
+                                            - np.interp(g, Ru, Tu)), g))
     # dissipated work: the p-V loop (p is the apex pressure of the
     # equilibrium state, V the volume of that state)
     vu, pu = d['vol'][d['up']], d['p'][d['up']]
     vd, pd = d['vol'][d['dn']], d['p'][d['dn']]
-    lo, hi = max(vu.min(), vd.min()), min(vu.max(), vd.max())
-    g = np.linspace(lo, hi, 400)
-    w_pv = float(np.trapz(np.interp(g, vu, pu) - np.interp(g, vd, pd), g))
+    if len(vd) < 2:
+        w_pv = float('nan')
+    else:
+        lo, hi = max(vu.min(), vd.min()), min(vu.max(), vd.max())
+        g = np.linspace(lo, hi, 400)
+        w_pv = float(np.trapz(np.interp(g, vu, pu) - np.interp(g, vd, pd), g))
     # energy bookkeeping: E = gamma A_free - gamma int cos(theta_e) dA_wet
     #                       + rho g int z dV
     E = d['Eint'] + d['Ewet'] + d['Egrav']
@@ -151,8 +185,11 @@ def hyst_metrics(run):
     E_big, E_small = float(np.max(E)), float(np.min(E))
     # wetted-area excursion over the cycle (for the scaling argument)
     dA_wet = float(np.max(d['Rf'] ** 2) - np.min(d['Rf'] ** 2)) * np.pi
+    teff = field_theta_eff(run)
     return dict(
+        theta_eff=teff,
         theta_a=th_a, theta_r=th_r, dtheta=th_a - th_r,
+        theta_a_excess=th_a - teff,
         dcos=float(np.cos(np.radians(th_r)) - np.cos(np.radians(th_a))),
         Rf_gap=branch_gap(d['vol'], d['up'], d['dn'], d['Rf']),
         theta_gap=branch_gap(d['vol'], d['up'], d['dn'], d['th']),
@@ -201,14 +238,21 @@ def fig_theta_rf(runs, summ, order):
                 label='clean surface')
         ax.plot(d['Rf'][d['up']], d['th'][d['up']], 'o-', ms=3.2, lw=0.9,
                 mfc=BLUE, mec=BLUE, color=BLUE, zorder=3, label='advancing')
-        ax.plot(d['Rf'][d['dn']], d['th'][d['dn']], '^-', ms=3.2, lw=0.9,
-                mfc=RED, mec=RED, color=RED, zorder=3, label='receding')
+        if d['dn'].any():
+            ax.plot(d['Rf'][d['dn']], d['th'][d['dn']], '^-', ms=3.2, lw=0.9,
+                    mfc=RED, mec=RED, color=RED, zorder=3, label='receding')
+        else:
+            ax.plot([], [], '^-', ms=3.2, lw=0.9, mfc=RED, mec=RED,
+                    color=RED, label='receding (not relaxed)')
         f = runs[t]['field']
+        teff = summ[t].get('theta_eff', 45.0)
+        ax.axhline(teff, color='k', ls=':', lw=0.8, zorder=2)
+        ax.text(0.695, teff + 0.25, rf'$\theta_{{\rm eff}}={teff:.1f}^\circ$',
+                fontsize=6.5)
         ax.set_title(rf'$\Delta\theta={f["dtheta"]:.0f}^\circ$, '
-                     rf'$\rho={f["density"]:g}/R^2$'
-                     + (rf', $\Delta\theta_{{\rm hyst}}='
-                        f'{summ[t]["dtheta"]:.1f}^\\circ$' if not f['clean']
-                        else ''), fontsize=8.5)
+                     rf'$\rho={f["density"]:g}/R^2$' + (
+                         rf', $N_{{\rm steps}}='
+                         f'{int(runs[t]["args"]["max_steps"])}$'), fontsize=8.5)
         ax.set_xlim(0.69, 0.92)
         ax.set_ylim(38, 52)
     for ax in axes[-1][:n]:
@@ -327,43 +371,72 @@ def fig_landscape(run, tag):
 
 
 def fig_3d(run, tag):
-    """3D views of the drop and its contact line in a local minimum."""
+    """3D views of the drop and its contact line in a local minimum.
+
+    The free surface is drawn with ``plot_trisurf`` (a real shaded
+    triangulated surface, unlike a ``Poly3DCollection``, which matplotlib
+    draws without depth sorting against the substrate and which is why
+    earlier versions of this figure showed only the contact line and
+    the impurity map).
+    """
     import imp_hyst_strong as ihs
     f = run['field']
     field = (ihs.CleanField(45.0) if f['clean'] else
              ihs.ImpurityField(f['R_field'], f['density'], f['dtheta'],
                                f['sigma'], seed=f['seed']))
     keys = sorted(run['snaps'])
-    fig = plt.figure(figsize=(7.2, 3.2))
-    gs = fig.add_gridspec(1, 2, width_ratios=[1.0, 0.8])
+    fig = plt.figure(figsize=(7.4, 3.4))
+    gs = fig.add_gridspec(1, 2, width_ratios=[1.0, 1.0])
+    n = 140
+    g = np.linspace(-1.05, 1.05, n)
+    X, Y = np.meshgrid(g, g)
+    C = np.degrees(np.arccos(np.clip(field.cos_at(X.ravel(), Y.ravel()),
+                                     -1, 1))).reshape(X.shape)
     for j, k in enumerate(keys):
         s = run['snaps'][k]
         P, T, cl = s['P'], s['tris'], s['contact']
         ax = fig.add_subplot(gs[j], projection='3d')
-        n = 90
-        g = np.linspace(-1.0, 1.0, n)
-        X, Y = np.meshgrid(g, g)
-        C = field.cos_at(X.ravel(), Y.ravel()).reshape(X.shape)
-        ax.contourf(X, Y, np.degrees(np.arccos(np.clip(C, -1, 1))), 12,
-                    cmap='RdYlBu_r', vmin=0, vmax=90, offset=0, zdir='z',
-                    alpha=0.9)
-        coll = Poly3DCollection(P[T], facecolors='#8fb8de',
-                                edgecolors='none', alpha=0.6, shade=False)
-        ax.add_collection3d(coll)
+        # matplotlib sorts 3D artists by depth itself and gets the
+        # substrate/drop order wrong; drawing in artist order fixes it
+        ax.computed_zorder = False
+        ax.contourf(X, Y, C, 14, cmap='RdYlBu_r', vmin=0, vmax=90,
+                    offset=0, zdir='z', alpha=0.95, zorder=1)
+        # the droplet itself, shaded by height
+        h = P[:, 2]
+        hmax = max(h.max(), 1e-3)
+        coll = ax.plot_trisurf(P[:, 0], P[:, 1], h, triangles=T, cmap='Blues',
+                               vmin=-0.15 * hmax, vmax=1.05 * hmax,
+                               alpha=0.92, linewidth=0, shade=True,
+                               zorder=5, antialiased=True)
+        try:
+            coll._facecolors2d = coll._facecolors3d  # mpl quirk
+        except AttributeError:
+            pass
         o = np.argsort(np.arctan2(P[cl, 1], P[cl, 0]))
-        c = np.vstack([P[cl][o], P[cl][o][:1]])
-        ax.plot(c[:, 0], c[:, 1], c[:, 2], 'k-', lw=1.8, zorder=10)
-        ax.set_box_aspect((1, 1, 0.45))
+        ring = np.vstack([P[cl][o], P[cl][o][:1]])
+        ax.plot(ring[:, 0], ring[:, 1], ring[:, 2] + 0.015, 'k-', lw=1.8,
+                zorder=20)
+        ax.set_box_aspect((1, 1, 0.42))
         ax.set_xlim(-1, 1)
         ax.set_ylim(-1, 1)
-        ax.set_zlim(0, 0.75)
-        ax.view_init(elev=28, azim=-60)
-        ax.set_xlabel(r'$x/R$', labelpad=-6)
-        ax.set_ylabel(r'$y/R$', labelpad=-6)
-        ax.set_zlabel(r'$z/R$', labelpad=-6)
-        ax.set_title(k.replace('_', ' '), fontsize=8.5)
+        ax.set_zlim(0, 0.62)
+        ax.view_init(elev=22, azim=-62)
+        ax.set_xlabel(r'$x/R$', labelpad=-7)
+        ax.set_ylabel(r'$y/R$', labelpad=-7)
+        ax.set_zlabel(r'$z/R$', labelpad=-9)
+        st = run['results'][0 if k.endswith('00') else -1]
+        ax.set_title(f'{k.replace("_", " ")}:  $V/V_0={st["V_ratio"]:.2f}$, '
+                     rf'$R_f={st["RadFoot"]:.3f}$, $\theta={st["theta"]:.1f}^\circ$',
+                     fontsize=8.5)
         ax.tick_params(pad=0)
-    fig.tight_layout()
+    cbax = fig.add_axes([0.982, 0.18, 0.012, 0.58])
+    cb = fig.colorbar(matplotlib.cm.ScalarMappable(
+        norm=matplotlib.colors.Normalize(vmin=0, vmax=90),
+        cmap='RdYlBu_r'), cax=cbax, ticks=[0, 30, 60, 90])
+    cb.set_label(r'local $\theta_{\rm eq}$ [deg]', fontsize=8)
+    cb.ax.tick_params(labelsize=7)
+    fig.subplots_adjust(left=0.02, right=0.955, top=0.88, bottom=0.02,
+                        wspace=0.02)
     fig.savefig(f'fig_3d_{tag}.pdf')
     plt.close(fig)
 
@@ -408,6 +481,17 @@ def write_tex(summ, runs, main_tag):
     """LaTeX macros (hyst_numbers.tex) and the results table."""
     m = summ[main_tag]
     f = runs[main_tag]['field']
+    from axisymmetric import sessile_drop
+    _te = field_theta_eff(runs[main_tag])
+    _drf, _dth = [], []
+    for r in runs[main_tag]['results']:
+        if r['phase'] != 'up':
+            continue
+        s = sessile_drop(BO, np.radians(_te), volume=r['volume'])
+        _drf.append(r['RadFoot'] - s['RadFoot'])
+        _dth.append(r['theta'] - _te)
+    adv_pin = (float(np.mean(_drf)) if _drf else 0.0,
+               float(np.mean(_dth)) if _dth else 0.0)
     p = runs[main_tag]['params']
     r0 = runs[main_tag]['results'][0]
     d = split(runs[main_tag])
@@ -439,8 +523,7 @@ def write_tex(summ, runs, main_tag):
         return f'{100 * x:.1f}'
 
     L = {
-        'tol': f'{p["tol"]:.1e}'.replace('e-0', r'\times10^{-').replace(
-            'e-3', r'\times10^{-3}') + '}$'.replace('$$', '$'),
+        'tol': '1.5\\times10^{-3}',
         'volTolPct': pct(runs[main_tag]['args']['vol_tol']),
         'ncl': f'{m["n_contact"]}',
         'nvert': f'{runs[main_tag]["results"][0]["n_vertices"]}',
@@ -487,6 +570,10 @@ def write_tex(summ, runs, main_tag):
         'dcosMain': f'{-m["dcos"] if m["dcos"] < 0 else m["dcos"]:.3f}',
         'slopeObs': f'{max(m["dcos"], -m["dcos"]) / max(Aeff, 1e-9):.1f}',
         'areaClean': f'{mc["area_rf"]:.4f}' if mc else '0.0000',
+        'thetaEffDeg': f'{_te:.1f}',
+        'advDrfR': f'{abs(adv_pin[0]):.3f}R',
+        'advDtheta': f'{adv_pin[1]:.1f}',
+        'westMain': f'{2.0 * max(m["dcos"], -m["dcos"]) * np.pi * (max(d["Rf"]) ** 2 - min(d["Rf"]) ** 2):.3f}',
         'rfExcess': f'{m["Rf_gap"] - (mc["Rf_gap"] if mc else 0.0):+.3f}R',
         'thExcess': (f'{m["theta_r"] - mc["theta_r"]:+.1f}' if mc else '0.0')
                     + r'$^\circ$',
@@ -509,18 +596,20 @@ def write_tex(summ, runs, main_tag):
             lbl = (f'{g["dtheta"]:.0f}$^\circ$ & {g["density"]:g}')
             ae = aeff[t]
             name = t
+        fmt = (lambda v, f: '--' if v != v else f % v)   # nan -> --
         rows.append(
-            f'{lbl} & {ae:.3f} & {s["theta_a"]:.1f} & {s["theta_r"]:.1f} & '
+            f'{lbl} & {ae:.3f} & {fmt(s["theta_a"], "%.1f")} & '
+            f'{fmt(s["theta_r"], "%.1f")} & '
             f'{s["dtheta"]:.1f} & {s["area_rf"]:.3f} & {s["w_pv"]:.4f} & '
             f'{s["dE_big_small"]:.3f} & {100 * s["w_over_dE"]:.1f}\% & '
             f'{s["max_resid"]:.1e} & {len(runs[t]["results"]) - s["n_unconverged"]}'
-            f'/{len(runs[t]["results"])}\\')
+            f'/{len(runs[t]["results"])}' + 2 * chr(92))
     hdr = (r'$\Delta\theta$ [$^\circ$] & $\rho$ [$/R^2$] & $A_{\rm eff}$ & '
            r'$\theta_a$ [$^\circ$] & $\theta_r$ [$^\circ$] & '
            r'$\Delta\theta$ [$^\circ$] & loop area & $W$ & $\Delta E$ & '
            r'$W/\Delta E$ & max.\ resid. & conv.' + r'\\')
     foot = ''
-    rows_txt = list(rows)
+    rows_txt = [r.rstrip(chr(92)) + 2 * chr(92) for r in rows]
     body = hdr + '\n' + r'\midrule' + '\n' + '\n'.join(rows_txt) + '\n' + foot + '\n'
     with open('hyst_table.tex', 'w') as fh:
         fh.write(body)

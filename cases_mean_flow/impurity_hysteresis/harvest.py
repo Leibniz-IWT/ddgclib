@@ -45,7 +45,8 @@ V0 = 0.2431938781605427
 
 def run(tag, dtheta, density, sigma_over=20.0, n_up=5, n_down=4,
         max_steps=1100, max_steps_init=1500, ramp=110, tol=1.5e-3,
-        vol_tol=0.005, seed=42, K=24, dt=0.006, clean=False):
+        vol_tol=0.005, seed=42, K=24, dt=0.006, clean=False, polytropic=20.0,
+        vol_law='bounded'):
     t00 = time.time()
     sigma = 1.15 / sigma_over
     HC, bV, _ = cap_mesh(1.0, np.pi / 4, n_rings=K)
@@ -54,7 +55,8 @@ def run(tag, dtheta, density, sigma_over=20.0, n_up=5, n_down=4,
     field = (I.CleanField(45.0) if clean else
              I.ImpurityField(1.15, density, dtheta, sigma, theta0_deg=45.0,
                              seed=seed))
-    D = FastDrop(HC, bV, field, GAMMA, RHO, G, polytropic=20.0)
+    D = FastDrop(HC, bV, field, GAMMA, RHO, G,
+                 polytropic=(polytropic if vol_law == 'polytropic' else 0.0))
     n_cl0 = len(bV)
     cl_target = float(np.mean([np.linalg.norm(v.x_a - w.x_a)
                                 for v in bV for w in v.nn if w in bV]))
@@ -67,7 +69,7 @@ def run(tag, dtheta, density, sigma_over=20.0, n_up=5, n_down=4,
                 vol_tol=vol_tol, seed=seed, n_rings=K, dt=dt, clean=clean,
                 remesh_every=25, max_move_bulk=0.006)
     params = dict(gamma=GAMMA, rho=RHO, g=G, Bo=BO, theta_e=np.pi / 4,
-                  RadTop=1.0, V0=V0, polytropic=20.0, tol=tol, dt=dt,
+                  RadTop=1.0, V0=V0, polytropic=polytropic, tol=tol, dt=dt,
                   max_move_bulk=0.006, mesh_n_rings=K, mean_edge=e0,
                   cl_target=cl_target, n_contact0=n_cl0)
     out = dict(tag=tag, args=args, params=params, results=results,
@@ -82,19 +84,45 @@ def run(tag, dtheta, density, sigma_over=20.0, n_up=5, n_down=4,
             pickle.dump(out, f)
 
     def relax(V_t, V_prev, limit):
-        """Ramp the volume to V_t and descend to a local minimum."""
+        """Ramp the volume to V_t and descend to a local minimum.
+
+        Volume law.  The library default is a stiff polytropic law
+        p = p_t (V_t/V)^k with k = 20.  On the unloading branch the drop
+        cannot shrink as fast as the target falls (the contact line has
+        to recede), so V stays above V_t and (V_t/V)^20 collapses: a 20 %
+        volume lag already gives p = 0.01 p_t, the force that should
+        shrink the drop disappears, and the volume error then grows
+        without bound.  That is a property of the control law, not of
+        the physics.
+
+        The fix used here keeps the same stiff law but bounds the
+        pressure, p = clip(p_t (V_t/V)^k, 0.35 p_t, 2.5 p_t): the law is
+        untouched while it works (the loading branch), and on unloading
+        the inward drive saturates at 0.35 p_t instead of vanishing, so
+        the drop keeps shrinking until the contact line depins and the
+        volume reaches its target.  ``polytropic = 0`` is passed to
+        FastDrop so that the pressure computed here is the apex pressure.
+        """
         RadTop_eff = (V_t / V0) ** (1.0 / 3.0)
         RTP = 2.0 * GAMMA / RadTop_eff
         maxF, step = np.inf, 0
         mm = np.where(D.is_cl, maxMove_cl, 0.006)
+        p_t, vol_prev = RTP, V_prev
         for step in range(1, limit + 1):
             frac = min(1.0, step / ramp)
             V_s = V_prev + (V_t - V_prev) * frac
             RTP_s = RTP * (V_t / max(V_s, 1e-12))
+            if vol_law == 'bounded':
+                RTP_s = p_t
             F, maxF, dg = D.forces(V_s, RTP_s)
             if (maxF < tol and frac >= 1.0
                     and abs(dg['volume'] / V_t - 1.0) < vol_tol):
                 break
+            if vol_law == 'bounded':
+                p_t = float(np.clip(
+                    RTP * (V_s / max(vol_prev, 1e-12)) ** polytropic,
+                    0.35 * RTP, 2.5 * RTP))
+                vol_prev = dg['volume']
             d = dt * F
             nd = np.linalg.norm(d, axis=1)
             d *= np.where(nd > mm, mm / np.maximum(nd, 1e-30),
@@ -113,7 +141,7 @@ def run(tag, dtheta, density, sigma_over=20.0, n_up=5, n_down=4,
         D.refresh_boundary()
         I.cl_maintenance(HC, bV, cl_target, n_cl0)
         D.sync()
-        F, maxF, dg = D.forces(V_t, RTP)
+        F, maxF, dg = D.forces(V_t, p_t if vol_law == 'bounded' else RTP)
         return step, maxF, dg
 
     V_cycle = ([V0 * (1.0 + i / n_up) for i in range(1, n_up + 1)]
@@ -179,6 +207,19 @@ def run(tag, dtheta, density, sigma_over=20.0, n_up=5, n_down=4,
 
 if __name__ == '__main__':
     a = sys.argv[1:]
+    kw = {}
+    for extra in a[7:]:
+        if extra == 'clean':
+            kw['clean'] = True
+        elif '=' in extra:
+            k, v = extra.split('=')
+            kw[k] = v if k == 'vol_law' else float(v)
+        elif '=' in extra or extra == 'clean':
+            if extra == 'clean':
+                kw['clean'] = True
+            else:
+                k, v = extra.split('=') if '=' in extra else (extra, None)
+                kw[k] = v if k == 'vol_law' else float(v)
     run(a[0], float(a[1]), float(a[2]),
         n_up=int(a[3]), n_down=int(a[4]), max_steps=int(a[5]),
-        max_steps_init=int(a[6]), clean=(len(a) > 7 and a[7] == 'clean'))
+        max_steps_init=int(a[6]), **kw)
