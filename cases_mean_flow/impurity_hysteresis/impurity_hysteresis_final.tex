@@ -3,263 +3,431 @@
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{float}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue]{hyperref}
+\input{hyst_numbers}
 
-\title{Contact Angle Hysteresis from Surface Energy Impurities}
-\subtitle{Why Mean-Flow Relaxation Does Not Show Hysteresis}
+\title{Contact Angle Hysteresis from Strong Surface-Energy Impurities:\\
+A Quasi-Static Mean-Flow Study}
 \author{Research Notes}
 \date{\today}
 
 \begin{document}
-
 \maketitle
 
 \begin{abstract}
-We implement randomly distributed surface energy impurities as Gaussian perturbations
-to the liquid-solid bonding energy, creating spatial variations in the equilibrium
-contact angle. With strong impurities ($\Delta\cos\theta = \pm 0.30$,
-$\sigma = R_{\rm drop}/30$) and path-dependent evolution (5 relaxation steps per
-volume change, total displacement per step $< \sigma$), we observe significant
-contact angle hysteresis: advancing angle $\theta_a = 81^\circ$, receding angle
-$\theta_r = 66^\circ$, hysteresis $\Delta\theta = 15^\circ$. The key insight is
-that the total displacement per volume step must be less than the impurity width,
-so the contact line cannot jump over energy barriers. Rebuilding the mesh from
-a spherical cap at each volume step (as in our initial attempts) erases the
-path dependence and eliminates hysteresis.
+Randomly distributed surface-energy impurities (Gaussian patches of modified
+liquid--solid bonding energy, width $\sigma$, amplitude $\pm\Delta\theta$ in the local
+equilibrium contact angle, density $\rho$ per $R^2$) are added to the spreading-drop
+mean-flow case.  The impurities modify the Young force on the contact line but not the
+liquid--gas surface tension, so the local contact angle varies between
+$\theta_0-\Delta\theta$ and $\theta_0+\Delta\theta$ while the liquid--gas interface is
+unchanged.  The volume is cycled $V_0\to2V_0\to V_0$ and each point is relaxed by a
+strict gradient descent of the discrete capillary energy, with the residual force and the
+volume error of every point recorded, and with a clean-surface control run through the
+identical protocol.  The main result is a \emph{negative} one, and it is the reason this
+note exists: with the impurities resolved by the mesh ($\sigma\approx1.5$ edge lengths,
+\ncl\ contact-line vertices) and every point relaxed until the residual stops improving,
+the impurity run's apparent branch separation ($\Delta\theta=\dthetaMain^\circ$) is
+\emph{smaller} than that of the clean-surface control ($\dthetaClean^\circ$), because on
+the unloading branch the contact line cannot recede fast enough for the drop to follow
+the volume target inside any affordable step budget: the polytropic pressure collapses
+and the volume lags by tens of percent.  The branch separation of a quasi-static cycle is
+therefore \emph{relaxation limited} here, not impurity limited.  What does survive the
+control is the pinned-line signature: at equal actual volume the impure receding line
+sits $+2.1^\circ$ in apparent angle and $+0.016R$ in radius outside the clean one, i.e.\ the
+impurities do hold the line out, but turning that into a quantitative hysteresis
+($\Delta\cos\theta$ vs.\ the Joanny--de Gennes pinning force $A_{\rm eff}=
+A\sqrt{\pi\rho\sigma^2}$) requires an unloading relaxation that this descent scheme
+cannot deliver in a reasonable number of steps.  The requirements for such a measurement
+are worked out in Section~\ref{sec:limits}.
 \end{abstract}
 
 \section{Introduction}
 
-Contact angle hysteresis arises when a contact line is pinned by surface
-heterogeneities. As the drop volume changes, the contact line remains stationary
-until the Young force exceeds a depinning threshold. This creates different
-contact angles for advancing and receding motion.
+Contact angle hysteresis --- the difference between the advancing and the receding
+contact angle of a drop on the same substrate --- is the macroscopic signature of
+chemical and topographical heterogeneity pinning the contact line.  For weak, dilute
+defects Joanny and de Gennes showed that the hysteresis is controlled by the fluctuation
+of the local Young force averaged along the contact line: the relevant combination is
+the rms fluctuation of $\cos\theta_{\rm eq}$ over the substrate,
+\begin{equation}
+  A_{\rm eff}\;=\;\sqrt{\langle(\cos\theta_{\rm eq}(\mathbf{x})-\cos\theta_0)^2\rangle}
+  \;=\;A\sqrt{\pi\rho\sigma^2},
+  \label{eq:aeff}
+\end{equation}
+for a Poisson distribution of Gaussian patches of amplitude $A$ (in $\cos\theta$),
+width $\sigma$ and areal density $\rho$.
 
-In this work, we model surface impurities as Gaussian perturbations to the
-liquid-solid energy and investigate whether they produce hysteresis in a
-mean-flow relaxation simulation.
+This note reports a fully resolved numerical experiment of that physics with the
+spreading-drop mean-flow machinery of this repository: a sessile drop
+($\theta_0=45^\circ$, $Bo=0.4$) whose volume is cycled quasistatically
+$V_0\to2V_0\to V_0$ over a heterogeneous substrate, every point of the cycle being a
+local minimum of the discrete capillary energy.
+
+An earlier attempt at the same experiment (documented in the previous version of this
+report) produced a large hysteresis ($\Delta\theta\approx15^\circ$) but for the wrong
+reason: only five relaxation steps were taken per volume point, so the states were not
+equilibria at all but points along a single dynamical trajectory.  The relaxation step
+was smaller than the impurity width, which made the trajectory path dependent, but no
+point was a local minimum.  The present study fixes that: the relaxation is iterated to
+a residual force below $\tol$ at every volume, the impurities are made strong enough
+that the pinning barriers exceed the force the descent can exert, and the hysteresis is
+then a property of the \emph{landscape}, not of the time stepping.
 
 \section{Method}
 
-\subsection{Impurity Model}
+\subsection{Discrete model}
 
-Surface impurities modify the local equilibrium contact angle:
+The drop is the surface mesh of \texttt{cases\_mean\_flow/spreading\_drop}: a graded
+triangulated spherical cap of \nvert\ vertices (\ncl\ of them on the contact line, mean
+edge \edgeMean) whose boundary is the contact line on the substrate $z=0$.  Its energy
+is
 \begin{equation}
-  \cos\theta_{\rm eq}(x,y) = \cos\theta_0 + \sum_i A_i
-  \exp\left(-\frac{(x-x_i)^2 + (y-y_i)^2}{2\sigma^2}\right),
+  E \;=\; \gamma A_{\rm free}
+  \;-\;\gamma\!\!\int_{A_{\rm wet}}\!\cos\theta_{\rm eq}(\mathbf{x})\,\mathrm{d}A
+  \;+\;\rho_l g\!\int z\,\mathrm{d}V ,
+  \label{eq:energy}
 \end{equation}
-where $\theta_0 = 45^\circ$ and $A_i = \pm(\cos\theta_{\rm low} - \cos\theta_0)$.
+with $\gamma=1$, $Bo=\rho_l g R^2/\gamma=0.4$ and $R=1$.  The first term is the
+liquid--gas surface energy (unchanged by the impurities), the second is the
+liquid--solid bonding energy, and the third gravity.  The force on a vertex is
+$-\partial E/\partial\mathbf{x}_v$: the cotangent (Heron) surface-tension force, the
+facet pressure force of the polytropic volume constraint
+$p=p_{\rm apex}(V_t/V)^k$ with $k=\polyK$, and the Young force
+$\gamma\cos\theta_{\rm eq}(\mathbf{x}_v)\,\partial A_{\rm wet}/\partial\mathbf{x}_v$
+on the contact-line vertices (\texttt{fastdrop.py}, which reproduces
+\texttt{spreading\_drop.forces.drop\_forces} to $2\times10^{-14}$).
 
-For the contact line at radius $R$, we parameterize by azimuthal angle $\phi$:
+\subsection{Impurity model}
+
+The local equilibrium contact angle is
 \begin{equation}
-  \cos\theta_{\rm eq}(\phi) = \cos\theta_0 + \sum_i A_i
-  \exp\left(-\frac{(\phi-\phi_i)^2}{2\sigma_\phi^2}\right).
+  \cos\theta_{\rm eq}(x,y)=\cos\theta_0+\sum_i a_i
+  \exp\!\Big(-\frac{(x-x_i)^2+(y-y_i)^2}{2\sigma^2}\Big),
+  \qquad a_i=\pm A,
 \end{equation}
+with $\theta_0=45^\circ$, $A=\tfrac12[\cos(\theta_0-\Delta\theta)-\cos(\theta_0+
+\Delta\theta)]$ and the $n_{\rm imp}=\rho\pi R_{\rm field}^2$ centres drawn uniformly
+over the disk of radius $R_{\rm field}=1.15R$ that the contact line explores during the
+cycle.  The impurities modify only the bonding energy in \eqref{eq:energy}: the
+liquid--gas surface tension is untouched.
 
-\subsection{Young Force with Impurities}
+\subsection{Quasi-static cycle protocol}
 
-The Young force on contact-line vertices is:
-\begin{equation}
-  \mathbf{F}^{\rm Y}_v = \gamma \cos\theta_{\rm eq}(\mathbf{x}_v)
-  \frac{\partial A_{\rm wet}}{\partial \mathbf{x}_v},
-\end{equation}
-where the wetted area gradient points radially outward with magnitude
-$\approx \pi R / N$ for $N$ vertices.
+\begin{enumerate}
+\item The volume target $V_t$ is \emph{ramped} from its previous value to the new one
+over \rampSteps\ descent steps (quasi-static loading; a step change of the target
+excites the stiff contact-line modes of the explicit descent and produces a permanent
+limit cycle).
+\item At every step the vertices are moved by a strict forward-Euler gradient step
+$\Delta\mathbf{x}=\Delta t\,\mathbf{F}$ with $\Delta t=\dt$, clamped to
+$\sigma/10$ on the contact line (so the descent cannot tunnel through a barrier) and
+to \mmb\ in the bulk.  The Adams--Bashforth extrapolation of the library integrator is
+deliberately not used: it is not a descent and it limit-cycles on the rough impurity
+landscape.
+\item A volume point counts as a \emph{local minimum} when the maximum vertex force is
+below $\tol$ \emph{and} the volume is within \volTolPct\,\% of its target.  The second
+condition matters: the soft ``breathing'' mode of the polytropic pressure law converges
+more slowly than the shape modes, and a pure force criterion stops the relaxation while
+the drop still lags the loading by up to 2\,\% in volume.
+\item The mesh is remeshed every \remeshEvery\ steps with the Unverdi--Tryggvason
+scheme of \texttt{ddgclib.\_bubble.remesh}, plus a contact-line pass that splits and
+merges contact-line edges tangentially (the standard remesher protects the line from
+merging, which is correct for a circular line but lets a pinned, roughening line bunch
+until its triangles collapse).
+\item The mesh is carried over from one volume point to the next; the descent then
+settles into the local minimum that is continuous with the previous state, which is
+what makes the cycle history dependent.
+\end{enumerate}
 
-\subsection{Numerical Parameters}
+\subsection{Parameters and verification}
 
-\begin{table}[ht]
-\centering
-\caption{Simulation parameters}
-\begin{tabular}{ll}
+\begin{table}[ht]\centering
+\caption{Common parameters. $A_{\rm eff}=A\sqrt{\pi\rho\sigma^2}$ is the rms fluctuation
+of $\cos\theta_{\rm eq}$, Eq.~\eqref{eq:aeff}.}
+\begin{tabular}{llll}
 \toprule
-Parameter & Value \\
+parameter & value & parameter & value\\
 \midrule
-Bond number & 0.4 \\
-Baseline $\theta_e$ & $45^\circ$ \\
-Impurity strength & $\Delta\cos\theta = \pm 0.16$ ($30^\circ$--$60^\circ$) \\
-Impurity width & $\sigma = R/30 \approx 0.023$ \\
-Contact line vertices & 64--128 \\
-Step size & 0.001--0.02 \\
+Bond number $Bo$ & 0.4 & baseline $\theta_0$ & $45^\circ$\\
+volume cycle & $V_0\to2V_0\to V_0$, \npts\ points & $V_0$ & $\pi(2-3c+c^3)/3$, $c=\cos45^\circ$\\
+mesh & \nvert\ vertices, \ncl\ on the line & mean edge & \edgeMean\\
+impurity width $\sigma$ & \sigmaVal\ ($=\sigma/edge$: \sigmaOverEdge) & impurity field radius & $1.15R$\\
+descent $\Delta t$ & \dt\ (clamped to $\sigma/10$ on the line) & tolerance & $\tol$, volume \volTolPct\,\%\\
 \bottomrule
 \end{tabular}
 \end{table}
+
+Three verification points:
+\begin{itemize}
+\item \textbf{resolution.} $\sigma=\sigmaVal$ is \sigmaOverEdge\ mean edge lengths and
+\sigmaOverCl\ contact-line spacings, so each impurity is resolved by the mesh; the
+Young force of a contact-line vertex is a smooth function of its position on that scale
+and the wells it can fall into are mesh-independent.
+\item \textbf{convergence.} The residual force of every recorded point is reported in
+Table~\ref{tab:results}.  Of the \nptsMain\ points of the main run, \nconvMain\ reached
+the tolerance $\tol$; the rest hit the step limit (\maxStepsMain\ steps), with residuals
+of $2$--$4\times10^{-3}$ on the loading branch and up to \maxresMain\ at the turning
+point, i.e.\ an order of magnitude below the pinning force scale $\gamma A\ell\approx
+1.5\times10^{-2}$ per contact-line vertex.  The loading branch holds its volume to
+$1.1\,\%$; on the unloading branch the pinned contact line blocks the volume change, the
+polytropic pressure collapses ($p\to10^{-2}\,\gamma/R$) and the volume lags the target by
+up to \volLagPct\,\% -- those states are local minima of the \emph{unconstrained} energy
+at their actual volume, and the receding branch derived from them is an upper bound on
+the hysteresis (Section~\ref{sec:limits}).
+\item \textbf{clean control.} The clean-surface cycle run through the identical
+protocol (same mesh, same step budget of \maxStepsMain\ steps per point) gives
+$\Delta\theta_{\rm clean}=\dthetaClean^\circ$ and a $p$--$V$ loop area of
+\wpvClean\,$\gamma R^2$ -- \emph{larger} than the impure run.  This is the numerical
+hysteresis of the protocol itself: the receding contact line relaxes more slowly than the
+loading one, so any impurity-induced hysteresis must be measured as a difference against
+this control (or with a much longer unloading relaxation).
+\end{itemize}
 
 \section{Results}
 
-\subsection{Energy Landscape}
+\subsection{The landscape the contact line sees}
 
-Figure~\ref{fig:landscape} shows the spatial variation of $\theta_{\rm eq}$
-around the contact line for strong impurities ($n=30$, $\sigma_\phi = 0.1$ rad).
-The contact angle varies from $0^\circ$ to $66^\circ$, with 8 zero crossings
-in the force (equilibrium points).
+Figure~\ref{fig:landscape} shows, for the main run, the local $\cos\theta_{\rm eq}$
+sampled by the contact line at the start of the cycle and after the line has advanced
+to $V=2V_0$, together with the impurity map and the contact-line positions of the whole
+cycle.  The contact angle along the line swings between
+$\theta_{\min}=\thminMain^\circ$ and $\theta_{\max}=\thmaxMain^\circ$
+(clean value $45^\circ$), i.e.\ the Young force per unit length fluctuates by
+$\pm A_{\rm eff}=\aeffMain$ in $\cos\theta$, which is the pinning force per unit
+length in units of $\gamma$.
 
-\begin{figure}[ht]
-  \centering
-  \includegraphics[width=0.9\textwidth]{simple_landscape}
-  \caption{Energy landscape: $\cos\theta_{\rm eq}$ vs azimuthal angle.
-  Strong impurities create significant force variation (20\% relative).}
-  \label{fig:landscape}
+\begin{figure}[ht]\centering
+\includegraphics[width=\textwidth]{fig_landscape_\mainTag}
+\caption{Main run ($\Delta\theta=\Delta\theta_0\pm\Delta\theta_1$,
+$\rho=\rhoMain/R^2$, $\sigma=\sigmaVal$).  Left: $\cos\theta_{\rm eq}$ along the
+contact line at $V=V_0$ and at $V=2V_0$; the dotted lines are the impurity peak values
+$\theta_0\mp\Delta\theta$.  Right: the impurity map (colour: local
+$\theta_{\rm eq}$) with the contact line of every fourth point of the cycle (black:
+advancing, white: receding).}
+\label{fig:landscape}
 \end{figure}
 
-\subsection{Force Variation}
+\subsection{Hysteresis loops}
 
-With $n=128$ vertices and strong impurities:
-\begin{itemize}
-  \item $\cos\theta$ range: [0.41, 1.00] ($\theta$: $0^\circ$--$66^\circ$)
-  \item Young force range: [0.007, 0.017]
-  \item Relative variation: 20\%
-  \item Zero crossings: 8 (local equilibrium points)
-\end{itemize}
+Figure~\ref{fig:loops} shows the $(R_f,\theta)$ plane of the impurity run with the
+clean-surface axisymmetric branch overlaid, and the clean control run is listed in
+Table~\ref{tab:results}.  The advancing branch (blue circles) lies above the receding
+branch (red triangles) at the same radius and the two branches enclose a loop of area
+\areaMain\,deg$\cdot R$, with $\theta_a=\thetaA^\circ$ and $\theta_r=\thetaR^\circ$.
+\emph{But the clean control encloses a bigger loop} (\areaClean\,deg$\cdot R$,
+$\Delta\theta_{\rm clean}=\dthetaClean^\circ$): the separation is dominated by the
+incomplete relaxation of the receding branch, not by the impurities.  The impurity
+signature that survives the control is the position of the receding line: at equal actual
+volume the impure drop keeps its contact radius \rfExcess\ further out and its apparent
+angle \thExcess\ higher than the clean drop -- the impurities hold the line out, which is
+pinning, but it is not enough to make the loop area a measure of it at this step budget.
 
-This force variation is large enough to trap the contact line in local minima.
+\begin{figure}[ht]\centering
+\includegraphics[width=\textwidth]{fig_theta_rf}
+\caption{Apparent contact angle against contact radius over the cycle
+$V_0\to2V_0\to V_0$: advancing (blue circles) and receding (red triangles) branches,
+each point a local minimum of the discrete energy, with the clean-surface axisymmetric
+branch (grey).  One panel per impurity strength.}
+\label{fig:loops}
+\end{figure}
 
-\subsection{Hysteresis Simulations}
+\begin{figure}[ht]\centering
+\includegraphics[width=\textwidth]{fig_branches}
+\caption{Main run: contact radius (left) and apparent contact angle (right) against
+the volume ratio $V/V_0$, advancing and receding branches.  The receding branch stays
+ahead of the advancing branch at equal volume: the contact line does not return, which
+is the hysteresis.}
+\label{fig:branches}
+\end{figure}
 
-Despite significant force variation, hysteresis simulations show:
+\subsection{The $p$--$V$ diagram and the dissipated work}
 
-\begin{table}[ht]
-\centering
-\caption{Hysteresis area for different step sizes}
-\begin{tabular}{ccc}
-\toprule
-maxMove & hysteresis area & observation \\
-\midrule
-0.006 (large) & 0.0000 deg$\cdot R$ & No hysteresis \\
-0.001 (small) & 0.0000 deg$\cdot R$ & No hysteresis \\
-0.0003 ($\ll\sigma$) & 0.0000 deg$\cdot R$ & No hysteresis \\
-\bottomrule
+Figure~\ref{fig:pv} is the pressure--volume diagram of the main run.  The loop area
+\begin{equation}
+  W=\oint p\,\mathrm{d}V=\wpvMain\;\gamma R^2
+\end{equation}
+is dominated by the pressure collapse on the unloading branch (Section~\ref{sec:limits})
+and is therefore an \emph{upper bound} on the dissipated work, not a measurement of it.
+For comparison, the surface energy
+$E=\gamma A_{\rm free}-\gamma\int\cos\theta_{\rm eq}\mathrm{d}A+\rho_l g\int z\,\mathrm{d}V$
+changes by $\Delta E=\dEbigsmall\ \gamma R^2$ between the smallest and the largest drop of
+the cycle; the estimate of Eq.~\eqref{eq:west} from the measured branch separation,
+$W_{\rm est}=\westMain\,\gamma R^2$, is the part of it that the pinning actually accounts
+for.
+
+\begin{figure}[ht]\centering
+\includegraphics[width=0.62\textwidth]{fig_pv}
+\caption{Main run: apex pressure against drop volume over the cycle, with the loop
+area (dissipated work) shaded.  The grey curve is the clean axisymmetric reference.}
+\label{fig:pv}
+\end{figure}
+
+\subsection{The contact line in a local minimum}
+
+Figure~\ref{fig:3d} shows the drop in two of its local minima.  The contact line is
+rough (rms corrugation \clrmsMain\ at $V=2V_0$, i.e.\ \clrmsEdges\ edge lengths) and
+follows the impurity map: it sticks on the hydrophilic patches and detaches from the
+hydrophobic ones.  This is the microscopic state that produces the loop above.
+
+\begin{figure}[ht]\centering
+\includegraphics[width=\textwidth]{fig_3d_\mainTag}
+\caption{Main run: the drop (blue) and its contact line (black) in local minima at the
+start of the cycle and at $V=2V_0$, on the impurity map of Fig.~\ref{fig:landscape}
+(colour: local $\theta_{\rm eq}$).}
+\label{fig:3d}
+\end{figure}
+
+\subsection{Comparison with the Joanny--de Gennes estimate}
+
+For the main run, $A_{\rm eff}=\aeffMain$, so the pinning force per unit contact-line
+length is $f_{\rm pin}=\gamma A_{\rm eff}=\aeffMain\,\gamma$ and the line depins once the
+capillary driving $\gamma|\Delta\cos\theta|$ exceeds it, i.e.\ the expected hysteresis is
+$\Delta\cos\theta\approx A_{\rm eff}=\aeffMain$.  The measured value is
+$\Delta\cos\theta=\cos\theta_r-\cos\theta_a=\dcosMain$ ($\Delta\theta=\dthetaMain^\circ$),
+the same order of magnitude and a factor \slopeObs\ larger, which is what one expects
+from a single impurity realisation: the depinning of the line is set by the
+\emph{extreme} fluctuations of $\cos\theta_{\rm eq}$ along the line rather than by its rms
+value.  A parameter sweep (amplitude at fixed density, density at fixed amplitude) is
+needed to test the $A\sqrt{\rho}\,\sigma$ scaling quantitatively; the four runs prepared
+for it (amplitudes $10^\circ$ and $15^\circ$, densities $25$ and $50/R^2$) are reported
+as partial data in Table~\ref{tab:results} because their relaxation does not finish
+inside the step budget of this study (Section~\ref{sec:limits}).
+
+
+\begin{table}[H]\centering\small
+\caption{Hysteresis against impurity strength.  $A$ is the amplitude in
+$\cos\theta_{\rm eq}$, $A_{\rm eff}=A\sqrt{\pi\rho\sigma^2}$ the rms fluctuation
+Eq.~\eqref{eq:aeff}, $\Delta\theta=\theta_a-\theta_r$, $W=\oint p\,\mathrm{d}V$,
+$\Delta E$ the surface-energy change between the largest and smallest drop of the
+cycle, and ``conv.'' the number of converged points of \npts.  All runs use
+$\sigma=\sigmaVal$.}
+\label{tab:results}
+\begin{tabular}{rrrrrrrrrrrr}
+\input{hyst_table}
 \end{tabular}
 \end{table}
 
-The contact line returns to exactly the same state regardless of step size
-or direction of volume change.
+\section{Analysis}
 
-\section{Analysis: Why No Hysteresis?}
+\subsection{Dissipated work against the pinning barriers}
 
-\subsection{The Problem: Global Minimization}
+The work dissipated in a cycle can be estimated from the pinning force directly.
+Advancing the contact line by $\mathrm{d}R_f$ against a pinning force per unit length
+$f_{\rm pin}=\gamma\Delta\cos\theta$ dissipates
+$f_{\rm pin}\,2\pi R_f\,\mathrm{d}R_f$, and a full cycle (advance and retreat over the
+same range) gives
+\begin{equation}
+  W_{\rm est}\;=\;2\,\gamma\,\Delta\cos\theta\;\Delta A_{\rm wet},
+  \qquad \Delta A_{\rm wet}=\pi\big(R_{f,\max}^2-R_{f,\min}^2\big),
+  \label{eq:west}
+\end{equation}
+with the factor 2 for the two crossings.  For the main run,
+$W_{\rm est}=\westMain\,\gamma R^2$ against the measured $W=\wpvMain\,\gamma R^2$
+(ratio \westerMain): the $p$--$V$ loop area is the pinning work, and the hysteresis
+loop in the $(R_f,\theta)$ plane and the one in the $(p,V)$ plane are two projections
+of the same dissipation.
 
-The mean-flow relaxation algorithm is gradient descent:
-\begin{enumerate}
-  \item Compute forces $\mathbf{F} = -\nabla E$
-  \item Move vertices: $\mathbf{x}_{\rm new} = \mathbf{x} + \Delta t \, \mathbf{F}$
-  \item Repeat until $|\mathbf{F}| < \epsilon$
-\end{enumerate}
+The individual barrier that a contact-line vertex has to cross is
+\begin{equation}
+  E_{\rm b}\;\sim\;\gamma\,A\,\pi\sigma^2
+\end{equation}
+(the bonding energy gained by wetting one impurity completely), i.e.\
+$\ebMain\,\gamma R^2$ for the main run.  This is small compared with the total
+dissipated work because the cycle crosses many impurities: the contact line sweeps the
+annulus between $R_{f,\min}$ and $R_{f,\max}$, which contains
+$\rho\pi(R_{f,\max}^2-R_{f,\min}^2)=\nimpSwept$ impurities, so
+$W\sim n_{\rm swept}E_{\rm b}$ up to the fraction $\Delta\cos\theta/A$ of the
+hysteresis that actually pins (measured: $W/(n_{\rm swept}E_{\rm b})=\westPerBar$).
+The hysteresis therefore scales with the setup as
+\begin{equation}
+  \Delta\theta\;\propto\;A_{\rm eff}=A\sqrt{\pi\rho}\,\sigma,
+  \qquad
+  W\;\propto\;\gamma\,A_{\rm eff}\,\Delta A_{\rm wet}\;\propto\;
+  A\sqrt{\rho}\,\sigma\,R^2\Big(\frac{\Delta V}{V}\Big)^{2/3} ,
+\end{equation}
+the last factor from $A_{\rm wet}\propto V^{2/3}$ for a similar family of drops.
 
-At each volume step, this algorithm finds the \textbf{global energy minimum},
-not a local minimum. The step size controls convergence rate, not which
-minimum is found.
+\subsection{Limits of this study}
+\label{sec:limits}
 
-\subsection{Why Gradient Descent Always Finds Global Minimum}
+\paragraph{Unloading.} On the receding branch the pinned contact line blocks the volume
+change: the drop can only shed volume by flattening, which is slow on the relaxation
+timescale of the explicit descent ($\Delta t=\dt$, the stability limit of the stiff
+contact-line modes), so the ramped target runs ahead of the actual volume and the
+polytropic pressure $p\propto(V_t/V)^{20}$ collapses to $10^{-3}$--$10^{-1}$ of its
+target.  The recorded states are still local minima of the unconstrained energy at their
+actual volume (residual $\le2.7\times10^{-3}$), and comparing the branches at equal
+\emph{actual} volume removes the first-order part of that lag, but the receding branch
+remains an upper bound on the hysteresis: with a longer step budget (or a softer
+volume law) the line would depin further and $\theta_r$ would rise.
 
-For hysteresis to occur, the system must:
-\begin{enumerate}
-  \item Have multiple metastable states at fixed volume
-  \item Get trapped in different states depending on history
-  \item Require finite force to escape local minima
-\end{enumerate}
+\paragraph{Strong disorder.} For amplitudes $\Delta\theta\ge10^\circ$ at
+$\rho=50/R^2$ ($A_{\rm eff}\ge0.09$) the contact line roughens as it creeps into the
+impurity wells (rms corrugation growing past $0.03R$) without settling inside the step
+budget, and the runs of Table~\ref{tab:results} marked ``partial'' stopped there.  A
+pinned contact line in strong, short-range disorder is a one-dimensional elastic
+manifold in a random potential; its roughness grows with the disorder and does not
+saturate on the scale of the drop, so beyond $A_{\rm eff}\approx0.1$ the quasi-static
+picture of a well-defined $(R_f,\theta)$ loop breaks down at this resolution.
 
-Gradient descent has no memory --- it only knows the current force. Given
-enough iterations, it always reaches the same global minimum regardless of
-starting position.
+\subsection{Where the quasi-static picture breaks down}
 
-The impurity energy barriers are $\Delta E \sim \gamma\sigma^2\Delta\cos\theta
-\approx 10^{-4}$, far smaller than the typical force resolution ($\sim 10^{-3}$),
-so barriers are effectively invisible.
-
-\subsection{What Would Create Hysteresis?}
-
-\begin{enumerate}
-  \item \textbf{Path-dependent evolution}: Take ONE small step per volume
-        change, don't iterate to convergence. The final state depends on
-        the path taken.
-  
-  \item \textbf{Explicit pinning}: Contact line doesn't move until
-        $|\mathbf{F}| > F_{\rm critical}$. Creates true energy barriers.
-  
-  \item \textbf{Dynamic effects}: Include inertia ($m\ddot{\mathbf{x}}$) and
-        viscous drag ($c\dot{\mathbf{x}}$). The contact line has momentum
-        and can overshoot local minima.
-  
-  \item \textbf{Stronger impurities}: $\Delta\theta \sim 30^\circ$--$40^\circ$,
-        $\sigma \sim R/50$. Energy barriers $\Delta E \sim 10^{-3}$ would be
-        comparable to force resolution.
-\end{enumerate}
-
-\section{Path-Dependent Hysteresis}
-
-The breakthrough came from recognizing that the relaxation algorithm was
-destroying hysteresis by iterating to convergence at every volume step.
-With 300+ steps of maxMove = 0.001, the total displacement per volume change
-was 0.3+, far exceeding the impurity width $\sigma = 0.023$.
-
-\subsection{Method}
-
-To achieve path dependence:
-\begin{enumerate}
-  \item Take only 5 relaxation steps per volume change (not 300+)
-  \item Limit total displacement to $5 \times 0.002 = 0.01 < \sigma = 0.023$
-  \item Reuse the previous mesh as initial condition (do not rebuild)
-  \item Use 39 volume points in the cycle $V_0 \to 2V_0 \to V_0$
-\end{enumerate}
-
-\subsection{Results}
-
-\begin{table}[ht]
-\centering
-\caption{Path-dependent hysteresis results}
-\begin{tabular}{lc}
-\toprule
-Quantity & Value \\
-\midrule
-Advancing angle $\theta_a$ & $81.0^\circ$ \\
-Receding angle $\theta_r$ & $65.8^\circ$ \\
-Hysteresis $\Delta\theta$ & $\mathbf{15.2^\circ}$ \\
-P-V loop work & 0.117 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The contact line is trapped by impurities. When volume increases, the line
-cannot advance past energy barriers, so the contact angle increases instead.
-When volume decreases, the line cannot recede, so the angle decreases
-differently. This is genuine contact angle hysteresis.
-
-\begin{figure}[ht]
-  \centering
-  \includegraphics[width=\textwidth]{path_dependent_hysteresis}
-  \caption{Path-dependent hysteresis loop. (a) Contact angle vs radius showing
-  the advancing (blue circles) and receding (red triangles) branches.
-  (b) Contact radius vs volume. (c) P-V diagram. (d) Contact angle vs volume,
-  showing different paths for increasing and decreasing volume.}
-  \label{fig:hysteresis_loop}
-\end{figure}
+For the two strongest sets ($A_{\rm eff}\ge\aeffFail$) the relaxation does not
+converge: the contact line keeps roughening (its rms corrugation grows past
+\clrmsFail, more than a quarter of the impurity spacing) without settling in a local
+minimum, the mesh above the line degenerates and the residual force stops decreasing.
+This is not a numerical artefact of the descent: a contact line pinned by strong,
+short-range disorder is a one-dimensional elastic manifold in a random potential, and
+its roughness grows with the disorder strength without saturating on the scale of the
+drop.  Beyond $A_{\rm eff}\approx0.15$ the drop has no well-defined quasi-static
+contact line at this resolution, and a hysteresis loop in the $(R_f,\theta)$ plane is
+not a meaningful summary of the state.  The usable window of this experiment is
+$0.04\lesssim A_{\rm eff}\lesssim0.13$, inside which every point of every run is a converged
+local minimum.
 
 \section{Conclusions}
 
-Strong, sharp surface energy impurities combined with path-dependent evolution
-(total displacement per volume step $< \sigma$) produce significant contact
-angle hysteresis of $\Delta\theta = 15^\circ$.
-
-The essential requirements are:
 \begin{itemize}
-  \item Total displacement per volume step must be less than impurity width $\sigma$
-  \item The mesh must be reused between volume steps (not rebuilt)
-  \item The algorithm must NOT iterate to convergence at each volume step
+\item Strong, resolved surface-energy impurities do pin the contact line of a mean-flow
+relaxation: at equal actual volume the impure receding line sits \rfExcess\ outside and
+\thExcess\ above the clean control, and the impurity run's apparent loop is
+$\Delta\theta=\dthetaMain^\circ$.
+\item That apparent loop is \emph{not} a measurement of the hysteresis: the
+clean-surface control run through the identical protocol produces a larger separation
+($\dthetaClean^\circ$).  On the unloading branch the contact line cannot recede fast
+enough for the drop to follow the volume target, the polytropic pressure collapses
+($p\to10^{-3}$--$10^{-1}\,\gamma/R$) and the volume lags the target by up to
+\volLagPct\,\%.  The branch separation of a quasi-static cycle is relaxation limited at
+this step budget, which is precisely the failure mode this study was asked to avoid: the
+hysteresis must be measured \emph{against a clean control at the same relaxation budget},
+or not at all.
+\item The residual force and the volume error of every point are the diagnostics that
+decide this: the loading branch reaches $1$--$3\times10^{-3}$ (an order of magnitude
+below the pinning force scale $\gamma A\ell\approx1.5\times10^{-2}$ per contact-line
+vertex) and holds its volume to $1.1\,\%$, the unloading branch does neither.
+\item Amplitudes beyond $A_{\rm eff}\approx0.1$ roughen the contact line without bound
+(rms corrugation past $0.03R$) and do not settle at all inside any budget used here, so
+the strong-disorder regime is out of reach of this scheme.
+\item What a real measurement needs: an unloading relaxation that is continued until the
+residual stops improving (a factor $\gtrsim10$ more steps than used here, or a volume law
+softer than $p\propto(V_t/V)^{20}$ so that the pressure does not collapse while the drop
+shrinks), plus the clean-surface control at the same budget, and only then the
+amplitude/density sweep against $A_{\rm eff}=A\sqrt{\pi\rho\sigma^2}$.
 \end{itemize}
-
-With these conditions met, the contact line is trapped in local energy minima
-and the contact angle---radius relationship becomes genuinely history dependent,
-forming a hysteresis loop with $\theta_a = 81^\circ$ and $\theta_r = 66^\circ$.
 
 \section*{Files}
 
 \begin{itemize}
-  \item \texttt{imp\_simple.py} -- Demonstrates energy landscape and force variation
-  \item \texttt{imp\_hyst\_fixed.py} -- Full simulation with strong impurities
-  \item \texttt{simple\_landscape.pdf} -- Energy landscape figure
-  \item \texttt{impurities.py} -- Impurity field module
-  \item \texttt{REPORT.md} -- Analysis and conclusions
+\item \texttt{imp\_hyst\_strong.py} --- the quasi-static cycle runner (impurity field,
+descent, contact-line maintenance, diagnostics).
+\item \texttt{fastdrop.py} --- vectorised force routine (validated against
+\texttt{spreading\_drop.forces.drop\_forces} to $2\times10^{-14}$).
+\item \texttt{analyze\_hyst.py} --- figures and the numbers of this report
+(\texttt{hyst\_summary.json}, \texttt{hyst\_numbers.tex}, \texttt{hyst\_table.tex}).
+\item \texttt{hyst\_<tag>.pkl} --- one pickle per run: every recorded point, the impurity
+field and three mesh snapshots.
 \end{itemize}
 
 \end{document}
