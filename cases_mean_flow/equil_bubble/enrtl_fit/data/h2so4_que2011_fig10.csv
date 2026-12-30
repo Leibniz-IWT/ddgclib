@@ -1,0 +1,20 @@
+system,m,gamma_pm,phi,a_w,T,source,sigma_m
+# H2SO4(aq) STOICHIOMETRIC osmotic coefficient phi vs molality, DIGITIZED BY EYE
+# from Que et al. 2011 (J. Chem. Eng. Data 56, 963), Figure 10 -- whose data are
+# Rard et al. 1976 (ref 30) and Staples 1981 (ref 31). These are APPROXIMATE
+# reads (+/- ~0.05 in phi); NOT a substitute for the primary tabulated data.
+# Treat as a demonstration set; for a production fit obtain Rard/Staples tables.
+# H2SO4 treated as apparent 2:1 (nu=3); phi is the stoichiometric osmotic coeff.
+H2SO4,0.5,,0.62,,298.15,Que2011Fig10_digitized,0.06
+H2SO4,1.0,,0.72,,298.15,Que2011Fig10_digitized,0.06
+H2SO4,2.0,,0.90,,298.15,Que2011Fig10_digitized,0.06
+H2SO4,3.0,,1.05,,298.15,Que2011Fig10_digitized,0.06
+H2SO4,4.0,,1.18,,298.15,Que2011Fig10_digitized,0.06
+H2SO4,6.0,,1.42,,298.15,Que2011Fig10_digitized,0.06
+H2SO4,8.0,,1.62,,298.15,Que2011Fig10_digitized,0.06
+H2SO4,10.0,,1.80,,298.15,Que2011Fig10_digitized,0.06
+H2SO4,13.0,,2.02,,298.15,Que2011Fig10_digitized,0.08
+H2SO4,16.0,,2.18,,298.15,Que2011Fig10_digitized,0.08
+H2SO4,20.0,,2.32,,298.15,Que2011Fig10_digitized,0.08
+H2SO4,24.0,,2.35,,298.15,Que2011Fig10_digitized,0.10
+H2SO4,27.0,,2.33,,298.15,Que2011Fig10_digitized,0.10

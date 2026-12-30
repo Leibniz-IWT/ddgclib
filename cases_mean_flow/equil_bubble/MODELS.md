@@ -173,19 +173,33 @@ $$
   \phi(m) = -\frac{\ln a_w(m)}{M_w^{\text{[kg]}}\,\nu\,m}\,.
 $$
 
-### 1.6 Mean ionic activity coefficient via Gibbs-Duhem
+### 1.6 Mean ionic activity coefficient
 
-To avoid the unsymmetric-to-molality reference-state transformation, we
-integrate the solvent activity using Gibbs-Duhem:
+The excess chemical potential of the salt gives $\gamma_\pm$ on the molality
+basis directly, without quadrature and on any grid:
+
+$$
+  \gamma_\pm(m) = x_w\,\exp\!\left[
+    \frac{\mu_s^{\text{ex}}(m)-\mu_s^{\text{ex}}(m\to 0)}{\nu RT}\right],
+  \qquad
+  \frac{\mu_s^{\text{ex}}(m\to 0)}{RT}
+    = \nu\left(\tau_{sw}\,e^{-\alpha\tau_{sw}}+\tau_{ws}\right).
+$$
+
+This is the closed form of the Gibbs-Duhem integral
 
 $$
   \ln\gamma_\pm(m) \;=\; \bigl(\phi(m)-1\bigr)
    + \int_0^{m}\frac{\phi(m')-1}{m'}\,\mathrm d m'.
 $$
 
-This gives $\gamma_\pm$ on the standard molality basis (pure water at
-infinite dilution as reference). Integral is evaluated with
-`scipy.integrate.cumulative_trapezoid` on a 40-point molality grid.
+with pure water at infinite dilution as reference. A trapezoidal evaluation of
+the integral depends on the grid, because the integrand grows as $m^{-1/2}$ for
+$m\to 0$. On a uniform plotting grid of 300 points up to 20 mol/kg it gives a
+curve for KOH that is 24 % too low. The closed form is therefore used for all
+curves. The fit routine (`enrtl_fit/enrtl_binary.py`) and the older script
+`bubble_enrtl_toy.py` use the quadrature on the molalities of the caller, which
+for the fit are the molalities of the data (dense near zero, error below 2 %).
 
 
 ## 2. Layer B — Butler surface-tension equation

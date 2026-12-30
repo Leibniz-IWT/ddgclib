@@ -62,7 +62,10 @@ def draw_panel(ax, salt, obs, data, p, first=False):
     mask = np.isfinite(d)
     m_line = np.linspace(max(1e-3, m[mask].min() * 0.5),
                          m[mask].max() * 1.02, 300)
-    pred = eb.predict(m_line, p)[obs]
+    # gamma_pm from the closed expression: the quadrature in eb.predict depends
+    # on the grid (24 % low for KOH on this uniform one).
+    pred = (eb.mean_ionic_activity_coeff_exact(m_line, p) if obs == "gamma_pm"
+            else eb.predict(m_line, p)[obs])
 
     if mmax is not None:
         ax.axvspan(0.0, mmax, color="0.90", zorder=0, label="fit window")

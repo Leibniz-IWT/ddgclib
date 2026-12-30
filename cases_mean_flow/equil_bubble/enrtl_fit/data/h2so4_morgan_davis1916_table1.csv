@@ -1,0 +1,38 @@
+wt_percent_H2SO4,mol_SO3_per_100_mol,sigma_0C,sigma_30C,sigma_50C,a2_0C,a2_30C,a2_50C,flag
+# Morgan, J. L. R.; Davis, C. E. "The Properties of Mixed Liquids. I. Sulfuric Acid-Water Mixtures",
+# J. Am. Chem. Soc. 38 (1916) 555-568, doi 10.1021/ja02260a005. Table I (pp. 559 to 561).
+# Columns as printed: 1 grams H2SO4 per 100 g of solution, 2 mols of SO3 per 100 mols of mixture, 3 temperature
+# (0, 30, 50 C, three lines per concentration), 4 surface tension in dynes (per cm), 5 specific cohesion a2 from
+# gamma and d. Method: drop weight (Morgan), tip standardised with water, temperature within 0.05 C.
+# Transcribed 2026-12-03 from the pdftotext layer of the scan (downloads/morgan_davis1916/ja02260a005.pdf, open copy
+# from the Internet Archive collection crossref-pre-1923-scholarly-works). The page image was NOT rendered.
+# The temperature column is missing in the text layer. The order 0, 30, 50 C is fixed by the footnote on p. 559
+# (4.671 %: 75.35 at 0 C, 71.15 at 30 C) and by the water row. OCR defects repaired by hand are flagged "ocr".
+# Each row is checked in the script: density implied by a2 = 2 gamma / (9.80 d) against Laliberte 2009 at 30 C.
+# The table continues to 100 % and to oleum. Rows above 83.06 % are not transcribed (irregular text layer).
+# Row 48.06 % has one value only (74.37, a2 11.09). Its temperature cannot be read from the text layer. Not used.
+# Row 40.71 % carries an extra value "69 50" with a footnote mark. Not transcribed.
+0,0,75.75,71.03,67.59,15.46,14.56,13.96,
+4.671,0.89,75.35,71.15,67.96,14.87,14.15,13.64,ocr
+8.93,1.74,75.27,71.31,68.26,14.42,13.80,13.34,
+16.40,3.36,75.66,71.87,68.95,13.76,13.25,12.84,
+22.73,4.88,76.07,72.62,69.80,13.24,12.84,12.48,ocr
+28.18,6.30,76.56,73.10,70.52,12.83,12.46,12.16,ocr
+32.90,7.63,76.91,73.60,71.24,12.49,12.16,11.91,ocr
+37.05,8.89,77.02,73.97,71.70,12.16,11.89,11.66,ocr
+40.71,10.07,77.05,74.27,72.12,11.88,11.65,11.44,ocr
+42.38,10.63,77.11,74.34,72.35,11.75,11.53,11.34,ocr
+43.97,11.18,77.02,74.39,72.38,11.61,11.41,11.23,ocr
+45.46,11.72,76.97,74.42,72.44,11.49,11.30,11.12,
+46.88,12.24,76.80,74.46,72.51,11.36,11.19,11.02,
+48.23,12.75,76.57,74.34,72.50,11.21,11.07,10.92,
+49.51,13.24,76.41,74.30,72.49,11.09,10.97,10.82,ocr
+54.10,15.11,75.82,74.06,72.41,10.65,10.59,10.46,ocr
+57.86,16.76,75.17,73.80,72.24,10.28,10.27,10.16,ocr
+61.08,18.28,74.45,73.29,72.01,9.95,9.96,9.90,ocr
+66.23,20.94,73.39,72.47,71.34,9.45,9.49,9.45,
+70.18,23.18,72.21,71.63,70.41,9.03,9.12,9.06,ocr
+72.95,24.89,71.49,71.00,69.85,8.77,8.86,8.81,
+75.84,26.78,70.63,70.03,68.87,8.48,8.56,8.51,ocr
+79.69,29.51,69.06,68.66,67.24,8.08,8.18,8.10,ocr
+83.06,32.14,67.22,66.72,65.47,7.70,7.78,7.73,ocr

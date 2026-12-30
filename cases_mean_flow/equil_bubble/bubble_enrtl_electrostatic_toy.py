@@ -35,7 +35,7 @@ from functools import lru_cache
 from typing import Callable
 
 import numpy as np
-from scipy.integrate import solve_ivp, cumulative_trapezoid
+from scipy.integrate import solve_ivp
 from scipy.optimize import brentq
 import matplotlib.pyplot as plt
 
@@ -371,27 +371,25 @@ def osmotic_coefficient(m: float, salt: Salt) -> float:
 
 def mean_ionic_activity_coeff(m_grid: np.ndarray, salt: Salt) -> np.ndarray:
     """
-    Mean ionic activity coefficient gamma_pm(m) on molality basis,
-    from Gibbs-Duhem integration of the osmotic coefficient:
-        ln gamma_pm(m) = (phi(m) - 1) + integral_0^m (phi(m')-1)/m' dm'
+    Mean ionic activity coefficient gamma_pm(m) on the molality basis, directly
+    from the excess chemical potential of the salt (no quadrature, any grid):
+
+        gamma_pm(m) = x_w exp{[mu_s^ex(m) - mu_s^ex(m -> 0)] / nu}
+
+    with mu_s^ex(m -> 0) = nu (tau_sw exp(-alpha tau_sw) + tau_ws) in units of
+    RT.  A trapezoidal integration of (phi - 1)/m on the grid of the caller
+    depends on the grid (19 % low for KOH on 40 uniform points) and is not used
+    here.  The finite-difference step of ``chemical_potentials`` limits the
+    accuracy at very small m: 0.05 % at 0.001 mol/kg, 1 % at 0.0001 mol/kg.
     """
-    m_grid = np.asarray(m_grid, dtype=float)
-    # evaluate phi on a fine grid starting at 0
-    m_fine = np.concatenate([[0.0], m_grid]) if m_grid[0] > 0 else m_grid
-    phi = np.array([osmotic_coefficient(m, salt) for m in m_fine])
-    # integrand (phi - 1) / m, with L'Hopital-style limit at m=0 (phi -> 1 so (phi-1)/m -> finite)
-    integrand = np.zeros_like(m_fine)
-    for i, m in enumerate(m_fine):
-        if m <= 1e-12:
-            integrand[i] = 0.0   # (phi-1)/m tends to a finite constant -- we approximate as 0 for toy
-        else:
-            integrand[i] = (phi[i] - 1.0) / m
-    integral = cumulative_trapezoid(integrand, m_fine, initial=0.0)
-    ln_gamma_pm = (phi - 1.0) + integral
-    # strip padded zero if we added it
-    if m_grid[0] > 0:
-        return np.exp(ln_gamma_pm[1:])
-    return np.exp(ln_gamma_pm)
+    n_w = 1.0 / M_W
+    mu_inf = salt.nu * (salt.tau_sw * np.exp(-ALPHA * salt.tau_sw) + salt.tau_ws)
+    out = []
+    for m in np.asarray(m_grid, dtype=float):
+        x_w, _, _, _ = _mole_fractions(n_w, m, salt)
+        _, mu_s = chemical_potentials(n_w, m, salt)
+        out.append(x_w * np.exp((mu_s - mu_inf) / salt.nu))
+    return np.array(out)
 
 
 # ---------------------------------------------------------------------------

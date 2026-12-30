@@ -1,0 +1,16 @@
+system,m,gamma_pm,phi,a_w,T,source,sigma_m
+# Illustrative canonical KCl(aq) mean-ionic-activity-coefficient anchors at
+# 25 C, to demonstrate the fit pipeline. These are widely-tabulated recommended
+# values (Robinson & Stokes 1959, Appendix 8.10; consistent with Hamer & Wu
+# 1972). VERIFY against the cited source and REPLACE/EXTEND with your own
+# compiled data before using for a production fit. phi/a_w left blank here.
+KCl,0.1,0.770,,,298.15,RobinsonStokes1959,0.002
+KCl,0.2,0.718,,,298.15,RobinsonStokes1959,0.002
+KCl,0.3,0.688,,,298.15,RobinsonStokes1959,0.002
+KCl,0.5,0.649,,,298.15,RobinsonStokes1959,0.002
+KCl,0.7,0.626,,,298.15,RobinsonStokes1959,0.002
+KCl,1.0,0.604,,,298.15,RobinsonStokes1959,0.002
+KCl,1.5,0.583,,,298.15,RobinsonStokes1959,0.003
+KCl,2.0,0.573,,,298.15,RobinsonStokes1959,0.003
+KCl,3.0,0.569,,,298.15,RobinsonStokes1959,0.004
+KCl,4.0,0.577,,,298.15,RobinsonStokes1959,0.005

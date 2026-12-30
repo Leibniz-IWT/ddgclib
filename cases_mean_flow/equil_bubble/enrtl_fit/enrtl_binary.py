@@ -153,6 +153,31 @@ def mean_ionic_activity_coeff(m_grid: Sequence[float], p: ENRTLParams) -> np.nda
     return np.exp(ln_gamma[1:] if pad else ln_gamma)
 
 
+def mean_ionic_activity_coeff_exact(m_grid: Sequence[float], p: ENRTLParams) -> np.ndarray:
+    """
+    gamma_pm(m) on the molality basis, directly from the excess chemical
+    potential of the salt (no quadrature, any grid):
+
+        gamma_pm(m) = x_w exp{[mu_s^ex(m) - mu_s^ex(m -> 0)] / nu}
+
+    with mu_s^ex(m -> 0) = nu (tau_cw exp(-alpha tau_cw) + tau_wc) in units of
+    RT.  Use this function to draw or to report gamma_pm.  The trapezoidal rule
+    in ``mean_ionic_activity_coeff`` depends on the grid: the integrand
+    diverges as m^(-1/2) for m -> 0.  The published tau values were fitted with
+    that quadrature on the data grid, so the fit objective is left unchanged.
+    The finite-difference step of ``_chemical_potentials`` limits the accuracy
+    at very small m: 0.05 % at 0.001 mol/kg, 1 % at 0.0001 mol/kg.
+    """
+    n_w = 1.0 / M_W
+    mu_inf = p.nu * (p.tau_cw * np.exp(-p.alpha * p.tau_cw) + p.tau_wc)
+    out = []
+    for m in np.asarray(m_grid, dtype=float):
+        x_w, _, _, _ = _mole_fractions(n_w, m, p)
+        _, mu_s = _chemical_potentials(n_w, m, p)
+        out.append(x_w * np.exp((mu_s - mu_inf) / p.nu))
+    return np.array(out)
+
+
 def predict(m_grid: Sequence[float], p: ENRTLParams) -> dict:
     """Return {'m','a_w','phi','gamma_pm'} arrays for a molality grid."""
     m_grid = np.asarray(m_grid, dtype=float)
