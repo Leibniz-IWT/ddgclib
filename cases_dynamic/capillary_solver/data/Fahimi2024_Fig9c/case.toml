@@ -1,0 +1,62 @@
+schema_version = 1
+id = "Fahimi2024_Fig9c"
+title = "Fahimi et al. 2024 AlCu10, Fig. 9(c)"
+provenance_file = "provenance.json"
+
+[material]
+name = "AlCu10"
+density_kg_m3 = 2469.642273836558
+dynamic_viscosity_pa_s = 0.0007189960043499937
+surface_tension_n_m = 0.7899122635919646
+temperature_k = 1488.15
+
+[geometry]
+kind = "free_droplet"
+equivalent_radius_m = 0.0005585
+diameter_m = 0.001117
+legendre_degree = 2
+vertices = 1930
+tetrahedra = 9416
+
+[initial]
+file = "initial_state.npz"
+time_s = 0.0
+geometry_source = "saved_t0_checkpoint"
+velocity_source = "assumed_zero_internal_flow"
+nominal_aspect_ratio = 1.1455651263983007
+shape_assumption = "volume_preserving_prolate_ellipsoid"
+initialization_evidence_file = "initialization_processed.csv"
+initial_aspect_ratio_source = "First positive peak of lower author-processed Fig. 9(c), assuming an ellipsoid and spherical imaging baseline."
+
+[boundary]
+symmetry = "unrestricted_3d"
+gravity_m_s2 = [0.0, 0.0, 0.0]
+free_surface = "liquid_only_free_fall_frame"
+contact_line = false
+
+[run]
+end_time_s = 0.020706214689265534
+initial_macro_dt_s = 1.6999588464594404e-06
+minimum_macro_dt_s = 8.499794232297203e-09
+maximum_macro_dt_s = 4.249897116148602e-05
+sample_interval_s = 4.249897116148602e-05
+checkpoint_interval_s = 0.00042498971161486016
+baseline_formulation = "lumped_p1_no_MINI"
+
+[reference]
+file = "reference.csv"
+kind = "digitized_published_markers"
+observable = "Projected area divided by release area"
+value_column = "area_over_release_area"
+value_unit = "1"
+time_column = "time_s"
+time_scale_to_s = 1.0
+simulation_time_offset_s = 0.0009463276836158193
+doi = "10.1007/s00348-024-03926-6"
+source_url = "https://link.springer.com/article/10.1007/s00348-024-03926-6"
+figure = "9(c)"
+reference_frequency_hz = 618.7283044982701
+supplementary_files = ["reference_smooth.csv", "initialization_processed.csv"]
+smooth_overlay_file = "reference_smooth.csv"
+smooth_overlay_visible_column = "visible_curve"
+release_area_pixel_count = 7659.443964275425

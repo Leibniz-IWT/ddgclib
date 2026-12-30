@@ -1,0 +1,52 @@
+schema_version = 1
+id = "Fahimi2024_Fig6a"
+title = "Fahimi et al. 2024 AlCu10, Fig. 6(a)"
+provenance_file = "provenance.json"
+
+[material]
+name = "AlCu10"
+density_kg_m3 = 2587.35
+dynamic_viscosity_pa_s = 0.00134
+surface_tension_n_m = 0.858
+
+[geometry]
+kind = "free_droplet"
+equivalent_radius_m = 0.0005
+legendre_degree = 2
+vertices = 1930
+tetrahedra = 9416
+
+[initial]
+file = "initial_state.npz"
+time_s = 0.0
+geometry_source = "retained_prolate_ellipsoid"
+velocity_source = "assumed_zero_internal_flow"
+nominal_aspect_ratio = 1.5
+shape_assumption = "volume_preserving_prolate_ellipsoid"
+
+[boundary]
+gravity_m_s2 = [0.0, 0.0, 0.0]
+contact_line = false
+
+[run]
+end_time_s = 0.006819363369100614
+initial_macro_dt_s = 1.6999588464594404e-06
+minimum_macro_dt_s = 8.499794232297203e-09
+maximum_macro_dt_s = 4.249897116148602e-05
+sample_interval_s = 4.249897116148602e-05
+checkpoint_interval_s = 0.00042498971161486016
+
+baseline_formulation = "lumped_p1_no_MINI_explicit"
+
+[reference]
+file = "reference.csv"
+observable = "Projected area divided by the equivalent sphere area"
+value_column = "area_over_sphere"
+value_unit = "1"
+time_column = "time_s"
+time_scale_to_s = 1.0
+simulation_time_offset_s = 0.0
+figure = "6(a)"
+kind = "digitized_published_cfd"
+doi = "10.1007/s00348-024-03926-6"
+source_url = "https://link.springer.com/article/10.1007/s00348-024-03926-6"

@@ -1,0 +1,41 @@
+{
+  "scope": "Archived exact release mesh and state, original material and step-doubling tolerances. Current capillary-solver no-MINI P1/P1 adaptive Blend with its standard remeshing pathway, rather than a replay of the archived explicit forces.",
+  "retained_release": {
+    "run": "full_fig6a_v1",
+    "geometry_manifest_sha256": "40e8f712bc9f26275f88bb8a62449bd5c61faafd3df6d6bb23ce52d693bb0337",
+    "minimum_signed_volume_m3": 1.4542016956993465e-14,
+    "metadata_sha256": "60d951f8924a6c74301e0f0fac9709b32eeadf539ccc6142789a3b92968eb831",
+    "physical_initialization": {
+      "shape": "Fixed-volume prolate ellipsoid AR1.5; zero deformation flow at release",
+      "aspect_ratio": 1.5,
+      "once_only_volume_scale": 1.0,
+      "once_only_COM_translation_dimensionless": [
+        1.973728471101207e-13,
+        1.355933139148104e-13,
+        -2.0104672797144997e-13
+      ],
+      "determinant_of_ellipsoid_stretch": 1.0,
+      "target_volume_m3": 5.235987755982989e-10,
+      "actual_initial_volume_m3": 5.235987755982989e-10,
+      "fluid_velocity": "Zero nodal velocity at assumed deformation turning point; no active interior modes",
+      "no_state_normalization_after_release": true,
+      "physical_surface_fixed_during_initial_conditioning": true
+    }
+  },
+  "archived_run_metadata": {
+    "error_tolerances": {
+      "position_relative": 0.0001,
+      "position_absolute_m": 0.0,
+      "velocity_relative": 0.001,
+      "velocity_absolute_m_s": 7.567646101289261e-05
+    }
+  },
+  "reference": {
+    "source": "reference_fig6a.csv",
+    "source_sha256": "dfe0d6eb1b9a5a817abb0c5dcce3b0663bc31e1c9a0d40a0957caddcf11374c9",
+    "rayleigh_frequency_hz": 733.206272986658,
+    "kind": "Digitized published COMSOL curve, Fahimi et al. (2024), Fig. 6(a)"
+  },
+  "standalone_pack_source": "Fahimi2024_Fig6a",
+  "original_provenance_sha256": "e3a13bc35c1b81c5338542a16a1a11c3442d6344ef164d1851a6548564f70825"
+}

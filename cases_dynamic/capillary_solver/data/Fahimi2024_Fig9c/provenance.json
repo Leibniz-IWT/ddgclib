@@ -1,0 +1,877 @@
+{
+  "case": "Fahimi2024_Fig9c",
+  "startup_source": "Exact initial arrays decoded from the completed run behind the attached plot.",
+  "attached_figure_sha256": "df1079555dd46c2508345ab786523b1325df2ec37736ee4d1f44d6919ee9e026",
+  "publication": {
+    "doi": "10.1007/s00348-024-03926-6",
+    "url": "https://link.springer.com/article/10.1007/s00348-024-03926-6"
+  },
+  "archived_run_metadata": {
+    "status": "complete",
+    "model": "Fahimi2024_Fig9c_1930_lumped_P1_no_MINI_velocity_first",
+    "geometry_archive": {
+      "path": "geometry.arrays.json",
+      "sha256": "58eb836310448763c9b8dc4e300687f12eb9f9b2f7773e6cdad0acef8f2b7bc4",
+      "format": "lossless-npy-object-manifest-v2",
+      "array_count": 6,
+      "newly_stored_objects": 6,
+      "reused_objects": 0
+    },
+    "spatial_discretization_change": "Same initialized1930/9416/1280 mesh as full-MINI control; P1 vertex velocity/pressure only; no bubble enrichment",
+    "initial_mesh_preprocessing": {
+      "nodes": 1930,
+      "tetrahedra": 9416,
+      "boundary_faces": 1280,
+      "boundary_vertices": 642,
+      "reference_sha256": "104f36b8ea67ff4222155eacc10e7755559403be0fdafafd9ec093c1c038d96e",
+      "minimum_released_mean_ratio": 0.6232632728892163,
+      "original_quality_gate": 0.55,
+      "surface_remeshing": false,
+      "runtime_remesh_policy_changed": false
+    },
+    "initial_boundary_comparison": {
+      "original_topology_unchanged": true,
+      "physical_boundary": "Original sphere mapped affinely to an ellipsoid only at initialization",
+      "canonical_native_force_unchanged": true
+    },
+    "physical_initialization": {
+      "shape": "Volume-preserving prolate ellipsoid inferred analytically from the first visible positive peak of the lower author-processed Fig9(c) trace; author imaging baseline assumed spherical at initialization",
+      "aspect_ratio": 1.1455651263983007,
+      "once_only_volume_scale": 1.0,
+      "once_only_COM_translation_dimensionless": [
+        1.973728471101207e-13,
+        1.355933139148104e-13,
+        -2.0104672797144997e-13
+      ],
+      "determinant_of_ellipsoid_stretch": 1.0000000000000002,
+      "target_volume_m3": 7.297231793565793e-10,
+      "actual_initial_volume_m3": 7.297231793565793e-10,
+      "fluid_velocity": "Zero vertex and bubble velocity coefficients; user-selected assumption",
+      "no_state_normalization_after_release": true,
+      "processed_peak_area_departure_over_release": 0.04428866128131626,
+      "fixed_undeformed_mesh_area_m2": 9.807916634707309e-07,
+      "reconstructed_initial_area_departure": 0.04428866128131648,
+      "authors_imaging_baseline_assumed_spherical_at_initialization": true,
+      "first_amplitude_is_imposed_not_independently_validated": true
+    },
+    "pressure_fix_scope": "No accepted MINI pressure block or bubble dynamics; original positive epsilon rule/constants and its reference scaling retained.",
+    "ordinary_P2_pressure_or_diagnostic_nullspace_quotient_used": false,
+    "native_force_provenance": {
+      "canonical_package_path": "__init__.py",
+      "surface_force_API": "ddgclib.operators.surface_tension.surface_tension_force",
+      "surface_force_API_path": "surface_tension.py",
+      "surface_force_API_sha256": "1e2aa865b938e41e3e7bf39fc75e1e03252e1a2dab462f2aef379977018ac6d9",
+      "kernel_path": "_curvatures_heron.py",
+      "kernel_sha256": "beedc3c9ea04d037f7ab01208dccd07f929db7e77d50a06c68b2c88f5ef6d022",
+      "vendor_source_manifest_sha256": "6752f5baba851e34f50c5c953a10521d1f98f364f995851e926bde872b0320ca",
+      "primitive": "ddgclib._curvatures_heron.HNdC_ijk",
+      "vertex_routine": "ddgclib._curvatures_heron.hndA_i",
+      "native_function_text_sha256": {
+        "HNdC_ijk": "cffe80b4aaa0ed1f3af226d1618f4c3aa71c7fbae95b6d2caba54ddddc2fa751",
+        "hndA_i": "eacff98a3813c60a1dfdea8e28107db5410e76fb0ea4b29f41aa6d1bb2716ade"
+      },
+      "hyperct_version": "0.3.6",
+      "hyperct_path": "__init__.py",
+      "hyperct_source_manifest_sha256": "eff37a9add7ffa989e4c5b7b7727521fb79307a380fe161df3009a5c2db5a1d2",
+      "graph_source_sha256": {
+        "_vertex.py": "9ee8b7f58ab8f30c2c21bd457366a5f428e051d7d76ecaf72ffe61d3975af876"
+      },
+      "prototype_path": "force.py",
+      "prototype_sha256": "90bb0399902df15a19142a20e5b174fc3b682f9a8afb4cec9273adb46b8fee8e",
+      "local_ordered_length_batch_adapter_used": false,
+      "replacement_curvature_formula": false,
+      "dual_area_force_or_mass_normalization": false,
+      "force_correction": false,
+      "signed_finite_surface_force_coefficients_passed_unchanged": true,
+      "primary_force_computed_by_unmodified_native_API": true,
+      "scalar_triangle_assembly_role": "validation only; never a runtime fallback",
+      "notes": [
+        "Actual package uses standard imports from the byte-copied local ddgclib checkout, not a claim of latest upstream.",
+        "The pinned curvature file itself warns that its notebook-derived implementation may not be the latest version.",
+        "Native hndA_i uses adjacency-set iteration, so accumulation order can differ from triangle assembly.",
+        "Every vertex uses only its incident-triangle patch, so unrelated global graph three-cycles cannot alter native triangle selection.",
+        "Duplicate triangles and edges with more than two incident faces are rejected. Each current native center-edge star is verified; no scalar force fallback exists.",
+        "Only immutable topology is cached by full face content; current coordinates, native graphs and forces are not cached.",
+        "This module evaluates native surface force only; it does not replace the shared mass, pressure, time integration or remap equations."
+      ]
+    },
+    "force_implementation_change": "Actual ddgclib surface_tension_force -> hndA_i -> HNdC_ijk on native HyperCT surface vertices; no custom triangle curvature/force assembly.",
+    "implementation_optimization": "Exact elimination of diagonal P1 lumped mass; native force cache/dispatch; no MINI or Picard solve",
+    "archive_implementation": "All logical fields retained losslessly in hash-addressed byte-shuffled NPY/Zstd objects and JSON manifests; exact duplicate objects shared, reversible bytewise XOR optionally compressed. Every manifest has a complete bit/dtype/shape/order roundtrip before commit. No precision loss or field omission.",
+    "archive_reader": "solver_unification.ddgclib_native_refined_mini_v2.archive.load_arrays",
+    "target_time_s": 0.020706214689265534,
+    "completed_time_s": 0.020706214689265534,
+    "degree": 2,
+    "accepted_physical_steps": 3196,
+    "start_time_s": 0.0,
+    "actual_start_time_s": 0.0,
+    "history_start_time_s": 0.0,
+    "start_step": 0,
+    "continuation_prefix": null,
+    "accepted_intervals": 1598,
+    "rejected_intervals": 22,
+    "attempted_intervals": 1620,
+    "parallel_physical_evaluation": false,
+    "original_controller_replay": true,
+    "prefix_linear_solves": 0,
+    "prefix_current_transport_direct_fallbacks": 0,
+    "linear_solve_count_scope": "entire fresh trajectory",
+    "numerical_changes": [
+      "Remove MINI velocity coefficients, cross/bubble inertia and accepted MINI pressure response.",
+      "Retain lumped P1 inertia, native Heron, explicit nodal physical viscosity, velocity-first stepping and original epsilon scaling.",
+      "Retain adaptive tolerances and quality-remeshing policy; restrict transfer and its six-momentum/kinetic restoration to P1."
+    ],
+    "unchanged_model": "Current lower-peak1930 control with MINI removed; same physical inputs, native Heron, explicit nodal viscosity, adaptive tolerances and velocity-first qold update.",
+    "physical_step_equation_change_vs_current_C_baseline": "Remove bubble modes/cross inertia and MINI pressure response. Raw material ALE is identically zero because represented P1 fluid velocity equals P1 nodal mesh velocity.",
+    "inherited_remap_rule_vs_uncapped_remeshing": "Per-event energy restoration after unchanged raw L2 remap; unchanged runtime geometry and physical-step rules, with the existing RMS gate applied to the actual corrected field.",
+    "baseline_uncapped_runs": "runs",
+    "baseline_adaptive_run": null,
+    "remeshing": {
+      "method": "quality-admitted topology-only local face/edge cavity flips",
+      "policy": {
+        "trigger_mean_ratio": 0.55,
+        "minimum_relative_improvement": 0.01,
+        "minimum_absolute_improvement": 1e-05,
+        "absolute_volume_floor": 1e-30,
+        "cavity_volume_relative_tolerance": 5e-12,
+        "maximum_target_cells": 32,
+        "maximum_link_vertices": 6,
+        "maximum_candidates": 128
+      },
+      "trigger": "minimum normalized tetrahedral mean ratio",
+      "quality": "12*(3*V)^(2/3)/sum(six squared edge lengths); regular tetrahedron=1",
+      "physical_boundary_node_motion": false,
+      "physical_boundary_triangle_change": false,
+      "smoothing": false,
+      "vertex_insertion_or_deletion": false,
+      "fixed_cell_volume": false,
+      "force_or_pressure_correction": false,
+      "fluid_remap_implemented_here": false,
+      "positivity_guarantee": "Every proposed child and oriented cavity chain checked; not a guarantee that an admissible improvement exists.",
+      "limitations": "Local topology can become blocked. No general termination, achievable quality, state conservation, nondamping or long-time stability claim.",
+      "interior_vertex_rezoning": true,
+      "rezoning_policy": {
+        "trigger_mean_ratio": 0.55,
+        "minimum_global_quality_improvement": 0.0,
+        "minimum_star_quality_improvement": 1e-06,
+        "fractions": [
+          1.0,
+          0.5,
+          0.25,
+          0.125,
+          0.0625,
+          0.03125,
+          0.015625,
+          0.0078125
+        ],
+        "maximum_candidate_vertices": 4,
+        "maximum_target_cells": 16,
+        "maximum_optimizer_iterations": 100,
+        "optimizer_ftol": 1e-11,
+        "absolute_volume_floor": 1e-30,
+        "cavity_volume_relative_tolerance": 5e-12
+      },
+      "physical_boundary_coordinates_fixed": true,
+      "check_interval_s": 4.249897116148602e-05,
+      "maximum_committed_flips_per_check": 8,
+      "maximum_transfer_candidates_per_flip": 16,
+      "projection_RMS_tolerance": "same absolute+relative velocity tolerance as time controller",
+      "projection_RMS_evaluated_on": "corrected old-to-new norm estimate plus Galerkin cross-term bound and original 2e-10 kinetic-scale subtraction allowance; not a certified quadrature bound",
+      "cumulative_loss_budget_relative_to_peak_kinetic": null,
+      "cumulative_transfer_loss_cap_enabled": false,
+      "weak_divergence_projection": false,
+      "energy_restoration": true,
+      "energy_target": "instantaneous kinetic energy immediately before this pure mesh-only event",
+      "energy_correction": "full-consistent-mass rigid-motion/momentum-preserving residual scaling",
+      "linear_and_angular_momentum_preserved": true,
+      "pressure_resolved_during_remap": false,
+      "enabled": true,
+      "disable_remeshing": false,
+      "target_mean_ratio": 0.6,
+      "enabled_from_time_s": 0.0,
+      "late_enable_experiment": false,
+      "prefix_no_trigger_equivalent_to_enabled_from_zero": true
+    },
+    "remesh_velocity_projection": true,
+    "remesh_projection_energy_loss_measured": true,
+    "no_separate_velocity_filter": "No added drag/filter. Inherited full-L2 transfer and remap-only kinetic/linear/angular-momentum restoration change velocities at mesh events.",
+    "starts_from": "First visible positive peak of lower author-processed Fig9(c); ellipsoid aspect ratio inferred analytically from that initial area departure; zero vertex/bubble flow remains an unmeasured assumption",
+    "physical_parameters": {
+      "rho": 2469.642273836558,
+      "gamma": 0.7899122635919646,
+      "mu": 0.0007189960043499937,
+      "radius_m": 0.0005585,
+      "temperature_K": 1488.15,
+      "gravity": 0.0,
+      "contact": 0.0,
+      "gas_dynamics": false
+    },
+    "added_drag": false,
+    "added_artificial_viscosity": false,
+    "physical_viscosity_added_vs_inviscid_D1_D2": true,
+    "velocity_filter": false,
+    "fixed_cell_volume": false,
+    "volume_projection": false,
+    "energy_reset": true,
+    "energy_reset_scope": "only this remap loss at fixed physical time; physical-step total energy is not reset",
+    "physical_step_energy_reset": false,
+    "uniform_whole_velocity_rescaling": false,
+    "rigid_complement_velocity_rescaling": true,
+    "Richardson_extrapolation": false,
+    "transport_model_replaced": false,
+    "transport_matrix_velocity_time_level_changed": true,
+    "quality_harmonic_mesh_added": false,
+    "pressure_epsilon_dt_dependence": "Original rule reevaluated at the actual h of every coarse/half trial.",
+    "initial_macro_dt": 1.6999588464594404e-06,
+    "initial_continuation_macro_dt": 1.6999588464594404e-06,
+    "minimum_macro_dt": 8.499794232297203e-09,
+    "maximum_macro_dt": 4.249897116148602e-05,
+    "error_tolerances": {
+      "position_relative": 0.0001,
+      "position_absolute_m": 0.0,
+      "length_scale_m": 0.0005585,
+      "velocity_relative": 0.001,
+      "velocity_absolute_m_s": 7.567646101289261e-05,
+      "capillary_speed_used_only_to_set_explicit_default_absolute_tolerance_m_s": 0.756764610128926,
+      "spatial_mode_used_for_controller": false
+    },
+    "backend": {
+      "physical_solver": "P1 nodal lumped mass, no MINI",
+      "active_pressure_pair": "P1_vertex_velocity_and_P1_vertex_pressure",
+      "mass_lumping": true,
+      "mass_floor": false,
+      "active_bubble_coefficients": 0,
+      "full_transient_bubble_momentum": false,
+      "bubble_history_retained": false,
+      "pressure_only_MINI": false,
+      "accepted_MINI_block_zero": true,
+      "native_MINI_assembled_for_epsilon_scale_only": true,
+      "epsilon_policy": "unchanged formula/constants using lumped nodal diagonal and native S solely for scale",
+      "time_integrator": "adaptive first-order velocity-first Euler; coupled pressure",
+      "raw_ALE": "identically zero because P1 fluid velocity U equals P1 mesh velocity W pointwise",
+      "forces": [
+        "unchanged canonical native Heron",
+        "coupled nodal pressure",
+        "explicit physical symmetric-gradient viscosity"
+      ],
+      "additional_terms": [
+        "epsilon pressure regularization",
+        "P1-only L2 remap with original six-momentum/kinetic restoration and no trace constraints"
+      ],
+      "physical_viscosity": 0.0007189960043499937,
+      "gravity": 0.0,
+      "body": 0.0,
+      "contact": 0.0,
+      "Fnum_active": false,
+      "velocity_filter": false,
+      "volume_projection": false,
+      "post_solve_geometry_repair": false,
+      "canonical_Heron_force_law_changed": false,
+      "adaptive_tolerances_changed": false,
+      "mass_geometry": "current qold; nonconservative M(qold)*a",
+      "equations": [
+        "diag(m_i I3)*a+Bv.T*p=FHeron(qold)-Kmu(qold)*uold",
+        "Bv*(uold+h*a)-epsilon*p=0",
+        "unew=uold+h*a; qnew=qold+h*unew"
+      ],
+      "nodal_mass_formula": "rho*sum(positive current incident cell volume)/4",
+      "exact_cell_incompressibility": false,
+      "exact_finite_step_energy_conservation": false
+    },
+    "baseline_input_sha256": {
+      "reference_mesh": "104f36b8ea67ff4222155eacc10e7755559403be0fdafafd9ec093c1c038d96e",
+      "case_adapter": "c32d84892ab04b3fd83c14e73b464f15b768d2e28c22c2e027c94ffa4698bc5f",
+      "run_configuration": "471726341a330a20760c16fc63566f7b7d02bcb2c161b3181acd2428396c9acd",
+      "digitized_experiment": "646c1963fa5b184c3eb305a06df31d78d8a8d2dd85c74867b67c43ad009ce03a",
+      "digitization_evidence": "b5d69f60ef936aeb232b7ab312a716d1c0780911edca15fcdd05f37c9d8761b6",
+      "published_lower_processed_signal": "18f2c6e69d54cd56e4a3f1a4b6ab3935103c388a84744c3ae550c2e7a4580efe"
+    },
+    "source_runtime_unchanged": true,
+    "initial_observer_verification": {
+      "observed_initial_mode2": 0.08974861174259487,
+      "projected_area_m2": 1.0262425731870801e-06,
+      "initial_aspect_ratio_measured": 1.1455651263983004,
+      "fixed_experimental_release_time_s": 0.0009463276836158193,
+      "zero_flow_is_unmeasured": true,
+      "maximum_AR_used_as_initial_surrogate": false,
+      "initial_shape_source": "First lower processed-signal peak plus analytical ellipsoid geometry",
+      "first_area_is_normalization_not_independent_validation": true,
+      "no_phase_fit": true,
+      "no_simulated_mean_or_tail_offset": true,
+      "initial_authors_processed_peak_used": true,
+      "actual_initial_area_departure_over_release": 0.04428866128131648,
+      "prescribed_initial_lower_signal_area_departure": 0.04428866128131626,
+      "fixed_reference_area_m2": 9.807916634707309e-07
+    },
+    "dependencies": {
+      "python": "3.14.6 (v3.14.6:c63aec69bd5, Jun 10 2026, 08:07:54) [Clang 21.0.0 (clang-2100.1.1.101)]",
+      "numpy": "2.5.0",
+      "scipy": "1.18.0"
+    },
+    "archive_scope": "Every accepted scalar/force-work/error record retained. Physical fields use the declared sampling interval; every returned remap candidate retains complete logical before/projected/corrected fields through lossless object manifests, with raw loss/restored energy/net transfer tracked separately.",
+    "sample_interval_s": 4.249897116148602e-05,
+    "checkpoint_interval_s": 0.00042498971161486016,
+    "native_Caprise_Case175_workflows_migrated": false,
+    "qualification": "Single liquid in its center-of-mass/free-fall frame; ambient argon dynamics, aerodynamic forcing, heat transfer, oxide skin, rotation and generation flow omitted. Conditional comparison, not reproduction of a fully specified experimental state. No-MINI P1/P1 ablation with positive epsilon regularization; material P1 ALE is identically zero. Time error and P1 L2/KPL remap operations remain; no convergence or independent experimental-validation claim.",
+    "original_remap_diagnostic": false,
+    "remap_execution_implementation": "P1-only restricted L2 projection and original six-momentum/kinetic restoration policy",
+    "numerical_resource_ownership": "One retained canonical-native force pool and exact geometry/force cache; nodal pressure solve per trial",
+    "static_assembly_worksharing": {
+      "enabled": false,
+      "scope": "No-MINI nodal backend; native exact-geometry/force cache remains active."
+    },
+    "pressure_preconditioner_degree": 0,
+    "execution_optimizations": {
+      "canonical_native_force_workers": 2,
+      "physical_coarse_fine_parallel": false,
+      "guarded_final_picard_answer_reuse": false
+    },
+    "optimization_scope": "Exact diagonal-mass elimination with original residual gates; native force dispatch/cache retained.",
+    "case": "Fahimi2024_Fig9c_1930_lumped_no_MINI_velocity_first",
+    "numerical_linear_solver": "Exact diagonal-mass pressure Schur solve with original equilibration/refinement/residual gates and full mixed fallback",
+    "finite_viscosity_tensor_couplings_approximated": false,
+    "experimental_time_offset_s": 0.0009463276836158193,
+    "experimental_data_kind": "Upper raw black-marker components and lower author-processed fitted curve digitized from Fig9(c); lower first peak initializes geometry; later curve points remain comparison data",
+    "experimental_observer": "Saved orthographic projected silhouette area along y; lower comparison uses fixed undeformed-mesh area departure divided by own release area",
+    "initial_amplitude_is_imposed_not_validated": true,
+    "initial_bulk_velocity_is_experimental": false,
+    "physical_viscosity_form": "2mu D(u_old):D(test); explicit nodal symmetric-gradient Kvv; no active interior viscosity block",
+    "viscosity_provenance": "Retained case175_mesh_dynamics symmetric-gradient P1 stiffness plus exact project MINI bubble integration; does not call ddgclib cauchy_stress API",
+    "dimensional_execution_time_scale_ratio_vs_D1": 0.42498971161486016,
+    "no_force_damping_phase_or_offset_fitted": true,
+    "mass_variant": "row_sum_lumped_P1_vertices_only_no_MINI",
+    "mass_lumping": true,
+    "full_enriched_mass_diagonal": true,
+    "nodal_mass_formula": "m_i=rho*sum incident abs(V_K(qold))/4",
+    "adaptive_error_metric": "Original consistent field RMS, restricted to P1 because all bubble differences are exactly zero; original tolerances",
+    "remap_metric": "Consistent-P1 L2 and kinetic/linear/angular restoration, six momentum constraints only; no boundary velocity trace constraints",
+    "Mdot_scope": "Original consistent raw-ALE diagnostic only; not derivative of modified inertia and not a momentum force",
+    "kinetic_report_scope": "kinetic_J is consistent physical integral; kinetic_lumped_inertia_J is the modified inertia metric",
+    "nodal_lumping_is_separate_physical_discretization_change": true,
+    "finite_elements": "1930 P1 velocity/pressure vertices; 9416 affine tetrahedra; no active interior velocity coefficients",
+    "experimental_camera_drift_removed": "Authors lower processed signal includes their baseline correction; upper raw data remain unchanged",
+    "experimental_fitted_blue_curve_used": true,
+    "published_processed_peak_sets_initial_geometry": true,
+    "later_processed_signal_used_in_dynamics": false,
+    "simulated_mean_tail_or_experimental_baseline_fitted": false,
+    "absolute_projected_area_validation": false,
+    "material_input_provenance": {
+      "density": {
+        "doi": "10.1051/epjconf/20111501024",
+        "table": 4,
+        "temperature_C": [
+          1200,
+          1250
+        ],
+        "atomic_Cu_fractions": [
+          0,
+          0.1
+        ],
+        "density_rows_kg_m3": [
+          [
+            2242.9,
+            2753.8
+          ],
+          [
+            2232.1,
+            2741.6
+          ]
+        ],
+        "interpolation": "Linear in temperature then linear in atomic Cu fraction; approximation, not an exact measured property of this sample"
+      },
+      "viscosity": {
+        "doi": "10.1051/epjconf/20111501024",
+        "table": 2,
+        "equation": 3,
+        "atomic_Cu_fractions": [
+          0,
+          0.1
+        ],
+        "nu0_m2_s": [
+          1.14e-07,
+          1.05e-07
+        ],
+        "activation_J_mol": [
+          11450,
+          12800
+        ],
+        "interpolation": "Evaluate published Arrhenius correlations at T then linearly interpolate kinematic viscosity in atomic Cu fraction; dynamic mu=rho*nu",
+        "extrapolation": "Al-rich high-temperature fits extended about 115 C above their approximately 1100 C measured range; later revisions and sample-specific viscosity are not verified"
+      },
+      "surface_tension": {
+        "doi": "10.3139/146.110221",
+        "table": 2,
+        "equation": 5,
+        "atomic_Cu_fractions": [
+          0,
+          0.1
+        ],
+        "gamma_L_N_m": [
+          0.87,
+          0.871
+        ],
+        "T_L_K": [
+          933,
+          873
+        ],
+        "slopes_N_m_K": [
+          -0.000155,
+          -0.00012
+        ],
+        "interpolation": "Evaluate published temperature correlations then linearly interpolate in atomic Cu fraction; composition interpolation is an approximation"
+      }
+    },
+    "all_case_inputs": {
+      "case": "Fahimi2024_Fig9c_1930_lumped_no_MINI_velocity_first",
+      "material": "AlCu10, interpreted as 10 wt% Cu",
+      "temperature_K": 1488.15,
+      "copper_atomic_fraction": 0.045052161463046206,
+      "diameter_m": 0.001117,
+      "radius_m": 0.0005585,
+      "rho_kg_m3": 2469.642273836558,
+      "mu_Pa_s": 0.0007189960043499937,
+      "gamma_N_m": 0.7899122635919646,
+      "initial_aspect_ratio": 1.1455651263983007,
+      "initial_shape": "Volume-preserving prolate ellipsoid inferred analytically from the first visible positive peak of the lower author-processed Fig9(c) trace; author imaging baseline assumed spherical at initialization",
+      "initial_velocity": "Zero vertex and MINI-bubble velocity coefficients at the first positive processed-signal peak; retained user-selected unmeasured assumption",
+      "experimental_release_time_s": 0.0009463276836158193,
+      "experimental_release_pixel_count": 7659.443964275425,
+      "experimental_last_time_s": 0.021652542372881355,
+      "simulation_duration_s": 0.020706214689265534,
+      "probable_table4_mapping_not_explicitly_confirmed": true,
+      "nominal_experimental_frequency_Hz": 620.5,
+      "nominal_frequency_used_in_dynamics": false,
+      "source_figure_sha256": "ea005507251f9d14bdd6b465d33e4502c09522ba16d96d02449479801089cd77",
+      "digitized_marker_components": 164,
+      "comparison_observer": "Saved orthographic projected silhouette area along y; lower comparison uses fixed undeformed-mesh area departure divided by own release area",
+      "camera_drift_removed": "Only the authors processed experimental signal already includes their imaging-baseline correction; no simulated mean/tail correction",
+      "fitted_trace_used": "Published author-processed fitted trace sets one initial amplitude and is the lower comparison target; no new waveform fit",
+      "offset_subtracted": "Only fixed undeformed-mesh reference in the definition of simulated geometric area departure; no fitted offset or simulated resting-tail shift",
+      "independent_materials": {
+        "density": {
+          "doi": "10.1051/epjconf/20111501024",
+          "table": 4,
+          "temperature_C": [
+            1200,
+            1250
+          ],
+          "atomic_Cu_fractions": [
+            0,
+            0.1
+          ],
+          "density_rows_kg_m3": [
+            [
+              2242.9,
+              2753.8
+            ],
+            [
+              2232.1,
+              2741.6
+            ]
+          ],
+          "interpolation": "Linear in temperature then linear in atomic Cu fraction; approximation, not an exact measured property of this sample"
+        },
+        "viscosity": {
+          "doi": "10.1051/epjconf/20111501024",
+          "table": 2,
+          "equation": 3,
+          "atomic_Cu_fractions": [
+            0,
+            0.1
+          ],
+          "nu0_m2_s": [
+            1.14e-07,
+            1.05e-07
+          ],
+          "activation_J_mol": [
+            11450,
+            12800
+          ],
+          "interpolation": "Evaluate published Arrhenius correlations at T then linearly interpolate kinematic viscosity in atomic Cu fraction; dynamic mu=rho*nu",
+          "extrapolation": "Al-rich high-temperature fits extended about 115 C above their approximately 1100 C measured range; later revisions and sample-specific viscosity are not verified"
+        },
+        "surface_tension": {
+          "doi": "10.3139/146.110221",
+          "table": 2,
+          "equation": 5,
+          "atomic_Cu_fractions": [
+            0,
+            0.1
+          ],
+          "gamma_L_N_m": [
+            0.87,
+            0.871
+          ],
+          "T_L_K": [
+            933,
+            873
+          ],
+          "slopes_N_m_K": [
+            -0.000155,
+            -0.00012
+          ],
+          "interpolation": "Evaluate published temperature correlations then linearly interpolate in atomic Cu fraction; composition interpolation is an approximation"
+        }
+      },
+      "physics_qualification": "Single liquid in its center-of-mass/free-fall frame; ambient argon dynamics, aerodynamic forcing, heat transfer, oxide skin, rotation and generation flow omitted. Conditional comparison, not reproduction of a fully specified experimental state.",
+      "numerical_route": "Same original342 old-geometry semi-implicit velocity-first backend and nodal-only lumping as the completed Fig9c run; full MINI cross/bubble inertia and history retained",
+      "user_authorization": "User explicitly requested rerun with the lower-signal initial deformation; retain zero internal flow at its first clear peak",
+      "experimental_lower_initial_residual_pixel_count": 339.22651933701655,
+      "initial_authors_imaging_baseline_pixel_count": 7320.217444938408,
+      "initial_processed_area_departure_over_release": 0.04428866128131626,
+      "initial_sphere_over_release_area": 0.9557113387186837,
+      "Table4_maximum_AR_used_as_initial_condition": false,
+      "initial_shape_determined_from_lower_trace": true,
+      "later_processed_curve_used_to_tune_dynamics": false,
+      "experimental_release_raw_reference_is_interpolated": true,
+      "primary_comparison": "Lower author-processed area signal divided by raw area at the initial peak; simulation uses (A-A_undeformed_mesh)/A_release",
+      "inference_limits": [
+        "Published lower blue curve is author-fitted/baseline-corrected, not raw experimental data.",
+        "First processed peak is close to the printed axis boundary; raster line thickness and possible clipping limit initial-amplitude precision.",
+        "Upper raw area at the processed peak is interpolated between digitized marker-component centroids, not obtained from author raw data.",
+        "Identifying the authors imaging baseline with initial spherical projected area is an additional assumption.",
+        "Ellipsoid and zero internal flow remain assumptions; a scalar area trace does not uniquely determine internal liquid motion.",
+        "Matching the initial amplitude is an imposed initial condition and is not independent validation."
+      ],
+      "MINI_active": false,
+      "no_MINI_control": {
+        "run": "full_lower_peak_v1",
+        "only_formulation_change": "Remove bubble momentum/history/cross inertia and accepted MINI pressure block; retain nodal viscosity, same force law/initial state/tolerances and old-geometry velocity-first update."
+      }
+    },
+    "original_solver_source_authority": "solver_unification/kiana2024_fig9c_processed_init_v2/runs/full_lower_peak_v1/source_sha256.json",
+    "original_solver_source_authority_sha256": "7153719fac610a1b00fb8d29b583b6319eaeae93a273683a16f73a8879431c61",
+    "selected_control_source_scope": "Completed matching lower-peak original-viscosity full-MINI control",
+    "scientific_schedules_used": false,
+    "MINI_active": false,
+    "bubble_dynamics": false,
+    "full_transient_bubble_momentum": false,
+    "accepted_MINI_pressure_block": false,
+    "bubble_arrays_are_zero_archive_placeholders": true,
+    "solver_calls": 4860,
+    "mesh_epoch": 5,
+    "remesh_commits": 5,
+    "remesh_trials": 5,
+    "cumulative_remesh_projection_loss_J": 1.517275492209037e-15,
+    "cumulative_remesh_energy_restored_J": 1.5172754920022419e-15,
+    "cumulative_remesh_raw_projection_energy_change_J": -1.517275492209037e-15,
+    "cumulative_remesh_kinetic_energy_change_J": -2.0679515313825692e-25,
+    "cumulative_remesh_net_loss_J": 4.1359030627651384e-25,
+    "elapsed_wall_s": 1091.151361708995,
+    "next_macro_dt_s": 1.686242991343747e-05,
+    "case_numerical_resource_inventory": {
+      "workers": 2,
+      "node_count": 1930,
+      "closed": true,
+      "backend_pairs_created": 6,
+      "cache": {
+        "kind": "owned_full_content_singleflight_geometry_and_native_force",
+        "capacity": 8,
+        "max_array_payload_bytes": 67108864,
+        "resident_entries": 8,
+        "resident_array_payload_bytes": 3821600,
+        "in_flight": 0,
+        "counts": {
+          "geometry_validation": {
+            "lookups": 4860,
+            "hits": 1642,
+            "misses": 3218,
+            "singleflight_waits": 0,
+            "failures": 0,
+            "evictions": 3214
+          },
+          "native_energy_force": {
+            "lookups": 4860,
+            "hits": 1642,
+            "misses": 3218,
+            "singleflight_waits": 0,
+            "failures": 0,
+            "evictions": 3214
+          }
+        },
+        "canonical_bindings_unchanged": true,
+        "force_dispatch_independently_reviewed": true,
+        "output_arrays_owned_and_copy_safe": true,
+        "mutable_native_graphs_cached": false,
+        "dt_dependent_matrices_or_factors_cached": false,
+        "velocity_pressure_bubble_fields_cached": false,
+        "immutable_geometry_snapshots_cached": true,
+        "approximate_geometry_or_force_reuse": false,
+        "source_hashes": {
+          "cache_sha256": "88b7ec841d35259a373679a6720bbdb8eb05c8d17b19f98bf1a72b586dd8d4fa",
+          "original_native_provider_sha256": "2eb02432e52c3084986c85b2b2fe713f52815355a71f81cd4373117408b7d2ca",
+          "default_native_provider": false,
+          "native_force_provenance": {
+            "canonical_package_path": "__init__.py",
+            "surface_force_API": "ddgclib.operators.surface_tension.surface_tension_force",
+            "surface_force_API_path": "surface_tension.py",
+            "surface_force_API_sha256": "1e2aa865b938e41e3e7bf39fc75e1e03252e1a2dab462f2aef379977018ac6d9",
+            "kernel_path": "_curvatures_heron.py",
+            "kernel_sha256": "beedc3c9ea04d037f7ab01208dccd07f929db7e77d50a06c68b2c88f5ef6d022",
+            "vendor_source_manifest_sha256": "6752f5baba851e34f50c5c953a10521d1f98f364f995851e926bde872b0320ca",
+            "primitive": "ddgclib._curvatures_heron.HNdC_ijk",
+            "vertex_routine": "ddgclib._curvatures_heron.hndA_i",
+            "native_function_text_sha256": {
+              "HNdC_ijk": "cffe80b4aaa0ed1f3af226d1618f4c3aa71c7fbae95b6d2caba54ddddc2fa751",
+              "hndA_i": "eacff98a3813c60a1dfdea8e28107db5410e76fb0ea4b29f41aa6d1bb2716ade"
+            },
+            "hyperct_version": "0.3.6",
+            "hyperct_path": "__init__.py",
+            "hyperct_source_manifest_sha256": "eff37a9add7ffa989e4c5b7b7727521fb79307a380fe161df3009a5c2db5a1d2",
+            "graph_source_sha256": {
+              "_vertex.py": "9ee8b7f58ab8f30c2c21bd457366a5f428e051d7d76ecaf72ffe61d3975af876"
+            },
+            "prototype_path": "force.py",
+            "prototype_sha256": "90bb0399902df15a19142a20e5b174fc3b682f9a8afb4cec9273adb46b8fee8e",
+            "local_ordered_length_batch_adapter_used": false,
+            "replacement_curvature_formula": false,
+            "dual_area_force_or_mass_normalization": false,
+            "force_correction": false,
+            "signed_finite_surface_force_coefficients_passed_unchanged": true,
+            "primary_force_computed_by_unmodified_native_API": true,
+            "scalar_triangle_assembly_role": "validation only; never a runtime fallback",
+            "notes": [
+              "Actual package uses standard imports from the byte-copied local ddgclib checkout, not a claim of latest upstream.",
+              "The pinned curvature file itself warns that its notebook-derived implementation may not be the latest version.",
+              "Native hndA_i uses adjacency-set iteration, so accumulation order can differ from triangle assembly.",
+              "Every vertex uses only its incident-triangle patch, so unrelated global graph three-cycles cannot alter native triangle selection.",
+              "Duplicate triangles and edges with more than two incident faces are rejected. Each current native center-edge star is verified; no scalar force fallback exists.",
+              "Only immutable topology is cached by full face content; current coordinates, native graphs and forces are not cached.",
+              "This module evaluates native surface force only; it does not replace the shared mass, pressure, time integration or remap equations."
+            ]
+          },
+          "supplied_dispatch_provenance": {
+            "kind": "spawn_process_dispatch_of_original_native_vertex_API",
+            "workers": 2,
+            "adapter_sha256": "dc0c135eeaf9dfbb1b6f2fcc5d760def5140407e38bdeeacf3070d16695483ba",
+            "original_energy_source_sha256": "2eb02432e52c3084986c85b2b2fe713f52815355a71f81cd4373117408b7d2ca",
+            "original_energy_codeobject_identity": true,
+            "private_global_binding_only": "native_force proxy; no original module/global monkeypatch",
+            "energy_arithmetic_reimplemented": false,
+            "triangle_force_assembly": false,
+            "original_topology_and_native_star_builder": true,
+            "native_force_provenance": {
+              "canonical_package_path": "__init__.py",
+              "surface_force_API": "ddgclib.operators.surface_tension.surface_tension_force",
+              "surface_force_API_path": "surface_tension.py",
+              "surface_force_API_sha256": "1e2aa865b938e41e3e7bf39fc75e1e03252e1a2dab462f2aef379977018ac6d9",
+              "kernel_path": "_curvatures_heron.py",
+              "kernel_sha256": "beedc3c9ea04d037f7ab01208dccd07f929db7e77d50a06c68b2c88f5ef6d022",
+              "vendor_source_manifest_sha256": "6752f5baba851e34f50c5c953a10521d1f98f364f995851e926bde872b0320ca",
+              "primitive": "ddgclib._curvatures_heron.HNdC_ijk",
+              "vertex_routine": "ddgclib._curvatures_heron.hndA_i",
+              "native_function_text_sha256": {
+                "HNdC_ijk": "cffe80b4aaa0ed1f3af226d1618f4c3aa71c7fbae95b6d2caba54ddddc2fa751",
+                "hndA_i": "eacff98a3813c60a1dfdea8e28107db5410e76fb0ea4b29f41aa6d1bb2716ade"
+              },
+              "hyperct_version": "0.3.6",
+              "hyperct_path": "__init__.py",
+              "hyperct_source_manifest_sha256": "eff37a9add7ffa989e4c5b7b7727521fb79307a380fe161df3009a5c2db5a1d2",
+              "graph_source_sha256": {
+                "_vertex.py": "9ee8b7f58ab8f30c2c21bd457366a5f428e051d7d76ecaf72ffe61d3975af876"
+              },
+              "prototype_path": "force.py",
+              "prototype_sha256": "90bb0399902df15a19142a20e5b174fc3b682f9a8afb4cec9273adb46b8fee8e",
+              "local_ordered_length_batch_adapter_used": false,
+              "replacement_curvature_formula": false,
+              "dual_area_force_or_mass_normalization": false,
+              "force_correction": false,
+              "signed_finite_surface_force_coefficients_passed_unchanged": true,
+              "primary_force_computed_by_unmodified_native_API": true,
+              "scalar_triangle_assembly_role": "validation only; never a runtime fallback",
+              "notes": [
+                "Actual package uses standard imports from the byte-copied local ddgclib checkout, not a claim of latest upstream.",
+                "The pinned curvature file itself warns that its notebook-derived implementation may not be the latest version.",
+                "Native hndA_i uses adjacency-set iteration, so accumulation order can differ from triangle assembly.",
+                "Every vertex uses only its incident-triangle patch, so unrelated global graph three-cycles cannot alter native triangle selection.",
+                "Duplicate triangles and edges with more than two incident faces are rejected. Each current native center-edge star is verified; no scalar force fallback exists.",
+                "Only immutable topology is cached by full face content; current coordinates, native graphs and forces are not cached.",
+                "This module evaluates native surface force only; it does not replace the shared mass, pressure, time integration or remap equations."
+              ]
+            },
+            "physical_force_values_cached": false,
+            "mutable_native_graphs_cached": false,
+            "pool_scope": "One case-owned pool shared by coarse/fine identical-input misses; owner explicitly closes after controller joins",
+            "topology_change": "Requires new owner after old controller/calls are joined"
+          }
+        }
+      },
+      "pool": {
+        "workers": 2,
+        "calls": 3218,
+        "failures": 0,
+        "active_calls": 0,
+        "pool_started": true,
+        "closed": true,
+        "closing": true,
+        "worker_startup_s": 1.914381000038702,
+        "pool_creation_total_s": 2.039535457966849
+      },
+      "active_bubble_coefficients": 0,
+      "accepted_MINI_pressure_block": false
+    },
+    "linear_solves": 4860,
+    "current_transport_direct_fallbacks": 0,
+    "continuation_linear_solves": 4860,
+    "continuation_current_transport_direct_fallbacks": 0,
+    "prefix_solver_calls": 0,
+    "continuation_solver_calls": 4860,
+    "continuation_accepted_halfsteps": 3196,
+    "cumulative_remesh_projection_loss_scope": "raw L2 projection loss before the explicit correction",
+    "peak_kinetic_J": 9.79126289016706e-09,
+    "cumulative_loss_relative_peak_kinetic": 1.549621850857228e-07,
+    "changed_sources": [],
+    "minimum_accepted_dt_s": 8.499794232297202e-07,
+    "maximum_accepted_dt_s": 1.0163658544441734e-05,
+    "mean_accepted_dt_s": 6.4787905786187525e-06,
+    "all_accepted_half_steps_have_scalar_records": true,
+    "final_mesh_epoch": 5,
+    "final_scalar_precedes_same_time_remesh": false,
+    "all_accepted_remesh_events_archived": true,
+    "final_checkpoint_saved": true,
+    "final_stage_pair_saved": true,
+    "finalization_errors": [],
+    "scalar_sha256": "f64574eb26837ba2090be4705d1fb9accdc7a8175cd1d6e314d89d191e9c1b37",
+    "attempts_sha256": "60d1ab685e0e9e4c1e6574a1e2c10c8b7b3b45eeb357996a122d566e7f51118f",
+    "mesh_events_sha256": "a3886441fc55aaac384abab7b8cad68a2bf3bbede87ae49471422aaa3c8c9848"
+  },
+  "material_provenance": {
+    "density": {
+      "doi": "10.1051/epjconf/20111501024",
+      "table": 4,
+      "temperature_C": [
+        1200,
+        1250
+      ],
+      "atomic_Cu_fractions": [
+        0,
+        0.1
+      ],
+      "density_rows_kg_m3": [
+        [
+          2242.9,
+          2753.8
+        ],
+        [
+          2232.1,
+          2741.6
+        ]
+      ],
+      "interpolation": "Linear in temperature then linear in atomic Cu fraction; approximation, not an exact measured property of this sample"
+    },
+    "viscosity": {
+      "doi": "10.1051/epjconf/20111501024",
+      "table": 2,
+      "equation": 3,
+      "atomic_Cu_fractions": [
+        0,
+        0.1
+      ],
+      "nu0_m2_s": [
+        1.14e-07,
+        1.05e-07
+      ],
+      "activation_J_mol": [
+        11450,
+        12800
+      ],
+      "interpolation": "Evaluate published Arrhenius correlations at T then linearly interpolate kinematic viscosity in atomic Cu fraction; dynamic mu=rho*nu",
+      "extrapolation": "Al-rich high-temperature fits extended about 115 C above their approximately 1100 C measured range; later revisions and sample-specific viscosity are not verified"
+    },
+    "surface_tension": {
+      "doi": "10.3139/146.110221",
+      "table": 2,
+      "equation": 5,
+      "atomic_Cu_fractions": [
+        0,
+        0.1
+      ],
+      "gamma_L_N_m": [
+        0.87,
+        0.871
+      ],
+      "T_L_K": [
+        933,
+        873
+      ],
+      "slopes_N_m_K": [
+        -0.000155,
+        -0.00012
+      ],
+      "interpolation": "Evaluate published temperature correlations then linearly interpolate in atomic Cu fraction; composition interpolation is an approximation"
+    }
+  },
+  "shape_provenance": "Volume-preserving prolate ellipsoid inferred analytically from the first visible positive peak of the lower author-processed Fig9(c) trace; author imaging baseline assumed spherical at initialization",
+  "velocity_provenance": "Zero vertex and MINI-bubble velocity coefficients at the first positive processed-signal peak; retained user-selected unmeasured assumption",
+  "digitization": {
+    "source_article": "https://link.springer.com/article/10.1007/s00348-024-03926-6",
+    "source_upper_csv_sha256": "a030c361135ec47a75db643d289b703ca58c0d8165deb5f1b29756ea55e2bfff",
+    "source_lower_csv_sha256": "4dbd6597fef8c137f3cd3235353be3b83721595149d85af9ec7474b5d311c073",
+    "source_figure_sha256": "ea005507251f9d14bdd6b465d33e4502c09522ba16d96d02449479801089cd77",
+    "first_lower_peak": {
+      "experimental_time_s": "0.0009463276836158193",
+      "image_x_px": "197",
+      "image_y_px": "1179.0",
+      "authors_processed_pixel_area_residual": "339.22651933701655",
+      "processed_residual_over_raw_release_area": 0.04428866128131626,
+      "visible_curve": "True"
+    },
+    "release_time_s": 0.0009463276836158193,
+    "upper_raw_area_interpolated_pixel_count": 7659.443964275425,
+    "authors_processed_peak_residual_pixel_count": 339.22651933701655,
+    "authors_initial_baseline_pixel_count": 7320.217444938408,
+    "initial_area_departure_over_release": 0.04428866128131626,
+    "inferred_initial_aspect_ratio": 1.1455651263983007,
+    "formula": "AR=[A_raw(t0)/(A_raw(t0)-lower_processed_residual(t0))]^3",
+    "geometric_assumption": "Constant-volume ellipsoid viewed orthogonally to its symmetry axis; A/A_sphere=AR^(1/3)",
+    "arbitrary_simulated_mean_or_tail_offset_used": false,
+    "new_curve_fit": false,
+    "independent_initial_amplitude_validation": false,
+    "remaining_signal_not_used_in_dynamics": true,
+    "raw_marker_count": 164,
+    "lower_visible_columns": 760,
+    "limits": [
+      "Published lower blue curve is author-fitted/baseline-corrected, not raw experimental data.",
+      "First processed peak is close to the printed axis boundary; raster line thickness and possible clipping limit initial-amplitude precision.",
+      "Upper raw area at the processed peak is interpolated between digitized marker-component centroids, not obtained from author raw data.",
+      "Identifying the authors imaging baseline with initial spherical projected area is an additional assumption.",
+      "Ellipsoid and zero internal flow remain assumptions; a scalar area trace does not uniquely determine internal liquid motion.",
+      "Matching the initial amplitude is an imposed initial condition and is not independent validation."
+    ]
+  },
+  "scoring_convention": "Frequency from upper area cycles. Amplitude is half the peak-to-preceding-trough range, scored against raw markers after the initial peak.",
+  "comparison_observer": "Saved orthographic projected silhouette area along y; lower comparison uses fixed undeformed-mesh area departure divided by own release area",
+  "normalization": "Each dataset uses its own release area. The experimental release area is interpolated from digitized raw markers at the lower processed peak.",
+  "reference_qualification": "Same completed trajectories, two different area observables. Source/byte/numerical checks do not establish experimental validation or mesh/time convergence.",
+  "plot_observer": "Orthographic x-z silhouette viewed along y.",
+  "smooth_series_scope": "The 2024 upper author smooth curve is supplementary. The lower processed curve supplied the initial amplitude.",
+  "input_checks": {
+    "vertices": 1930,
+    "tetrahedra": 9416,
+    "free_surface_triangles": 1280,
+    "minimum_signed_tetra_volume_m3": 2.0602593843821162e-14,
+    "initial_liquid_volume_m3": 7.297231793565793e-10,
+    "maximum_initial_speed_m_s": 0.0,
+    "free_surface_is_tetrahedral_boundary": true,
+    "primary_reference_rows": 164
+  },
+  "source_files": {
+    "metrics_and_provenance.json": "38e8376261b9e136198d4b220222250c69dcfc54448606edf54dfca32b72f9ca",
+    "geometry.arrays.json": "58eb836310448763c9b8dc4e300687f12eb9f9b2f7773e6cdad0acef8f2b7bc4",
+    "step_000000000_epoch_000000.arrays.json": "1dceb85779240337fa480123d3966070d7287874d491de1bddd6dbd0d822ab9a",
+    "meta.json": "abda6aa6be2b5893b8dd2acbc38bfd17ad3fe228c7e35029513caf317bf9a3a0",
+    "source_sha256.json": "0d5a50712365771bb8b2fe828d6a3c8f30a36fcb24d9a0852988693741a3216b",
+    "run_config.json": "471726341a330a20760c16fc63566f7b7d02bcb2c161b3181acd2428396c9acd",
+    "case_inputs.py": "c32d84892ab04b3fd83c14e73b464f15b768d2e28c22c2e027c94ffa4698bc5f",
+    "digitization_evidence.json": "b5d69f60ef936aeb232b7ab312a716d1c0780911edca15fcdd05f37c9d8761b6",
+    "experiment_raw.csv": "646c1963fa5b184c3eb305a06df31d78d8a8d2dd85c74867b67c43ad009ce03a",
+    "authors_upper_smooth_data_digitized.csv": "7d6880dc96ba810200d0bf71a0818358f1f2b4077982de30707a9ee6d13a84fb",
+    "authors_processed_curve_digitized.csv": "18f2c6e69d54cd56e4a3f1a4b6ab3935103c388a84744c3ae550c2e7a4580efe"
+  },
+  "copied_reference_files": {
+    "reference.csv": "experiment_raw.csv",
+    "reference_smooth.csv": "authors_upper_smooth_data_digitized.csv",
+    "initialization_processed.csv": "authors_processed_curve_digitized.csv"
+  },
+  "original_provenance_sha256": "1c65a01697151f50071fab0276e6d411b32ce81309425f71a2a7c503525190d5"
+}
